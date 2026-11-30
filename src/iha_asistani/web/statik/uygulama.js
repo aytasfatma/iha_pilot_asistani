@@ -232,7 +232,20 @@ function yanitYaz(y, yerTutucu) {
     y.yedege_gecildi ? `internet modeli kullanılamadı: ${y.yedek_nedeni || "?"} → yerel model (${y.model})` : null,
     y.model_sure_s != null ? `${y.model_sure_s.toFixed(1)} sn` : null,
   ].filter(Boolean).join(" · ");
-  yerTutucu.replaceWith(satirOlustur(y.tur, "Asistan:", y.mesaj, ek, y.alternatif));
+  const satir = satirOlustur(y.tur, "Asistan:", y.mesaj, ek, y.alternatif);
+  if (y.oneri_var) {
+    // Öneri: pilot "evet" diyebilir ya da bu düğmelere basabilir.
+    const kutu = document.createElement("span");
+    kutu.className = "oneri-dugmeleri";
+    for (const [yazi, cevap] of [["Evet, uygula", "evet"], ["Hayır", "hayır"]]) {
+      const d = document.createElement("button");
+      d.textContent = yazi;
+      d.addEventListener("click", () => { kutu.remove(); metinGonder(cevap); });
+      kutu.append(d);
+    }
+    satir.append(kutu);
+  }
+  yerTutucu.replaceWith(satir);
 }
 
 function hataYaz(h, yerTutucu) {

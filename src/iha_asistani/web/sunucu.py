@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import dataclasses
 import threading
+import time
 from pathlib import Path
 from typing import Any, Literal
 
@@ -178,6 +179,7 @@ class Sunucu:
             "alternatif": yanit.alternatif,
             "kurallar": list(yanit.karar.kodlar) if yanit.karar else [],
             "komut": yanit.komut.model_dump() if yanit.komut else None,
+            "oneri_var": bool(yanit.karar and yanit.karar.oneri_komutu and yanit.tur.value == "reddedildi"),
         }
 
     # ---------------------------------------------------------------- işlemler
@@ -188,6 +190,9 @@ class Sunucu:
         if anlayici is None:
             raise HTTPException(503, "Dil modeli ayarlanmadı.")
         with self.kilit:
+            oneri_yaniti = self.yonetici.oneri_cevabi(metin, giris)
+            if oneri_yaniti is not None:
+                return self.yanit_json(oneri_yaniti)
             durum = self.yonetici.arac.durum
             onceki = self.yonetici.acik_soru()
         anlama = anlayici.anla(metin, durum, onceki, varsayilan_kalkis_m)  # yavaş olabilir: kilitsiz
@@ -413,7 +418,21 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
     else:
         anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=adlar)
     sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu)
+    # Isındırma: bilgisayardaki model (doğrudan ya da internet modelinin yedeği) arka planda
+    # önceden yüklenir; böylece ilk komut ya da internetsiz ilk komut 30-60 sn beklemez.
+    yerel = anlayici if isinstance(anlayici.istemci, OllamaIstemcisi) else anlayici.yedek
+    if yerel is not None:
+        threading.Thread(target=_isit, args=(yerel,), name="model-isindirma", daemon=True).start()
     if senkron is not None:
         # Dinamik O1: yasak bölgeler değişince otopilot çiti de yeniden yazılır.
         sunucu.izleyici.bolge_degisince.append(senkron.yasak_bolgeleri_guncelle)
     return sunucu
+
+
+def _isit(anlayici: KomutAnlayici) -> None:
+    baslangic = time.perf_counter()
+    hazir = anlayici.istemci.isit(anlayici.model)
+    if hazir:
+        print(f"{anlayici.model} hazır ({time.perf_counter() - baslangic:.0f} sn).")
+    else:
+        print(f"{anlayici.model} yüklenemedi (Ollama açık mı?). İnternet modeli varsa o kullanılır.")

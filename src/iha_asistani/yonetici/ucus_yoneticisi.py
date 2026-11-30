@@ -40,6 +40,22 @@ from iha_asistani.komutlar import (
 )
 
 _GOREVLER = (Kalk, Git, EveDon, In)
+
+# Bekleyen bir öneri varken bu cevaplar modele sorulmadan işlenir (hızlı ve kesin).
+_EVET = {"evet", "tamam", "olur", "onayla", "onayliyorum", "uygula", "evet uygula", "evet yap", "yap", "peki"}
+_HAYIR = {"hayir", "istemiyorum", "vazgec", "iptal", "hayir istemiyorum", "gerek yok"}
+
+
+def onay_cevabi(metin: str) -> bool | None:
+    """'evet' -> True, 'hayır' -> False, başka bir şey -> None."""
+    sade = " ".join(metin.replace("İ", "i").replace("I", "ı").lower()
+                    .translate(str.maketrans("çğıöşü", "cgiosu")).replace(",", " ").replace(".", " ")
+                    .replace("!", " ").split())
+    if sade in _EVET:
+        return True
+    if sade in _HAYIR:
+        return False
+    return None
 ACIK_SORU_OMRU_S = 60.0  # pilot bu süre içinde cevap vermezse soru unutulur
 
 
@@ -86,6 +102,9 @@ class UcusYoneticisi:
         self._acik_soru: AcikSoru | None = None
         # "kalk" deyip yükseklik söylenmezse kullanılacak yükseklik (None: sorulur).
         self.varsayilan_kalkis_m: float | None = None
+        # Güvenliğin reddettiği komutun düzeltilmiş hâli; pilot "evet" derse uygulanır.
+        self._bekleyen_oneri: Komut | None = None
+        self._bekleyen_oneri_zamani_s = 0.0
         self._acik_soru_zamani_s = 0.0
 
     # ---------------------------------------------------------------- girişler
@@ -94,9 +113,40 @@ class UcusYoneticisi:
         """Pilotun cümlesini anlar ve işler."""
         if self.anlayici is None:
             raise RuntimeError("Komut anlayıcı verilmedi.")
+        oneri_yaniti = self.oneri_cevabi(metin)
+        if oneri_yaniti is not None:
+            return oneri_yaniti
         onceki = self.acik_soru()
         anlama = self.anlayici.anla(metin, self.arac.durum, onceki, self.varsayilan_kalkis_m)
         return self.anlasilmis_metni_isle(metin, anlama, onceki=onceki)
+
+    def bekleyen_oneri(self) -> Komut | None:
+        """Pilotun onayını bekleyen öneri; 60 saniyeden eskiyse unutulur."""
+        if self._bekleyen_oneri is not None and (
+                self.arac.durum.zaman_s - self._bekleyen_oneri_zamani_s > ACIK_SORU_OMRU_S):
+            self._bekleyen_oneri = None
+        return self._bekleyen_oneri
+
+    def oneri_cevabi(self, metin: str, giris: dict[str, Any] | None = None) -> YoneticiYaniti | None:
+        """Bekleyen bir öneri varken "evet" / "hayır" cevabını modele sormadan işler.
+
+        Onay sözü değilse None döner (cümle normal yoldan anlaşılır, öneri düşer).
+        """
+        oneri = self.bekleyen_oneri()
+        if oneri is None:
+            return None
+        cevap = onay_cevabi(metin)
+        if cevap is None:
+            self._bekleyen_oneri = None  # pilot başka bir şey söyledi: öneri geçersiz
+            return None
+        self._bekleyen_oneri = None
+        if cevap:
+            yanit = self._komutu_isle(oneri)  # yine güvenlik denetiminden geçer
+        else:
+            yanit = YoneticiYaniti(YanitTuru.BILGI, "Tamam, öneri uygulanmadı.")
+        self._kaydet(yanit, metin=metin, giris=giris or {"tur": "yazi"},
+                     anlama_ek={"oneri_cevabi": "evet" if cevap else "hayir"})
+        return yanit
 
     def acik_soru(self) -> AcikSoru | None:
         """Cevabı beklenen soru; 60 saniyeden eskiyse unutulur."""
@@ -125,6 +175,7 @@ class UcusYoneticisi:
             if anlama.varsayilan_kullanildi and yanit.tur == YanitTuru.UYGULANDI:
                 yanit = dataclasses.replace(
                     yanit, mesaj=yanit.mesaj.rstrip(".") + " (yükseklik söylenmedi, varsayılan kullanıldı).")
+        self._oneri_sakla(yanit)
         if yanit.tur == YanitTuru.SORU:
             # Soru üst üste sorulursa cümleler birikir: "kalk" + "hmm" -> "kalk hmm".
             cumle = f"{onceki.cumle} {metin}" if onceki is not None else metin
@@ -142,6 +193,7 @@ class UcusYoneticisi:
     def komut_isle(self, komut: Komut) -> YoneticiYaniti:
         """Hazır bir komutu işler (ör. haritaya tıklama, testler)."""
         yanit = self._komutu_isle(komut)
+        self._oneri_sakla(yanit)
         self._kaydet(yanit)
         return yanit
 
@@ -203,6 +255,11 @@ class UcusYoneticisi:
             self.aktif_gorev = komut
             self.bekleyen_gorev = None
         return YoneticiYaniti(YanitTuru.UYGULANDI, sonuc.mesaj, komut, karar)
+
+    def _oneri_sakla(self, yanit: YoneticiYaniti) -> None:
+        oneri = yanit.karar.oneri_komutu if (yanit.tur == YanitTuru.REDDEDILDI and yanit.karar) else None
+        self._bekleyen_oneri = oneri
+        self._bekleyen_oneri_zamani_s = self.arac.durum.zaman_s
 
     def _devam(self, komut: Devam) -> YoneticiYaniti:
         g8 = self.guvenlik.denetle(komut, self.arac.durum)

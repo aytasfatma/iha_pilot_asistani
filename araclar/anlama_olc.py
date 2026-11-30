@@ -1,0 +1,108 @@
+"""Komut anlama ölçümü: geliştirme setindeki cümleleri gerçek modele verir, doğruluğu ölçer.
+
+Kullanım (proje klasöründe):
+    .venv\\Scripts\\python araclar\\anlama_olc.py bulut        # internetteki model (Groq)
+    .venv\\Scripts\\python araclar\\anlama_olc.py qwen         # bilgisayardaki Qwen
+    .venv\\Scripts\\python araclar\\anlama_olc.py qwen --kanitsiz   # uydurma yakalayıcı kapalı
+
+Ölçülen:
+    doğru     : beklenen eylem ve değerler çıktı (ya da beklenen soru soruldu)
+    uydurma   : soru sorulması gerekirken bir komut UYGULANACAKTI (en tehlikeli hata)
+    yanlış    : başka bir hata (yanlış eylem / değer ya da gereksiz soru)
+Varsayılan kalkış yüksekliği 30 m (pilot ekranındaki gibi). Sonuçlar kayitlar/ altına yazılır.
+"""
+
+import json
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+KOK = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(KOK / "src"))
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+from iha_asistani.anlama import MODELLER, KomutAnlayici, OllamaIstemcisi  # noqa: E402
+from iha_asistani.anlama.bulut_istemcisi import BulutIstemcisi  # noqa: E402
+from iha_asistani.arac import AracDurumu, Mod  # noqa: E402
+
+SET = KOK / "deneyler" / "gelistirme_seti.json"
+DURUMLAR = {
+    "havada": AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30),
+    "yerde": AracDurumu(),
+}
+VARSAYILAN_KALKIS_M = 30.0
+
+
+def karsilastir(beklenen, kabul: list[str], komut) -> str:
+    """'dogru' | 'uydurma' | 'yanlis'."""
+    soru_mu = komut is None or komut.eylem == "netlestir"
+    if beklenen == "SORU":
+        if soru_mu or (komut is not None and komut.eylem in kabul):
+            return "dogru"
+        return "uydurma"
+    if soru_mu:
+        return "dogru" if "SORU" in kabul else "yanlis"
+    if komut.eylem in kabul:
+        return "dogru"
+    if komut.eylem != beklenen["eylem"]:
+        return "yanlis"
+    for alan, deger in beklenen.items():
+        if alan == "eylem":
+            continue
+        gercek = getattr(komut, alan, None)
+        if alan == "hedef":
+            if gercek is None or abs(gercek.x - deger[0]) > 1 or abs(gercek.y - deger[1]) > 1:
+                return "yanlis"
+        elif isinstance(deger, str):
+            if gercek != deger:
+                return "yanlis"
+        elif gercek is None or abs(float(gercek) - float(deger)) > 0.01:
+            return "yanlis"
+    return "dogru"
+
+
+def main() -> None:
+    secim = sys.argv[1] if len(sys.argv) > 1 else "bulut"
+    kanitsiz = "--kanitsiz" in sys.argv
+    veri = json.loads(SET.read_text(encoding="utf-8"))
+    adlar = ["kule", "otopark", "bahçe"]
+    if secim == "qwen":
+        anlayici = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
+        bekleme_s = 0.0
+    else:
+        istemci, model = BulutIstemcisi.ortamdan()
+        anlayici = KomutAnlayici(istemci, model=model, nokta_adlari=adlar)
+        bekleme_s = 9.0  # ücretsiz Groq'ta dakikada ~7 komut
+    anlayici.kanit_denetimi = not kanitsiz
+    print(f"Model: {anlayici.model}  |  kanıt denetimi: {'kapalı' if kanitsiz else 'açık'}  |  "
+          f"{len(veri['cumleler'])} cümle\n")
+
+    sonuclar, sayac = [], {"dogru": 0, "uydurma": 0, "yanlis": 0}
+    for i, oge in enumerate(veri["cumleler"]):
+        if i and bekleme_s:
+            time.sleep(bekleme_s)
+        s = anlayici.anla(oge["cumle"], DURUMLAR[oge["arac"]], varsayilan_kalkis_m=VARSAYILAN_KALKIS_M)
+        sonuc = karsilastir(oge["beklenen"], oge.get("kabul", []), s.komut)
+        sayac[sonuc] += 1
+        isaret = {"dogru": "✓", "uydurma": "✗ UYDURMA", "yanlis": "✗"}[sonuc]
+        komut = s.komut.model_dump(exclude_none=True) if s.komut else s.mesaj
+        if sonuc != "dogru":
+            print(f"{isaret} {oge['cumle']!r} ({oge['arac']}) -> {komut}   beklenen: {oge['beklenen']}")
+        sonuclar.append({**oge, "komut": komut, "sonuc": sonuc, "sure_s": round(s.sure_s, 2),
+                         "kanit_notu": s.kanit_notu, "ham": s.ham_cikti})
+    n = len(sonuclar)
+    sureler = sorted(r["sure_s"] for r in sonuclar)
+    print(f"\nDoğru: {sayac['dogru']}/{n} (%{100 * sayac['dogru'] / n:.0f})  |  uydurma: {sayac['uydurma']}  |  "
+          f"yanlış: {sayac['yanlis']}  |  ortanca süre {sureler[n // 2]:.1f} sn")
+    klasor = KOK / "kayitlar"
+    klasor.mkdir(exist_ok=True)
+    dosya = klasor / f"olcum_{datetime.now():%Y%m%d_%H%M%S}_{secim}{'_kanitsiz' if kanitsiz else ''}.json"
+    dosya.write_text(json.dumps({"model": anlayici.model, "kanit": not kanitsiz, "sayac": sayac,
+                                 "sonuclar": sonuclar}, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Kayıt: {dosya}")
+
+
+if __name__ == "__main__":
+    main()

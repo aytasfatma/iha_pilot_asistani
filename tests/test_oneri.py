@@ -1,0 +1,143 @@
+"""Öneri (onarım): güvenlik reddedince düzeltilmiş komut önerilir; pilot "evet" derse uygulanır."""
+
+import pytest
+
+from iha_asistani.arac import AracDurumu, BasitSimulator, Mod
+from iha_asistani.guvenlik import Bina, GuvenlikBaglami, GuvenlikKatmani, YasakBolge
+from iha_asistani.komutlar import Alcal, Git, Kalk, Nokta, Yuksel
+from iha_asistani.yonetici import UcusYoneticisi, YanitTuru
+from iha_asistani.yonetici.ucus_yoneticisi import onay_cevabi
+
+YERDE = AracDurumu()
+HAVADA = AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30)
+
+
+class SabitBina:
+    def __init__(self, bina):
+        self.bina = bina
+
+    def rotadaki_en_yuksek_bina(self, a, b):
+        return self.bina
+
+
+@pytest.mark.parametrize("komut, arac, oneri", [
+    (Kalk(irtifa_m=500), YERDE, Kalk(irtifa_m=120)),
+    (Kalk(irtifa_m=5), YERDE, Kalk(irtifa_m=10)),
+    (Yuksel(miktar_m=100), HAVADA, Yuksel(hedef_irtifa_m=120)),
+    (Alcal(miktar_m=25), HAVADA, Alcal(hedef_irtifa_m=10)),
+    (Git(hedef=Nokta(x=0, y=50), irtifa_m=200), HAVADA, Git(hedef=Nokta(x=0, y=50), irtifa_m=120)),
+    (Git(hedef=Nokta(x=0, y=640)), HAVADA, Git(hedef=Nokta(x=0, y=499))),
+    (Git(hedef=Nokta(x=0, y=640), irtifa_m=200), HAVADA, Git(hedef=Nokta(x=0, y=499), irtifa_m=120)),
+])
+def test_duzeltilebilir_ihlallerde_oneri_uretilir(komut, arac, oneri):
+    katman = GuvenlikKatmani()
+    karar = katman.denetle(komut, arac)
+    assert not karar.izin and karar.oneri_komutu == oneri
+    assert katman.denetle(oneri, arac).izin  # öneri gerçekten güvenli
+
+
+def test_bina_icin_irtifa_onerilir():
+    katman = GuvenlikKatmani(baglam=GuvenlikBaglami(bina_kaynagi=SabitBina(Bina("Rektörlük", 62))))
+    karar = katman.denetle(Git(hedef=Nokta(x=0, y=100), irtifa_m=40), HAVADA)
+    # Araç 30 m'de: yola çıkmadan önce yükselmeli.
+    assert karar.kodlar == ("G9",) and karar.oneri_komutu == Yuksel(hedef_irtifa_m=72)
+
+
+def test_cok_yuksek_binada_oneri_yok():
+    katman = GuvenlikKatmani(baglam=GuvenlikBaglami(bina_kaynagi=SabitBina(Bina("Anten", 150))))
+    assert katman.denetle(Git(hedef=Nokta(x=0, y=100)), HAVADA).oneri_komutu is None
+
+
+@pytest.mark.parametrize("komut, arac", [
+    (Git(hedef=Nokta(x=0, y=200)), HAVADA),                 # G3 yasak bölge: pilot seçmeli
+    (Kalk(irtifa_m=30), HAVADA),                             # G8 durum
+    (Git(nokta_adi="yok_boyle_yer"), HAVADA),                # G10
+])
+def test_pilotun_secmesi_gerekenlerde_oneri_yok(komut, arac):
+    katman = GuvenlikKatmani(baglam=GuvenlikBaglami(yasak_bolgeler=[
+        YasakBolge("NOTAM", (Nokta(x=-50, y=150), Nokta(x=50, y=150), Nokta(x=50, y=250), Nokta(x=-50, y=250)))]))
+    assert katman.denetle(komut, arac).oneri_komutu is None
+
+
+def test_pil_yetmezse_oneri_yok():
+    arac = AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, pil_yuzde=21)
+    assert GuvenlikKatmani().denetle(Git(hedef=Nokta(x=0, y=640)), arac).oneri_komutu is None
+
+
+def test_izinli_kararda_oneri_yok():
+    assert GuvenlikKatmani().denetle(Kalk(irtifa_m=30), YERDE).oneri_komutu is None
+
+
+# ------------------------------------------------------------ yönetici: evet / hayır
+
+@pytest.mark.parametrize("metin, beklenen", [
+    ("evet", True), ("Evet!", True), ("tamam", True), ("olur", True), ("evet, uygula", True),
+    ("hayır", False), ("Vazgeç", False), ("gerek yok", False),
+    ("kuleye git", None), ("evet ama kuleye git", None),
+])
+def test_onay_cevabi(metin, beklenen):
+    assert onay_cevabi(metin) is beklenen
+
+
+class ModelCagrilmamali:
+    def sohbet(self, *a):
+        raise AssertionError("onay cevabı modele gitmemeli")
+
+
+def yonetici():
+    from iha_asistani.anlama import KomutAnlayici
+    return UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(), KomutAnlayici(ModelCagrilmamali()))
+
+
+def test_evet_onerilen_komutu_uygular():
+    y = yonetici()
+    red = y.komut_isle(Kalk(irtifa_m=500))
+    assert red.tur == YanitTuru.REDDEDILDI and y.bekleyen_oneri() == Kalk(irtifa_m=120)
+    yanit = y.metin_isle("evet")
+    assert yanit.tur == YanitTuru.UYGULANDI and yanit.mesaj == "120 metreye kalkılıyor."
+    assert y.bekleyen_oneri() is None and y.olaylar[-1]["oneri_cevabi"] == "evet"
+
+
+def test_hayir_oneriyi_iptal_eder():
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=500))
+    yanit = y.metin_isle("hayır")
+    assert yanit.tur == YanitTuru.BILGI and not y.arac.durum.havada and y.bekleyen_oneri() is None
+
+
+def test_baska_komut_gelince_oneri_duser():
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=500))
+    y.komut_isle(Kalk(irtifa_m=20))
+    assert y.bekleyen_oneri() is None
+
+
+def test_oneri_60_saniye_sonra_duser():
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=20))
+    y.calistir(12)
+    y.komut_isle(Yuksel(miktar_m=200))
+    assert y.bekleyen_oneri() is not None
+    y.calistir(61)
+    assert y.bekleyen_oneri() is None
+
+
+def test_oneri_uygulanirken_yeniden_denetlenir():
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=500))
+    y.arac.pil_ayarla(10)  # bu arada pil düştü: kalkış artık G6'ya takılır
+    yanit = y.metin_isle("evet")
+    assert yanit.tur == YanitTuru.REDDEDILDI and "G6" in yanit.karar.kodlar
+
+
+def test_web_oneri_dugmesi_bilgisi():
+    from fastapi.testclient import TestClient
+
+    from iha_asistani.web.sunucu import uygulama_olustur
+    from tests.test_web import sunucu_kur
+    sunucu = sunucu_kur()
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        y = istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 500}).json()
+        assert y["oneri_var"] is True
+        y = istemci.post("/api/komut", json={"metin": "evet"}).json()
+    assert y["tur"] == "uygulandi" and y["mesaj"] == "120 metreye kalkılıyor."

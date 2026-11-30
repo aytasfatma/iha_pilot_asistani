@@ -130,6 +130,9 @@ class Ihlal:
 @dataclass(frozen=True)
 class Karar:
     ihlaller: tuple[Ihlal, ...] = ()
+    # Reddedilen komutun güvenli hâle getirilmiş biçimi (varsa). Pilot "evet" derse uygulanır;
+    # uygulanmadan önce yine güvenlik denetiminden geçer.
+    oneri_komutu: Komut | None = None
 
     @property
     def izin(self) -> bool:
@@ -173,6 +176,88 @@ class GuvenlikKatmani:
         self.baglam = baglam or GuvenlikBaglami()
 
     def denetle(self, komut: Komut, arac: AracDurumu) -> Karar:
+        karar = self._denetle(komut, arac)
+        if karar.izin:
+            return karar
+        return Karar(karar.ihlaller, oneri_komutu=self.oneri_uret(komut, arac, karar))
+
+    # ----------------------------------------------------------- öneri (onarım)
+    # Yalnızca sayıyla düzeltilebilen ihlaller için: irtifa sınırı (G1), uçuş sınırı (G2),
+    # bina (G9). Yasak bölge (G3/G4), pil (G5), hava (G6/G7), durum (G8) ve anlaşılamayan
+    # değer (G10) için öneri üretilmez: bunlarda doğru davranışı pilot seçmeli.
+
+    _DUZELTILEBILIR = frozenset({"G1", "G2", "G9"})
+
+    def oneri_uret(self, komut: Komut, arac: AracDurumu, karar: Karar) -> Komut | None:
+        duzeltilmis, son = komut, karar
+        for _ in range(3):  # bir düzeltme başka bir sınırı aşabilir (ör. G9 -> G1); birkaç tur dene
+            if not set(son.kodlar) <= self._DUZELTILEBILIR:
+                return None
+            yeni = self._duzelt(duzeltilmis, arac, son)
+            if yeni is None or yeni == duzeltilmis:
+                return None
+            duzeltilmis, son = yeni, self._denetle(yeni, arac)
+            if son.izin:
+                return duzeltilmis
+        return None
+
+    def _sonuc_irtifasi(self, komut: Komut, arac: AracDurumu) -> float | None:
+        if isinstance(komut, Kalk):
+            return komut.irtifa_m
+        if isinstance(komut, (Yuksel, Alcal)):
+            if komut.hedef_irtifa_m is not None:
+                return komut.hedef_irtifa_m
+            temel = arac.hedef_irtifa_m if arac.hedef_irtifa_m is not None else arac.irtifa_m
+            return temel + (komut.miktar_m if isinstance(komut, Yuksel) else -komut.miktar_m)
+        if isinstance(komut, Git):
+            return komut.irtifa_m if komut.irtifa_m is not None else arac.irtifa_m
+        return None
+
+    def _irtifali(self, komut: Komut, irtifa: float, arac: AracDurumu) -> Komut | None:
+        if isinstance(komut, Kalk):
+            return Kalk(irtifa_m=irtifa)
+        if isinstance(komut, (Yuksel, Alcal)):
+            temel = arac.hedef_irtifa_m if arac.hedef_irtifa_m is not None else arac.irtifa_m
+            return (Yuksel if irtifa >= temel else Alcal)(hedef_irtifa_m=irtifa)
+        if isinstance(komut, Git):
+            return Git(hedef=komut.hedef, nokta_adi=komut.nokta_adi, irtifa_m=irtifa)
+        return None
+
+    def _duzelt(self, komut: Komut, arac: AracDurumu, karar: Karar) -> Komut | None:
+        a = self.ayarlar
+        kodlar = set(karar.kodlar)
+        if "G2" in kodlar and isinstance(komut, Git):
+            hedef = self._git_hedefi(komut)
+            if hedef is None:
+                return None
+            uzak = uzaklik(EV, hedef)
+            oran = (a.ev_yaricapi_m - 1.0) / uzak
+            komut = Git(hedef=Nokta(x=round(hedef.x * oran, 1), y=round(hedef.y * oran, 1)), irtifa_m=komut.irtifa_m)
+        irtifa = self._sonuc_irtifasi(komut, arac)
+        if irtifa is not None and "G9" in kodlar:
+            bina = self.baglam.bina_kaynagi.rotadaki_en_yuksek_bina(
+                Nokta(x=arac.x_m, y=arac.y_m), self._git_hedefi(komut) or Nokta(x=arac.x_m, y=arac.y_m))
+            if bina is not None:
+                gerekli = bina.yukseklik_m + a.bina_guvenlik_payi_m
+                if isinstance(komut, Git) and arac.irtifa_m < gerekli:
+                    # Araç yola bugünkü irtifasından çıkar: önce yükselmesi gerekir.
+                    return Yuksel(hedef_irtifa_m=gerekli) if gerekli <= a.azami_irtifa_m else None
+                irtifa = max(irtifa, gerekli)
+        if irtifa is not None and ("G1" in kodlar or "G9" in kodlar):
+            irtifa = min(max(irtifa, a.asgari_guvenli_irtifa_m), a.azami_irtifa_m)
+            komut = self._irtifali(komut, irtifa, arac) or komut
+        return komut
+
+    def _git_hedefi(self, komut: Komut) -> Nokta | None:
+        if not isinstance(komut, Git):
+            return None
+        if komut.hedef is not None:
+            return komut.hedef
+        return self.baglam.noktalar.get((komut.nokta_adi or "").strip())
+
+    # ------------------------------------------------------------ asıl denetim
+
+    def _denetle(self, komut: Komut, arac: AracDurumu) -> Karar:
         ihlaller: list[Ihlal | None] = []
         match komut:
             case Kalk():

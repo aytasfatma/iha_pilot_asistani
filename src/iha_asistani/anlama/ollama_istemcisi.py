@@ -13,6 +13,11 @@ from typing import Any, Protocol
 
 VARSAYILAN_ADRES = "http://localhost:11434"
 
+# Model, son kullanımdan sonra bu kadar süre ekran kartında hazır tutulur (Ollama varsayılanı
+# 5 dakika). Uçuş boyunca model boşaltılırsa sonraki komut yeniden yükleme yüzünden
+# 30-60 sn sürer; bu yüzden süre uzun tutuldu.
+HAZIR_TUTMA_SURESI = "60m"
+
 
 class DilModeliHatasi(Exception):
     """Dil modeline ulaşılamadı ya da yanıtı okunamadı."""
@@ -51,6 +56,7 @@ class OllamaIstemcisi:
             "format": bicim,  # JSON şeması: model yalnızca bu kalıpta yanıt verir
             "options": secenekler,
             "stream": False,
+            "keep_alive": HAZIR_TUTMA_SURESI,
         }
         istek = urllib.request.Request(
             f"{self.adres}/api/chat",
@@ -72,3 +78,22 @@ class OllamaIstemcisi:
             return veri["message"]["content"]
         except (KeyError, TypeError) as hata:
             raise DilModeliHatasi("Ollama yanıtında mesaj yok.") from hata
+
+    def isit(self, model: str) -> bool:
+        """Modeli önceden ekran kartına yükler ("ısındırma"); ilk komut beklemesin.
+
+        Ollama'da boş istemli bir /api/generate isteği modeli yalnızca yükler.
+        Başarılıysa True; Ollama kapalıysa False (program yine çalışır).
+        """
+        istek = urllib.request.Request(
+            f"{self.adres}/api/generate",
+            data=json.dumps({"model": model, "keep_alive": HAZIR_TUTMA_SURESI}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(istek, timeout=self.zaman_asimi_s) as yanit:
+                yanit.read()
+            return True
+        except (urllib.error.URLError, TimeoutError, OSError):
+            return False

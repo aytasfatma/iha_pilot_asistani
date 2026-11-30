@@ -182,3 +182,40 @@ def test_gercek_istemci_kapali_adreste_dilmodelihatasi_firlatir():
     istemci = OllamaIstemcisi(adres="http://127.0.0.1:9", zaman_asimi_s=2)
     with pytest.raises(DilModeliHatasi):
         istemci.sohbet("qwen2.5:7b", [{"role": "user", "content": "dur"}], DUZ_KALIP, {})
+
+
+# ------------------------------------------------------------ ısındırma
+
+def test_isindirma_ve_hazir_tutma():
+    import threading
+    from http.server import BaseHTTPRequestHandler, HTTPServer
+
+    gelenler = []
+
+    class Sahte(BaseHTTPRequestHandler):
+        def do_POST(self):  # noqa: N802
+            gelenler.append((self.path, json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
+            govde = json.dumps({"message": {"content": "{}"}, "done": True}).encode()
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(govde)))
+            self.end_headers()
+            self.wfile.write(govde)
+
+        def log_message(self, *a):
+            pass
+
+    sunucu = HTTPServer(("127.0.0.1", 0), Sahte)
+    threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    try:
+        istemci = OllamaIstemcisi(adres=f"http://127.0.0.1:{sunucu.server_address[1]}")
+        assert istemci.isit("qwen2.5:7b") is True
+        istemci.sohbet("qwen2.5:7b", [{"role": "user", "content": "dur"}], DUZ_KALIP, {})
+    finally:
+        sunucu.shutdown()
+    (yol1, govde1), (yol2, govde2) = gelenler
+    assert yol1 == "/api/generate" and govde1 == {"model": "qwen2.5:7b", "keep_alive": "60m"}
+    assert yol2 == "/api/chat" and govde2["keep_alive"] == "60m"
+
+
+def test_ollama_kapaliysa_isindirma_sessizce_basarisiz():
+    assert OllamaIstemcisi(adres="http://127.0.0.1:9", zaman_asimi_s=2).isit("qwen2.5:7b") is False
