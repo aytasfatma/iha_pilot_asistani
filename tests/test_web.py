@@ -1,0 +1,143 @@
+"""Web arayüzü testleri. Gerçek Ollama'ya bağlanılmaz; sahte dil modeli kullanılır."""
+
+import json
+
+import pytest
+from fastapi.testclient import TestClient
+
+from iha_asistani.anlama import DilModeliHatasi, KomutAnlayici
+from iha_asistani.arac import BasitSimulator
+from iha_asistani.guvenlik import GuvenlikKatmani
+from iha_asistani.web.sunucu import Sunucu, ornek_baglam, uygulama_olustur
+from iha_asistani.yonetici import UcusYoneticisi
+
+
+class SiraliSahteIstemci:
+    def __init__(self, *yanitlar):
+        self.yanitlar = list(yanitlar)
+
+    def sohbet(self, model, mesajlar, bicim, secenekler):
+        yanit = self.yanitlar.pop(0)
+        if isinstance(yanit, Exception):
+            raise yanit
+        return json.dumps(yanit)
+
+
+def sunucu_kur(*yanitlar, zamani_otomatik_ilerlet=False) -> Sunucu:
+    baglam = ornek_baglam()
+    anlayici = KomutAnlayici(SiraliSahteIstemci(*yanitlar), nokta_adlari=list(baglam.noktalar))
+    yonetici = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(baglam=baglam), anlayici)
+    return Sunucu(yonetici, zamani_otomatik_ilerlet=zamani_otomatik_ilerlet)
+
+
+@pytest.fixture
+def istemci_ve_sunucu():
+    sunucu = sunucu_kur({"eylem": "kalk", "irtifa_m": 40}, {"eylem": "kalk", "irtifa_m": 500})
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        yield istemci, sunucu
+
+
+def test_ana_sayfa_ve_statik_dosyalar(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    sayfa = istemci.get("/")
+    assert sayfa.status_code == 200 and "İHA Pilot Asistanı" in sayfa.text
+    for dosya in ("stil.css", "uygulama.js"):
+        assert istemci.get(f"/statik/{dosya}").status_code == 200
+
+
+def test_harita_bilgisi(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    h = istemci.get("/api/harita").json()
+    assert h["ev"] == [0.0, 0.0] and h["ev_yaricapi_m"] == 500
+    assert {b["ad"] for b in h["yasak_bolgeler"]} == {"Örnek NOTAM", "Örnek havaalanı"}
+    assert "kule" in h["noktalar"] and h["model"] == "qwen2.5:7b"
+
+
+def test_durum_yerde_baslar(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    d = istemci.get("/api/durum").json()
+    assert d["mod"] == "YERDE" and d["havada"] is False and d["pil_yuzde"] == 100
+
+
+def test_yazili_komut_anlasilir_ve_uygulanir(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    y = istemci.post("/api/komut", json={"metin": "40 metreye kalk"}).json()
+    assert y["tur"] == "uygulandi" and y["basarili"] is True
+    assert y["komut"] == {"eylem": "kalk", "irtifa_m": 40.0}
+    assert "model_sure_s" in y
+    assert istemci.get("/api/durum").json()["havada"] is True
+
+
+def test_guvensiz_yazili_komut_reddedilir(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    istemci.post("/api/komut", json={"metin": "40 metreye kalk"})
+    y = istemci.post("/api/komut", json={"metin": "500 metreye kalk"}).json()
+    assert y["tur"] == "reddedildi" and y["kurallar"] == ["G8", "G1"]
+
+
+def test_bos_metin_kabul_edilmez(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    assert istemci.post("/api/komut", json={"metin": ""}).status_code == 422
+
+
+def test_ollama_kapaliysa_anlasilamadi():
+    sunucu = sunucu_kur(DilModeliHatasi("Ollama'ya ulaşılamadı."))
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        y = istemci.post("/api/komut", json={"metin": "kalk"}).json()
+    assert y["tur"] == "anlasilamadi" and "ulaşılamadı" in y["mesaj"]
+
+
+def test_dugme_komutu_modeli_atlar_guvenlikten_gecer(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    y = istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30}).json()
+    assert y["tur"] == "uygulandi"
+    assert sunucu.yonetici.anlayici.istemci.yanitlar  # model hiç çağrılmadı
+    y = istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30}).json()
+    assert y["tur"] == "reddedildi" and y["kurallar"] == ["G8"]
+
+
+def test_haritadan_yasak_bolgeye_git_reddedilir(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+    y = istemci.post("/api/dogrudan", json={"eylem": "git", "hedef": {"x": 0, "y": 200}}).json()
+    assert y["tur"] == "reddedildi" and "G3" in y["kurallar"]
+
+
+def test_rota_yasak_bolgeden_gecince_oneri_doner(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+    y = istemci.post("/api/dogrudan", json={"eylem": "git", "hedef": {"x": 0, "y": 350}}).json()
+    assert y["kurallar"] == ["G4"] and "dolaşan rota" in y["alternatif"]
+
+
+def test_hatali_dogrudan_komut_422(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    cevap = istemci.post("/api/dogrudan", json={"eylem": "uc"})
+    assert cevap.status_code == 422 and cevap.json()["detail"] == "Komut biçimi hatalı."
+
+
+def test_komutlar_kaydedilir(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    istemci.post("/api/komut", json={"metin": "40 metreye kalk"})
+    istemci.post("/api/dogrudan", json={"eylem": "dur"})
+    olaylar = sunucu.yonetici.olaylar
+    assert [o["metin"] for o in olaylar] == ["40 metreye kalk", None]
+
+
+def test_websocket_ilk_telemetriyi_hemen_gonderir(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    with istemci.websocket_connect("/ws") as ws:
+        m = ws.receive_json()
+    assert m["tur"] == "telemetri" and m["mod"] == "YERDE"
+
+
+def test_zaman_dongusu_araci_ilerletir_ve_yayinlar():
+    sunucu = sunucu_kur(zamani_otomatik_ilerlet=True)
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+        with istemci.websocket_connect("/ws") as ws:
+            ilk = ws.receive_json()
+            for _ in range(5):
+                son = ws.receive_json()
+    assert son["zaman_s"] > ilk["zaman_s"]
+    assert son["irtifa_m"] > 0 and son["mod"] == "KALKIS"

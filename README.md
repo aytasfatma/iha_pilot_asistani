@@ -4,7 +4,7 @@ Uçuş sırasında pilotla Türkçe konuşan, her komutu denetleyen bir yardımc
 Bitirme tezi projesi — Fatma Aytaş, Manisa Celal Bayar Üniversitesi.
 Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 
-Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10) ve **A3** (Ollama ile komut anlama + uçuş yöneticisi).
+Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) ve **A4** (web arayüzü: 2D harita, konsol, telemetri).
 
 ## Klasörler
 
@@ -16,6 +16,8 @@ src/iha_asistani/
     guvenlik/geometri.py     Yasak bölge / rota hesapları
     anlama/                  Türkçe cümle -> komut (Ollama: qwen2.5:7b, llama3.1:8b)
     yonetici/                Uçuş yöneticisi: anlama -> güvenlik -> araç; dur/devam/iptal
+    web/                     Pilot ekranı (FastAPI + WebSocket, statik/ içinde sayfa)
+araclar/pilot_ekrani.py      Pilot ekranını başlatır
 araclar/canli_deneme.py      Gerçek Ollama ile küçük deneme
 tests/                       Birim testleri (gerçek Ollama'ya bağlanmaz)
 ```
@@ -39,6 +41,23 @@ python -m venv .venv
 ```
 
 Ayrıntılı çıktı için sonuna `-v` eklenebilir.
+
+## Pilot ekranı (web arayüzü)
+
+```powershell
+.venv\Scripts\python araclar\pilot_ekrani.py
+```
+
+Sonra tarayıcıda http://127.0.0.1:8000 adresini açın. Llama için sonuna `--model llama`
+yazılır. Ekranda:
+
+- **Harita:** ev, uçuş sınırı (500 m), örnek yasak bölgeler, bilinen yerler, araç ve izi.
+  Haritaya tıklayıp "Seçili noktaya git" ile araç yönlendirilir.
+- **Düğmeler:** Kalk, Dur, Devam, İptal, Eve dön, İn (dil modelini atlar, güvenlikten geçer).
+- **Konsol:** Yazılı komut (dil modelinden geçer), asistanın cevabı, ret nedeni ve öneri.
+
+Haritadaki yer adları ve yasak bölgeler ÖRNEKTİR; gerçek Manisa koordinatı doğrulanınca
+gerçek harita eklenecek.
 
 ## Gerçek Ollama ile deneme
 

@@ -1,0 +1,12 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "pilot-ekrani",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["araclar/pilot_ekrani.py"],
+      "port": 8000,
+      "autoPort": false
+    }
+  ]
+}

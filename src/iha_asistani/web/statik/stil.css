@@ -1,0 +1,174 @@
+:root {
+  --zemin: #0f1720;
+  --panel: #17212c;
+  --kenar: #2a3746;
+  --yazi: #e6edf3;
+  --soluk: #8b9bab;
+  --mavi: #4ea1ff;
+  --yesil: #3fb950;
+  --sari: #d29922;
+  --kirmizi: #f85149;
+  --mor: #b392f0;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, "Segoe UI", sans-serif;
+  background: var(--zemin);
+  color: var(--yazi);
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--kenar);
+}
+
+h1 { font-size: 18px; margin: 0 auto 0 0; font-weight: 600; }
+
+.rozet {
+  font-size: 12px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--kenar);
+  color: var(--soluk);
+}
+.rozet.iyi { color: var(--yesil); border-color: var(--yesil); }
+.rozet.kotu { color: var(--kirmizi); border-color: var(--kirmizi); }
+
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  gap: 12px;
+  padding: 12px;
+  min-height: 0;
+}
+
+.harita-alani {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+#harita {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  background: #0b1219;
+  border: 1px solid var(--kenar);
+  border-radius: 8px;
+  cursor: crosshair;
+}
+
+.harita-alt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  color: var(--soluk);
+}
+
+.lejant { display: flex; gap: 14px; font-size: 12px; color: var(--soluk); flex-wrap: wrap; }
+.lejant i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
+.l-ev { background: var(--yesil); }
+.l-sinir { border: 1px dashed var(--soluk); }
+.l-yasak { background: rgba(248, 81, 73, 0.45); }
+.l-nokta { background: var(--mor); border-radius: 50% !important; }
+.l-arac { background: var(--mavi); }
+
+aside {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+}
+
+.telemetri {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.kart {
+  background: var(--panel);
+  border: 1px solid var(--kenar);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.kart.genis { grid-column: span 2; }
+.kart small { color: var(--soluk); font-size: 11px; }
+.kart b { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.dugmeler {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.dugmeler label {
+  grid-column: span 3;
+  font-size: 13px;
+  color: var(--soluk);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dugmeler input { width: 70px; }
+
+button, input {
+  font: inherit;
+  color: var(--yazi);
+  background: var(--panel);
+  border: 1px solid var(--kenar);
+  border-radius: 6px;
+  padding: 7px 10px;
+}
+button { cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--mavi); }
+button:disabled { opacity: 0.45; cursor: default; }
+button.vurgu { border-color: var(--sari); color: var(--sari); }
+
+.konsol {
+  flex: 1;
+  min-height: 120px;
+  overflow-y: auto;
+  background: var(--panel);
+  border: 1px solid var(--kenar);
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.satir { line-height: 1.4; }
+.satir .kim { font-weight: 600; margin-right: 6px; }
+.satir.pilot .kim { color: var(--mavi); }
+.satir.uygulandi { color: var(--yesil); }
+.satir.reddedildi { color: var(--kirmizi); }
+.satir.anlasilamadi, .satir.model_reddi { color: var(--sari); }
+.satir.soru { color: var(--mor); }
+.satir.bilgi { color: var(--yazi); }
+.satir.bekliyor { color: var(--soluk); font-style: italic; }
+.satir .oneri { display: block; color: var(--soluk); margin-top: 2px; }
+.satir .ek { color: var(--soluk); font-size: 11px; margin-left: 6px; }
+
+.komut-formu { display: flex; gap: 6px; }
+.komut-formu input { flex: 1; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr; }
+  #harita { min-height: 360px; }
+}

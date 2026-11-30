@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>İHA Pilot Asistanı</title>
+  <link rel="stylesheet" href="/statik/stil.css">
+</head>
+<body>
+  <header>
+    <h1>İHA Pilot Asistanı</h1>
+    <span id="baglanti" class="rozet kotu">Bağlantı yok</span>
+    <span id="model" class="rozet"></span>
+  </header>
+
+  <main>
+    <section class="harita-alani">
+      <canvas id="harita" aria-label="2D harita"></canvas>
+      <div class="harita-alt">
+        <span id="fare-konum">Haritaya tıklayıp bir nokta seçin.</span>
+        <button id="secili-git" disabled>Seçili noktaya git</button>
+      </div>
+      <div class="lejant">
+        <span><i class="l-ev"></i>Ev</span>
+        <span><i class="l-sinir"></i>Uçuş sınırı</span>
+        <span><i class="l-yasak"></i>Yasak bölge</span>
+        <span><i class="l-nokta"></i>Bilinen yer</span>
+        <span><i class="l-arac"></i>Araç</span>
+      </div>
+    </section>
+
+    <aside>
+      <div class="telemetri">
+        <div class="kart"><small>Mod</small><b id="t-mod">—</b></div>
+        <div class="kart"><small>İrtifa</small><b id="t-irtifa">—</b></div>
+        <div class="kart"><small>Pil</small><b id="t-pil">—</b></div>
+        <div class="kart"><small>Evden uzaklık</small><b id="t-uzaklik">—</b></div>
+        <div class="kart genis"><small>Konum (doğu, kuzey)</small><b id="t-konum">—</b></div>
+        <div class="kart genis"><small>Görev</small><b id="t-gorev">—</b></div>
+      </div>
+
+      <div class="dugmeler">
+        <label>Kalkış irtifası
+          <input id="kalk-irtifa" type="number" value="30" min="1" step="1"> m
+        </label>
+        <button data-komut="kalk">Kalk</button>
+        <button data-komut="dur">Dur</button>
+        <button data-komut="devam">Devam</button>
+        <button data-komut="iptal">İptal</button>
+        <button data-komut="eve_don" class="vurgu">Eve dön</button>
+        <button data-komut="in">İn</button>
+      </div>
+
+      <div id="konsol" class="konsol" aria-live="polite"></div>
+
+      <form id="komut-formu" class="komut-formu">
+        <input id="komut-metni" type="text" autocomplete="off"
+               placeholder="Komut yazın: ör. 40 metreye kalk" maxlength="500">
+        <button type="submit">Gönder</button>
+      </form>
+    </aside>
+  </main>
+
+  <script src="/statik/uygulama.js"></script>
+</body>
+</html>

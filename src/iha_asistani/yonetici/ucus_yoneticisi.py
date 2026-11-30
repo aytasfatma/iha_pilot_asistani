@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, KomutAnlayici
+from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, AnlamaSonucu, KomutAnlayici
 from iha_asistani.arac.basit_simulator import BasitSimulator, Mod
 from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
 from iha_asistani.komutlar import (
@@ -85,7 +85,14 @@ class UcusYoneticisi:
         """Pilotun cümlesini anlar ve işler."""
         if self.anlayici is None:
             raise RuntimeError("Komut anlayıcı verilmedi.")
-        anlama = self.anlayici.anla(metin, self.arac.durum)
+        return self.anlasilmis_metni_isle(metin, self.anlayici.anla(metin, self.arac.durum))
+
+    def anlasilmis_metni_isle(self, metin: str, anlama: AnlamaSonucu) -> YoneticiYaniti:
+        """Önceden anlaşılmış cümleyi işler.
+
+        Web arayüzü, modelin yavaş cevabını beklerken simülatörü kilitlememek için
+        anlamayı ayrı yapar, sonucu buraya verir.
+        """
         if anlama.komut is None:
             yanit = YoneticiYaniti(YanitTuru.ANLASILAMADI, anlama.mesaj or ANLASILAMADI)
         else:

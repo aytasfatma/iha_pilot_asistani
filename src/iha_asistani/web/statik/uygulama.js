@@ -1,0 +1,311 @@
+// İHA Pilot Asistanı — pilot ekranı
+// Koordinatlar: ev = (0, 0), x doğu (+), y kuzey (+), metre.
+"use strict";
+
+const MOD_ADLARI = {
+  YERDE: "Yerde", KALKIS: "Kalkış", BEKLE: "Bekliyor",
+  GIT: "Gidiyor", EVE_DON: "Eve dönüyor", INIS: "İniyor",
+};
+const EYLEM_ADLARI = { kalk: "Kalkış", git: "Git", eve_don: "Eve dönüş", in: "İniş" };
+
+const durum = {
+  harita: null,       // sunucudan gelen sabit harita bilgisi
+  telemetri: null,    // son telemetri
+  iz: [],             // aracın geçtiği yerler
+  secili: null,       // haritada tıklanan nokta
+  mesgul: false,      // model düşünürken yeni komut gönderme
+};
+
+const $ = (id) => document.getElementById(id);
+const tuval = $("harita");
+const ctx = tuval.getContext("2d");
+
+// ------------------------------------------------------------------ harita
+
+function olcek() {
+  const r = durum.harita ? durum.harita.ev_yaricapi_m + 120 : 620;
+  const w = tuval.clientWidth, h = tuval.clientHeight;
+  return { s: Math.min(w, h) / (2 * r), cx: w / 2, cy: h / 2 };
+}
+function ekrana(x, y) {
+  const o = olcek();
+  return [o.cx + x * o.s, o.cy - y * o.s];
+}
+function dunyaya(px, py) {
+  const o = olcek();
+  return [(px - o.cx) / o.s, -(py - o.cy) / o.s];
+}
+
+function boyutla() {
+  const oran = window.devicePixelRatio || 1;
+  tuval.width = Math.round(tuval.clientWidth * oran);
+  tuval.height = Math.round(tuval.clientHeight * oran);
+  ctx.setTransform(oran, 0, 0, oran, 0, 0);
+  ciz();
+}
+
+function ciz() {
+  const w = tuval.clientWidth, h = tuval.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  if (!durum.harita) return;
+  const H = durum.harita;
+  const o = olcek();
+
+  // Izgara: her 100 m
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#16212c";
+  ctx.fillStyle = "#4a5866";
+  ctx.font = "10px system-ui";
+  const sinir = Math.ceil((H.ev_yaricapi_m + 120) / 100) * 100;
+  for (let v = -sinir; v <= sinir; v += 100) {
+    const [x1] = ekrana(v, 0), [, y1] = ekrana(0, v);
+    ctx.beginPath(); ctx.moveTo(x1, 0); ctx.lineTo(x1, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, y1); ctx.lineTo(w, y1); ctx.stroke();
+  }
+  // Ölçek çubuğu (100 m) ve kuzey oku
+  ctx.strokeStyle = "#8b9bab"; ctx.fillStyle = "#8b9bab"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(16, h - 16); ctx.lineTo(16 + 100 * o.s, h - 16); ctx.stroke();
+  ctx.fillText("100 m", 16, h - 22);
+  ctx.beginPath(); ctx.moveTo(w - 24, 40); ctx.lineTo(w - 24, 16); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(w - 29, 22); ctx.lineTo(w - 24, 14); ctx.lineTo(w - 19, 22); ctx.fill();
+  ctx.fillText("K", w - 28, 54);
+
+  // Uçuş sınırı (ev yarıçapı)
+  const [ex, ey] = ekrana(0, 0);
+  ctx.setLineDash([6, 6]); ctx.strokeStyle = "#8b9bab"; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(ex, ey, H.ev_yaricapi_m * o.s, 0, 2 * Math.PI); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Yasak bölgeler
+  for (const b of H.yasak_bolgeler) {
+    ctx.beginPath();
+    b.koseler.forEach(([x, y], i) => {
+      const [px, py] = ekrana(x, y);
+      i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fillStyle = "rgba(248, 81, 73, 0.22)"; ctx.fill();
+    ctx.strokeStyle = "#f85149"; ctx.lineWidth = 1.5; ctx.stroke();
+    const mx = b.koseler.reduce((t, k) => t + k[0], 0) / b.koseler.length;
+    const my = b.koseler.reduce((t, k) => t + k[1], 0) / b.koseler.length;
+    const [px, py] = ekrana(mx, my);
+    ctx.fillStyle = "#ffb3ad"; ctx.font = "12px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(b.ad, px, py + 4); ctx.textAlign = "start";
+  }
+
+  // Bilinen yerler
+  for (const [ad, [x, y]] of Object.entries(H.noktalar)) {
+    const [px, py] = ekrana(x, y);
+    ctx.fillStyle = "#b392f0";
+    ctx.beginPath(); ctx.arc(px, py, 5, 0, 2 * Math.PI); ctx.fill();
+    ctx.font = "12px system-ui"; ctx.fillText(ad, px + 8, py + 4);
+  }
+
+  // Ev
+  ctx.fillStyle = "#3fb950";
+  ctx.fillRect(ex - 7, ey - 7, 14, 14);
+  ctx.fillStyle = "#0b1219"; ctx.font = "bold 11px system-ui"; ctx.fillText("H", ex - 4, ey + 4);
+
+  // Seçili nokta
+  if (durum.secili) {
+    const [px, py] = ekrana(...durum.secili);
+    ctx.strokeStyle = "#d29922"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px - 8, py); ctx.lineTo(px + 8, py); ctx.moveTo(px, py - 8); ctx.lineTo(px, py + 8); ctx.stroke();
+  }
+
+  const t = durum.telemetri;
+  if (!t) return;
+
+  // İz
+  if (durum.iz.length > 1) {
+    ctx.strokeStyle = "rgba(78, 161, 255, 0.5)"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    durum.iz.forEach(([x, y], i) => { const [px, py] = ekrana(x, y); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
+    ctx.stroke();
+  }
+
+  // Hedefe çizgi
+  const [ax, ay] = ekrana(t.x_m, t.y_m);
+  if (t.hedef) {
+    const [hx, hy] = ekrana(t.hedef[0], t.hedef[1]);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = "#4ea1ff"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(hx, hy); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // Araç
+  ctx.fillStyle = t.havada ? "#4ea1ff" : "#6b7c8d";
+  ctx.beginPath(); ctx.arc(ax, ay, 8, 0, 2 * Math.PI); ctx.fill();
+  ctx.strokeStyle = "#e6edf3"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#e6edf3"; ctx.font = "12px system-ui";
+  ctx.fillText(`${t.irtifa_m.toFixed(0)} m`, ax + 12, ay - 10);
+}
+
+// --------------------------------------------------------------- telemetri
+
+function gorevMetni(g) {
+  if (!g) return null;
+  const ad = EYLEM_ADLARI[g.eylem] || g.eylem;
+  if (g.hedef) return `${ad} (${g.hedef.x.toFixed(0)}, ${g.hedef.y.toFixed(0)})`;
+  if (g.nokta_adi) return `${ad}: ${g.nokta_adi}`;
+  if (g.irtifa_m) return `${ad} ${g.irtifa_m} m`;
+  return ad;
+}
+
+function telemetriGoster(t) {
+  if (t.havada && !(durum.telemetri && durum.telemetri.havada)) durum.iz = [];
+  if (t.havada) {
+    const son = durum.iz[durum.iz.length - 1];
+    if (!son || Math.hypot(son[0] - t.x_m, son[1] - t.y_m) > 1) durum.iz.push([t.x_m, t.y_m]);
+  }
+  durum.telemetri = t;
+
+  $("t-mod").textContent = MOD_ADLARI[t.mod] || t.mod;
+  $("t-irtifa").textContent = `${t.irtifa_m.toFixed(1)} m`;
+  const pil = $("t-pil");
+  pil.textContent = `%${t.pil_yuzde.toFixed(0)}`;
+  pil.style.color = t.pil_yuzde < 25 ? "var(--kirmizi)" : t.pil_yuzde < 40 ? "var(--sari)" : "";
+  $("t-uzaklik").textContent = `${t.evden_uzaklik_m.toFixed(0)} m`;
+  $("t-konum").textContent = `${t.x_m.toFixed(0)} m, ${t.y_m.toFixed(0)} m`;
+  const aktif = gorevMetni(t.aktif_gorev), bekleyen = gorevMetni(t.bekleyen_gorev);
+  $("t-gorev").textContent = aktif ? `Sürüyor: ${aktif}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
+  ciz();
+}
+
+function telemetriBaglan() {
+  const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
+  const rozet = $("baglanti");
+  ws.onopen = () => { rozet.textContent = "Bağlı"; rozet.className = "rozet iyi"; };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.tur === "telemetri") telemetriGoster(m);
+  };
+  ws.onclose = () => {
+    rozet.textContent = "Bağlantı yok"; rozet.className = "rozet kotu";
+    setTimeout(telemetriBaglan, 2000);
+  };
+}
+
+// ------------------------------------------------------------------ konsol
+
+function satirOlustur(sinif, kim, metin, ek, oneri) {
+  const satir = document.createElement("div");
+  satir.className = `satir ${sinif}`;
+  const k = document.createElement("span"); k.className = "kim"; k.textContent = kim;
+  satir.append(k, document.createTextNode(metin));
+  if (ek) { const e = document.createElement("span"); e.className = "ek"; e.textContent = ek; satir.append(e); }
+  if (oneri) { const o = document.createElement("span"); o.className = "oneri"; o.textContent = `Öneri: ${oneri}`; satir.append(o); }
+  return satir;
+}
+
+function konsolaYaz(...bilgi) {
+  const satir = satirOlustur(...bilgi);
+  const konsol = $("konsol");
+  konsol.append(satir);
+  konsol.scrollTop = konsol.scrollHeight;
+  return satir;
+}
+
+// Cevap, kendi komutunun hemen altındaki yer tutucunun yerine yazılır.
+// Böylece art arda gönderilen komutlarda cevaplar karışmaz.
+function yanitYaz(y, yerTutucu) {
+  const ek = [
+    y.kurallar.length ? y.kurallar.join(", ") : null,
+    y.model_sure_s != null ? `${y.model_sure_s.toFixed(1)} sn` : null,
+  ].filter(Boolean).join(" · ");
+  yerTutucu.replaceWith(satirOlustur(y.tur, "Asistan:", y.mesaj, ek, y.alternatif));
+}
+
+function hataYaz(h, yerTutucu) {
+  yerTutucu.replaceWith(satirOlustur("reddedildi", "Hata:", h.message));
+}
+
+async function gonder(adres, govde) {
+  const cevap = await fetch(adres, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(govde),
+  });
+  if (!cevap.ok) throw new Error(`Sunucu hatası (${cevap.status})`);
+  return cevap.json();
+}
+
+function mesgulYap(evet) {
+  durum.mesgul = evet;
+  $("komut-metni").disabled = evet;
+  document.querySelector("#komut-formu button").disabled = evet;
+}
+
+async function metinGonder(metin) {
+  konsolaYaz("pilot", "Pilot:", metin);
+  const bekleyen = konsolaYaz("bekliyor", "", "Model düşünüyor…");
+  mesgulYap(true);
+  try {
+    yanitYaz(await gonder("/api/komut", { metin }), bekleyen);
+  } catch (h) {
+    hataYaz(h, bekleyen);
+  } finally {
+    mesgulYap(false);
+    $("komut-metni").focus();
+  }
+}
+
+async function dogrudanGonder(komut, aciklama) {
+  konsolaYaz("pilot", "Pilot:", aciklama);
+  const bekleyen = konsolaYaz("bekliyor", "", "…");
+  try {
+    yanitYaz(await gonder("/api/dogrudan", komut), bekleyen);
+  } catch (h) {
+    hataYaz(h, bekleyen);
+  }
+}
+
+// --------------------------------------------------------------- olaylar
+
+$("komut-formu").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const kutu = $("komut-metni");
+  const metin = kutu.value.trim();
+  if (!metin || durum.mesgul) return;
+  kutu.value = "";
+  metinGonder(metin);
+});
+
+const DUGME_ADLARI = { dur: "[Dur]", devam: "[Devam]", iptal: "[İptal]", eve_don: "[Eve dön]", in: "[İn]" };
+document.querySelectorAll("[data-komut]").forEach((d) => {
+  d.addEventListener("click", () => {
+    const eylem = d.dataset.komut;
+    if (eylem === "kalk") {
+      const irtifa = Number($("kalk-irtifa").value);
+      dogrudanGonder({ eylem, irtifa_m: irtifa }, `[Kalk ${irtifa} m]`);
+    } else {
+      dogrudanGonder({ eylem }, DUGME_ADLARI[eylem]);
+    }
+  });
+});
+
+tuval.addEventListener("click", (e) => {
+  const r = tuval.getBoundingClientRect();
+  const [x, y] = dunyaya(e.clientX - r.left, e.clientY - r.top);
+  durum.secili = [Math.round(x), Math.round(y)];
+  $("fare-konum").textContent = `Seçili nokta: doğu ${durum.secili[0]} m, kuzey ${durum.secili[1]} m`;
+  $("secili-git").disabled = false;
+  ciz();
+});
+
+$("secili-git").addEventListener("click", () => {
+  if (!durum.secili) return;
+  const [x, y] = durum.secili;
+  dogrudanGonder({ eylem: "git", hedef: { x, y } }, `[Haritadan git: ${x}, ${y}]`);
+});
+
+window.addEventListener("resize", boyutla);
+
+// ------------------------------------------------------------------ başlat
+
+(async function baslat() {
+  durum.harita = await (await fetch("/api/harita")).json();
+  $("model").textContent = durum.harita.model ? `Model: ${durum.harita.model}` : "Model yok";
+  boyutla();
+  telemetriBaglan();
+  konsolaYaz("bilgi", "Asistan:", "Hazırım. Komut yazabilir, düğmeleri kullanabilir ya da haritaya tıklayabilirsiniz.");
+})();
