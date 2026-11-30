@@ -107,7 +107,8 @@ def test_kalip_modele_ek_is_yuklemez():
     ("kırk beşe çık", {45}),
     ("iki bin", {2000}),
     ("yirmi metre yüksel, sonra on metre", {20, 10}),
-    ("12,5 metre", {12.5}),
+    ("12,5 metre", {12.5, 12, 5}),
+    ("100,100 git", {100, 100.1}),
     ("kuleye git", set()),
 ])
 def test_cumledeki_sayilar(cumle, sayilar):
@@ -131,6 +132,18 @@ def test_internet_modeline_ulasilamazsa_yerel_modele_gecer():
     assert "Yerel modele (qwen2.5:7b) geçildi" in s.mesaj
 
 
+def test_yerel_modele_gecis_nedeni_saklanir():
+    yerel = KomutAnlayici(SahteIstemci({"eylem": "dur"}), model="qwen2.5:7b")
+    bulut = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeli isteği engelledi (HTTP 403).")),
+                          model="buyuk", yedek=yerel)
+    assert bulut.anla("dur", HAVADA).yedek_nedeni == "İnternet modeli isteği engelledi (HTTP 403)."
+
+
+def test_virgulle_iki_sayi_uydurma_sayilmaz():
+    s = anla("100,100 git", {"eylem": "git", "hedef_x": 100, "hedef_y": 100})
+    assert s.kanit_notu is None and s.komut == Git(hedef=Nokta(x=100, y=100))
+
+
 def test_yedek_yoksa_anlasilamadi():
     s = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeline ulaşılamadı.")), model="m").anla("dur", HAVADA)
     assert s.komut is None and s.baglanti_hatasi and not s.yedege_gecildi
@@ -151,7 +164,8 @@ class _SahteServis(BaseHTTPRequestHandler):
 
     def do_POST(self):  # noqa: N802 (http.server adı)
         govde = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        _SahteServis.gelenler.append({"yol": self.path, "yetki": self.headers.get("Authorization"), "govde": govde})
+        _SahteServis.gelenler.append({"yol": self.path, "yetki": self.headers.get("Authorization"),
+                                      "kimlik": self.headers.get("User-Agent"), "govde": govde})
         d = _SahteServis.davranis
         if d == "sema_yok" and govde["response_format"]["type"] == "json_schema":
             return self._yanit(400, {"error": "json_schema desteklenmiyor"})
@@ -159,6 +173,10 @@ class _SahteServis(BaseHTTPRequestHandler):
             return self._yanit(401, {"error": "yetkisiz"})
         if d == "sinir":
             return self._yanit(429, {"error": "çok fazla istek"})
+        if d == "engel":
+            return self._yanit(403, {"error": {"message": "Error code: 1010"}})
+        if d == "model_yok":
+            return self._yanit(404, {"error": {"message": "The model `xyz` does not exist"}})
         icerik = json.dumps({"eylem": "dur"})
         self._yanit(200, {"choices": [{"message": {"content": icerik}}]})
 
@@ -190,6 +208,8 @@ def test_bulut_istemcisi_istek_bicimi(servis):
     assert json.loads(cevap)["eylem"] == "dur"
     g = _SahteServis.gelenler[0]
     assert g["yol"] == "/v1/chat/completions" and g["yetki"] == "Bearer gizli-test-anahtari"
+    # Python'un varsayılan kimliği Groq'un güvenlik duvarında engelleniyor (403 / 1010).
+    assert g["kimlik"] == "iha-pilot-asistani/0.1"
     assert g["govde"]["model"] == "model-x" and g["govde"]["temperature"] == 0 and g["govde"]["seed"] == 42
     assert g["govde"]["response_format"]["json_schema"]["schema"] is not None
 
@@ -202,7 +222,9 @@ def test_sema_desteklenmezse_json_nesnesine_gecer(servis):
 
 
 @pytest.mark.parametrize("davranis, mesaj", [("anahtar", "API anahtarını kabul etmedi"),
-                                              ("sinir", "kullanım sınırı doldu")])
+                                              ("sinir", "kullanım sınırı doldu"),
+                                              ("engel", r"engelledi \(HTTP 403\).*1010"),
+                                              ("model_yok", "Model bulunamadı.*does not exist")])
 def test_servis_hatalari_turkce(servis, davranis, mesaj):
     _SahteServis.davranis = davranis
     with pytest.raises(DilModeliHatasi, match=mesaj):

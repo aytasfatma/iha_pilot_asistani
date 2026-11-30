@@ -21,6 +21,10 @@ from typing import Any
 
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi
 
+# Bazı servislerin güvenlik duvarı Python'un varsayılan kimliğini ("Python-urllib")
+# engelliyor (Groq'ta 403 / "Error code: 1010" görüldü). Kendi program adımızı gönderiyoruz.
+PROGRAM_KIMLIGI = "iha-pilot-asistani/0.1"
+
 SERVIS_ADRESLERI: dict[str, str] = {
     "openai": "https://api.openai.com/v1",
     "groq": "https://api.groq.com/openai/v1",
@@ -78,7 +82,11 @@ class BulutIstemcisi:
         istek = urllib.request.Request(
             f"{self.adres}/chat/completions",
             data=json.dumps(govde).encode("utf-8"),
-            headers={"Content-Type": "application/json", "Authorization": f"Bearer {self._anahtar}"},
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self._anahtar}",
+                "User-Agent": PROGRAM_KIMLIGI,
+            },
             method="POST",
         )
         with urllib.request.urlopen(istek, timeout=self.zaman_asimi_s) as yanit:
@@ -95,11 +103,16 @@ class BulutIstemcisi:
                 self._sema_destekli = False  # şema desteklenmiyor: JSON nesnesi moduyla tekrar dene
                 veri = self._gonder(self._govde(model, mesajlar, bicim, secenekler))
         except urllib.error.HTTPError as hata:
-            if hata.code in (401, 403):
-                raise DilModeliHatasi("İnternet modeli API anahtarını kabul etmedi.") from hata
+            ayrinti = _hata_ayrintisi(hata)
+            if hata.code == 401:
+                raise DilModeliHatasi(f"İnternet modeli API anahtarını kabul etmedi.{ayrinti}") from hata
+            if hata.code == 403:
+                raise DilModeliHatasi(f"İnternet modeli isteği engelledi (HTTP 403).{ayrinti}") from hata
             if hata.code == 429:
-                raise DilModeliHatasi("İnternet modelinin kullanım sınırı doldu.") from hata
-            raise DilModeliHatasi(f"İnternet modeli hata döndü (HTTP {hata.code}).") from hata
+                raise DilModeliHatasi(f"İnternet modelinin kullanım sınırı doldu.{ayrinti}") from hata
+            if hata.code == 404:
+                raise DilModeliHatasi(f"Model bulunamadı; model adını kontrol edin.{ayrinti}") from hata
+            raise DilModeliHatasi(f"İnternet modeli hata döndü (HTTP {hata.code}).{ayrinti}") from hata
         except (urllib.error.URLError, TimeoutError, OSError) as hata:
             raise DilModeliHatasi("İnternet modeline ulaşılamadı.") from hata
         except json.JSONDecodeError as hata:
@@ -108,3 +121,18 @@ class BulutIstemcisi:
             return veri["choices"][0]["message"]["content"]
         except (KeyError, IndexError, TypeError) as hata:
             raise DilModeliHatasi("İnternet modelinin yanıtında mesaj yok.") from hata
+
+
+def _hata_ayrintisi(hata: urllib.error.HTTPError) -> str:
+    """Servisin hata açıklamasından kısa bir parça (anahtar içermez; tanı için)."""
+    try:
+        govde = hata.read().decode("utf-8", errors="replace")
+    except Exception:
+        return ""
+    try:
+        veri = json.loads(govde)
+        mesaj = veri.get("error", {}).get("message") if isinstance(veri.get("error"), dict) else veri.get("error")
+    except (json.JSONDecodeError, AttributeError):
+        mesaj = govde
+    mesaj = " ".join(str(mesaj or "").split())[:160]
+    return f" ({mesaj})" if mesaj else ""

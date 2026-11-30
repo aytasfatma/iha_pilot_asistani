@@ -121,6 +121,7 @@ class AnlamaSonucu:
     baglanti_hatasi: bool = False   # modele hiç ulaşılamadı
     kanit_notu: str | None = None   # kanıt denetimi bir uydurma yakaladıysa nedeni
     yedege_gecildi: bool = False    # internet modeli yerine yerel model kullanıldı
+    yedek_nedeni: str | None = None  # internet modeline neden ulaşılamadı
 
     @property
     def basarili(self) -> bool:
@@ -202,7 +203,12 @@ def _sayi_kelimesi(kelime: str) -> int | None:
 def cumledeki_sayilar(cumle: str) -> set[float]:
     """Rakamla ve yazıyla söylenen sayılar: '40 metre', 'yüz elli metre' -> {40, 150}."""
     sade = _sade(cumle)
-    sayilar = {float(r.replace(",", ".")) for r in re.findall(r"\d+(?:[.,]\d+)?", sade)}
+    sayilar: set[float] = set()
+    for r in re.findall(r"\d+(?:[.,]\d+)*", sade):
+        parcalar = re.split(r"[.,]", r)
+        sayilar.update(float(p) for p in parcalar)          # "100,100" -> 100 ve 100 (iki sayı)
+        if len(parcalar) == 2:
+            sayilar.add(float(".".join(parcalar)))           # "12,5" -> 12.5 (ondalık)
     toplam = simdiki = 0
     sayi_var = False
     for kelime in sade.split() + [""]:
@@ -316,7 +322,7 @@ class KomutAnlayici:
         except DilModeliHatasi as hata:
             if self.yedek is not None:
                 sonuc = self.yedek.anla(metin, arac)
-                return replace(sonuc, yedege_gecildi=True,
+                return replace(sonuc, yedege_gecildi=True, yedek_nedeni=str(hata),
                                mesaj=f"{hata} Yerel modele ({self.yedek.model}) geçildi. {sonuc.mesaj}")
             sure = time.perf_counter() - baslangic
             return AnlamaSonucu(None, f"{ANLASILAMADI} ({hata})", self.model, sure, None, baglanti_hatasi=True)
