@@ -148,7 +148,7 @@ class SitlAraci:
     def durum_metni(self) -> str:
         d = self.durum
         return (
-            f"Mod {d.mod.value} (ArduPilot: {self.baglanti.mod_adi()}), irtifa {d.irtifa_m:.1f} m, "
+            f"Araç {d.mod.turkce} (ArduPilot modu: {self.baglanti.mod_adi()}), irtifa {d.irtifa_m:.1f} m, "
             f"konum ({d.x_m:.1f}, {d.y_m:.1f}) m, evden {self.evden_uzaklik_m():.0f} m, "
             f"pil %{d.pil_yuzde:.0f}."
         )
@@ -296,16 +296,16 @@ class SitlAraci:
             return UygulamaSonucu(False, "Devam edilecek bir görev yok.")
         self._bekleyen = None
         if g.mod == Mod.EVE_DON:
-            return self._mod_komutu("RTL", Mod.EVE_DON, "EVE_DON görevine devam ediliyor.")
+            return self._mod_komutu("RTL", Mod.EVE_DON, "Yarım kalan eve dönüşe devam ediliyor.")
         if g.mod == Mod.INIS:
-            return self._mod_komutu("LAND", Mod.INIS, "INIS görevine devam ediliyor.")
+            return self._mod_komutu("LAND", Mod.INIS, "Yarım kalan inişe devam ediliyor.")
         x, y, _ = self._konum()
         hedef = g.hedef or Nokta(x=x, y=y)
         if not self._konum_hedefi_gonder(hedef, g.hedef_irtifa_m or self._konum()[2]):
             self._bekleyen = g
             return self._CIT_REDDI
         self._ic_mod, self._hedef, self._hedef_irtifa_m = g.mod, g.hedef, g.hedef_irtifa_m
-        return UygulamaSonucu(True, f"{g.mod.value} görevine devam ediliyor.")
+        return UygulamaSonucu(True, f"Yarım kalan göreve devam ediliyor (araç {g.mod.turkce}).")
 
     def _iptal(self) -> UygulamaSonucu:
         if not self._havada_mi():

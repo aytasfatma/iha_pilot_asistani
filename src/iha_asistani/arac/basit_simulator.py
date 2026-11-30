@@ -51,6 +51,19 @@ class Mod(str, Enum):
     EVE_DON = "EVE_DON"  # eve gidiyor, varınca iner
     INIS = "INIS"        # olduğu yere iniyor
 
+    @property
+    def turkce(self) -> str:
+        """Pilota gösterilecek ad: GIT -> 'gidiyor'."""
+        return _MOD_ADLARI[self]
+
+
+
+
+_MOD_ADLARI = {
+    Mod.YERDE: "yerde", Mod.KALKIS: "kalkıyor", Mod.BEKLE: "bekliyor",
+    Mod.GIT: "gidiyor", Mod.EVE_DON: "eve dönüyor", Mod.INIS: "iniyor",
+}
+
 
 @dataclass
 class SimulatorAyarlari:
@@ -153,7 +166,7 @@ class BasitSimulator:
     def durum_metni(self) -> str:
         d = self._durum
         return (
-            f"Mod {d.mod.value}, irtifa {d.irtifa_m:.1f} m, "
+            f"Araç {d.mod.turkce}, irtifa {d.irtifa_m:.1f} m, "
             f"konum ({d.x_m:.1f}, {d.y_m:.1f}) m, evden {self.evden_uzaklik_m():.0f} m, "
             f"pil %{d.pil_yuzde:.0f}."
         )
@@ -209,7 +222,7 @@ class BasitSimulator:
         if not d.havada:
             return UygulamaSonucu(False, "Araç yerde; önce kalkmalı.")
         if d.mod in (Mod.INIS, Mod.EVE_DON):
-            return UygulamaSonucu(False, f"Araç {d.mod.value} modunda; irtifa değiştirilemez.")
+            return UygulamaSonucu(False, f"Araç {d.mod.turkce}; bu sırada irtifa değiştirilemez.")
 
         su_anki_hedef = d.hedef_irtifa_m if d.hedef_irtifa_m is not None else d.irtifa_m
         if komut.hedef_irtifa_m is not None:
@@ -262,7 +275,7 @@ class BasitSimulator:
         g = self._bekleyen
         self._bekleyen = None
         d.mod, d.hedef, d.hedef_irtifa_m = g.mod, g.hedef, g.hedef_irtifa_m
-        return UygulamaSonucu(True, f"{g.mod.value} görevine devam ediliyor.")
+        return UygulamaSonucu(True, f"Yarım kalan göreve devam ediliyor (araç {g.mod.turkce}).")
 
     def _iptal(self) -> UygulamaSonucu:
         d = self._durum
