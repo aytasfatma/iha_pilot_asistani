@@ -346,7 +346,12 @@ async function metinGonder(metin, ses = null) {
   const bekleyen = konsolaYaz("bekliyor", "", "Model düşünüyor…");
   mesgulYap(true);
   try {
-    yanitYaz(await gonder("/api/komut", { metin, ...(ses || {}) }), bekleyen);
+    const varsayilan = Number($("kalk-irtifa").value);
+    yanitYaz(await gonder("/api/komut", {
+      metin, ...(ses || {}),
+      // "kalk" deyip yükseklik söylenmezse ekrandaki "Kalkış irtifası" kullanılır.
+      varsayilan_kalkis_m: varsayilan > 0 ? varsayilan : null,
+    }), bekleyen);
   } catch (h) {
     hataYaz(h, bekleyen);
   } finally {

@@ -63,6 +63,8 @@ class MetinIstegi(BaseModel):
     kaynak: Literal["yazi", "ses"] = "yazi"
     ses_guveni: float | None = Field(None, ge=0, le=1)
     ses_sure_s: float | None = Field(None, ge=0)
+    # Pilot ekranındaki "Kalkış irtifası" kutusu: "kalk" deyip yükseklik söylenmezse kullanılır.
+    varsayilan_kalkis_m: float | None = Field(None, gt=0, le=1000)
 
 
 class HavaIstegi(BaseModel):
@@ -180,14 +182,15 @@ class Sunucu:
 
     # ---------------------------------------------------------------- işlemler
 
-    def metin_isle(self, metin: str, giris: dict[str, Any] | None = None) -> dict[str, Any]:
+    def metin_isle(self, metin: str, giris: dict[str, Any] | None = None,
+                   varsayilan_kalkis_m: float | None = None) -> dict[str, Any]:
         anlayici = self.yonetici.anlayici
         if anlayici is None:
             raise HTTPException(503, "Dil modeli ayarlanmadı.")
         with self.kilit:
             durum = self.yonetici.arac.durum
             onceki = self.yonetici.acik_soru()
-        anlama = anlayici.anla(metin, durum, onceki)  # yavaş olabilir: kilitsiz
+        anlama = anlayici.anla(metin, durum, onceki, varsayilan_kalkis_m)  # yavaş olabilir: kilitsiz
         with self.kilit:
             yanit = self.yonetici.anlasilmis_metni_isle(metin, anlama, giris, onceki=onceki)
         sonuc = self.yanit_json(yanit)
@@ -328,7 +331,7 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
         giris: dict[str, Any] = {"tur": istek.kaynak}
         if istek.kaynak == "ses":
             giris |= {"guven": istek.ses_guveni, "sure_s": istek.ses_sure_s}
-        return sunucu.metin_isle(istek.metin, giris)
+        return sunucu.metin_isle(istek.metin, giris, istek.varsayilan_kalkis_m)
 
     @app.post("/api/dogrudan")
     def dogrudan_komut(veri: dict[str, Any]) -> dict[str, Any]:

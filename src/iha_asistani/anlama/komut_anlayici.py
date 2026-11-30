@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.komutlar import EYLEMLER, Komut, Netlestir, komutu_coz
+from iha_asistani.komutlar import EYLEMLER, Kalk, Komut, Netlestir, komutu_coz
 
 MODELLER: dict[str, str] = {
     "qwen": "qwen2.5:7b",   # varsayılan
@@ -94,7 +94,7 @@ Cümlede OLMAYAN bir sayı, yer ya da yön ASLA uydurma. Gereken değer söylenm
 netlestir ile kısa bir soru sor ("Kaç metreye kalkayım?", "Nereye gideyim?").
 
 Eylemler ve alanları:
-- kalk: irtifa_m. ("40 metreye kalk")
+{kalk_satiri}
 - yuksel / alcal: ya miktar_m (kaç metre) ya hedef_irtifa_m (hangi irtifaya). "biraz" = {biraz} metre.
 - git: Bilinen yerlerden biri söylendiyse ("kuleye git") YALNIZCA nokta_adi yaz; yön ve mesafe yazma.
   Yön ve mesafe verildiyse yon + mesafe_m ("200 metre kuzeye git" -> yon="kuzey", mesafe_m=200).
@@ -130,6 +130,7 @@ class AnlamaSonucu:
     kanit_notu: str | None = None   # kanıt denetimi bir uydurma yakaladıysa nedeni
     yedege_gecildi: bool = False    # internet modeli yerine yerel model kullanıldı
     yedek_nedeni: str | None = None  # internet modeline neden ulaşılamadı
+    varsayilan_kullanildi: bool = False  # yükseklik söylenmedi, varsayılan kalkış yüksekliği kullanıldı
 
     @property
     def basarili(self) -> bool:
@@ -269,6 +270,17 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
     return None
 
 
+def kalkis_niyeti(metin: str) -> bool:
+    """Cümlede açıkça kalkış isteniyor mu? ("kalk", "kalkış", "havalan")
+
+    Kanıt denetiminin tek kelimeye dayanan istisnası: varsayılan yükseklik yalnızca pilot
+    gerçekten kalkış dediyse kullanılır. Böylece model "tamam" gibi bir sözü "kalk" diye
+    uydurursa bu, gerçek bir kalkışa dönüşmez (Qwen'de görüldü).
+    """
+    sade = _sade(metin)
+    return "kalk" in sade or "havalan" in sade
+
+
 def _komuttaki_sayilar(veri: dict[str, Any], komut: Komut) -> list[float]:
     """Drone'a gidecek komuttaki, pilotun söylemiş olması gereken sayılar."""
     sayilar = [getattr(komut, a, None) for a in ("irtifa_m", "miktar_m", "hedef_irtifa_m")]
@@ -314,9 +326,17 @@ class KomutAnlayici:
         return kalip
 
     def istem_olustur(
-        self, metin: str, arac: AracDurumu, onceki: AcikSoru | None = None
+        self, metin: str, arac: AracDurumu, onceki: AcikSoru | None = None,
+        varsayilan_kalkis_m: float | None = None,
     ) -> list[dict[str, str]]:
+        if varsayilan_kalkis_m is not None:
+            kalk_satiri = (f'- kalk: yükseklik söylendiyse irtifa_m ("40 metreye kalk"). Söylenmediyse '
+                           f'("kalk", "havalan") irtifa_m YAZMA ve soru sorma; sistem varsayılan '
+                           f'{varsayilan_kalkis_m:g} metreyi kullanır.')
+        else:
+            kalk_satiri = '- kalk: irtifa_m. ("40 metreye kalk")'
         sistem = SISTEM_ISTEMI.format(
+            kalk_satiri=kalk_satiri,
             biraz=f"{BIRAZ_M:.0f}",
             noktalar=", ".join(self.nokta_adlari) if self.nokta_adlari else "(yok)",
             durum=_durum_ozeti(arac),
@@ -335,36 +355,54 @@ class KomutAnlayici:
             mesajlar.append({"role": "user", "content": metin})
         return mesajlar
 
-    def anla(self, metin: str, arac: AracDurumu, onceki: AcikSoru | None = None) -> AnlamaSonucu:
-        """onceki: sistemin az önce sorduğu soru ve sorulan cümle (soru-cevap akışı için)."""
+    def anla(
+        self, metin: str, arac: AracDurumu, onceki: AcikSoru | None = None,
+        varsayilan_kalkis_m: float | None = None,
+    ) -> AnlamaSonucu:
+        """onceki: sistemin az önce sorduğu soru ve sorulan cümle (soru-cevap akışı için).
+
+        varsayilan_kalkis_m: pilot "kalk" deyip yükseklik söylemezse kullanılacak yükseklik
+        (pilot ekranındaki "Kalkış irtifası" kutusu). None ise yükseklik sorulur.
+        """
         if not metin or not metin.strip():
             return AnlamaSonucu(None, ANLASILAMADI, self.model, 0.0, None)
 
         baslangic = time.perf_counter()
         try:
             ham = self.istemci.sohbet(
-                self.model, self.istem_olustur(metin.strip(), arac, onceki), self.kalip(),
+                self.model, self.istem_olustur(metin.strip(), arac, onceki, varsayilan_kalkis_m), self.kalip(),
                 dict(MODEL_SECENEKLERI),
             )
         except DilModeliHatasi as hata:
             if self.yedek is not None:
-                sonuc = self.yedek.anla(metin, arac, onceki)
+                sonuc = self.yedek.anla(metin, arac, onceki, varsayilan_kalkis_m)
                 return replace(sonuc, yedege_gecildi=True, yedek_nedeni=str(hata),
                                mesaj=f"{hata} Yerel modele ({self.yedek.model}) geçildi. {sonuc.mesaj}")
             sure = time.perf_counter() - baslangic
             return AnlamaSonucu(None, f"{ANLASILAMADI} ({hata})", self.model, sure, None, baglanti_hatasi=True)
         sure = time.perf_counter() - baslangic
 
+        # Soru-cevapta kanıt iki cümlenin toplamında aranır: "kalk" + "40".
+        kaynak = f"{onceki.cumle} {metin}" if onceki is not None else metin
+        varsayilan = varsayilan_kalkis_m is not None and kalkis_niyeti(kaynak)
         try:
             veri = json.loads(ham)
+            if varsayilan and isinstance(veri, dict) and veri.get("eylem") == "kalk" and veri.get("irtifa_m") is None:
+                veri = {**veri, "irtifa_m": varsayilan_kalkis_m}   # model yüksekliği boş bıraktı
+                return AnlamaSonucu(duz_ciktiyi_komuta_cevir(veri, arac), "Anlaşıldı.", self.model, sure, ham,
+                                    varsayilan_kullanildi=True)
             komut = duz_ciktiyi_komuta_cevir(veri, arac)
         except (json.JSONDecodeError, TypeError, CeviriHatasi):
             return AnlamaSonucu(None, ANLASILAMADI, self.model, sure, ham)
 
         if self.kanit_denetimi:
-            # Soru-cevapta kanıt iki cümlenin toplamında aranır: "kalk" + "40".
-            kaynak = f"{onceki.cumle} {metin}" if onceki is not None else metin
             neden = kanit_denetle(kaynak, komut, veri)
+            if (neden is not None and varsayilan and isinstance(komut, Kalk)
+                    and neden.endswith("sayısı cümlede geçmiyor") and not cumledeki_sayilar(kaynak)):
+                # Pilot "kalk" dedi ama yükseklik söylemedi; model kendi sayısını yazmış:
+                # onun yerine pilotun ekranda gördüğü varsayılan yükseklik kullanılır.
+                return AnlamaSonucu(Kalk(irtifa_m=varsayilan_kalkis_m), "Anlaşıldı.", self.model, sure, ham,
+                                    kanit_notu=neden, varsayilan_kullanildi=True)
             if (neden is not None and not arac.havada and komut.eylem in _HAVADA_GEREKEN
                     and not neden.startswith("cümlede yalnız sayı")):
                 # Araç yerdeyken eksik bir hareket komutu: önce "kaç metre / nereye" diye sormak

@@ -14,6 +14,8 @@ Yönetici ayrıca uçuş sırasındaki işi tutar:
 
 from __future__ import annotations
 
+import dataclasses
+
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any
@@ -82,6 +84,8 @@ class UcusYoneticisi:
         self.olaylar: list[dict[str, Any]] = []
         # Pilota sorulan ve cevabı beklenen soru (ör. "kalk" -> "Kaç metreye kalkayım?").
         self._acik_soru: AcikSoru | None = None
+        # "kalk" deyip yükseklik söylenmezse kullanılacak yükseklik (None: sorulur).
+        self.varsayilan_kalkis_m: float | None = None
         self._acik_soru_zamani_s = 0.0
 
     # ---------------------------------------------------------------- girişler
@@ -91,7 +95,8 @@ class UcusYoneticisi:
         if self.anlayici is None:
             raise RuntimeError("Komut anlayıcı verilmedi.")
         onceki = self.acik_soru()
-        return self.anlasilmis_metni_isle(metin, self.anlayici.anla(metin, self.arac.durum, onceki), onceki=onceki)
+        anlama = self.anlayici.anla(metin, self.arac.durum, onceki, self.varsayilan_kalkis_m)
+        return self.anlasilmis_metni_isle(metin, anlama, onceki=onceki)
 
     def acik_soru(self) -> AcikSoru | None:
         """Cevabı beklenen soru; 60 saniyeden eskiyse unutulur."""
@@ -117,6 +122,9 @@ class UcusYoneticisi:
             yanit = YoneticiYaniti(YanitTuru.ANLASILAMADI, anlama.mesaj or ANLASILAMADI)
         else:
             yanit = self._komutu_isle(anlama.komut)
+            if anlama.varsayilan_kullanildi and yanit.tur == YanitTuru.UYGULANDI:
+                yanit = dataclasses.replace(
+                    yanit, mesaj=yanit.mesaj.rstrip(".") + " (yükseklik söylenmedi, varsayılan kullanıldı).")
         if yanit.tur == YanitTuru.SORU:
             # Soru üst üste sorulursa cümleler birikir: "kalk" + "hmm" -> "kalk hmm".
             cumle = f"{onceki.cumle} {metin}" if onceki is not None else metin
@@ -127,7 +135,8 @@ class UcusYoneticisi:
         self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti,
                      giris=giris or {"tur": "yazi"},
                      anlama_ek={"kanit_notu": anlama.kanit_notu, "yedege_gecildi": anlama.yedege_gecildi,
-                                "yedek_nedeni": anlama.yedek_nedeni})
+                                "yedek_nedeni": anlama.yedek_nedeni,
+                                "varsayilan_kullanildi": anlama.varsayilan_kullanildi})
         return yanit
 
     def komut_isle(self, komut: Komut) -> YoneticiYaniti:

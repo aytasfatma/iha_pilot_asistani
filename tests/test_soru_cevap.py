@@ -79,3 +79,77 @@ def test_ust_uste_sorularda_cumleler_birikir():
     y.metin_isle("şey")
     assert y.metin_isle("40").tur == YanitTuru.UYGULANDI
     assert istemci.cagrilar[2][1]["content"] == "kalk şey"
+
+
+# ------------------------------------------- varsayılan kalkış yüksekliği (30 m)
+
+from iha_asistani.anlama.komut_anlayici import kalkis_niyeti  # noqa: E402
+from iha_asistani.arac import AracDurumu  # noqa: E402
+from iha_asistani.komutlar import Kalk, Netlestir  # noqa: E402
+
+YERDE = AracDurumu()
+
+
+def anla(metin, cikti, varsayilan=30.0):
+    istemci = SiraliSahte(cikti)
+    return KomutAnlayici(istemci).anla(metin, YERDE, varsayilan_kalkis_m=varsayilan), istemci
+
+
+def test_yukseklik_soylenmezse_varsayilan_kullanilir():
+    s, istemci = anla("kalk", {"eylem": "kalk"})  # model yüksekliği boş bıraktı
+    assert s.komut == Kalk(irtifa_m=30) and s.varsayilan_kullanildi
+    assert "varsayılan 30 metreyi" in istemci.cagrilar[0][0]["content"]  # modele söylendi
+
+
+def test_model_kendi_sayisini_yazarsa_yerine_varsayilan_gecer():
+    s, _ = anla("havalan", {"eylem": "kalk", "irtifa_m": 50})
+    assert s.komut == Kalk(irtifa_m=30) and s.varsayilan_kullanildi
+
+
+def test_soylenen_yukseklik_varsayilandan_once_gelir():
+    s, _ = anla("40 metreye kalk", {"eylem": "kalk", "irtifa_m": 40})
+    assert s.komut == Kalk(irtifa_m=40) and not s.varsayilan_kullanildi
+
+
+def test_soylenen_sayi_degistirilirse_yine_sorulur():
+    s, _ = anla("40 metreye kalk", {"eylem": "kalk", "irtifa_m": 400})
+    assert s.komut == Netlestir(soru="Kaç metreye kalkayım?")
+
+
+def test_uydurma_kalkis_varsayilanla_gercek_kalkisa_donusmez():
+    # Qwen "tamam" için kalkış uydurmuştu: cümlede kalkış yok, varsayılan kullanılmaz.
+    for cikti in ({"eylem": "kalk"}, {"eylem": "kalk", "irtifa_m": 30}):
+        s, _ = anla("tamam", cikti)
+        assert not s.varsayilan_kullanildi and (s.komut is None or s.komut.eylem != "kalk")
+
+
+def test_varsayilan_yoksa_eski_davranis():
+    s, istemci = anla("kalk", {"eylem": "kalk", "irtifa_m": 30}, varsayilan=None)
+    assert s.komut == Netlestir(soru="Kaç metreye kalkayım?")
+    assert "varsayılan" not in istemci.cagrilar[0][0]["content"]
+
+
+def test_kalkis_niyeti():
+    assert kalkis_niyeti("Kalk!") and kalkis_niyeti("havalan") and kalkis_niyeti("kalkış yap")
+    assert not kalkis_niyeti("tamam") and not kalkis_niyeti("20")
+
+
+def test_yonetici_mesaji_varsayilani_soyler():
+    y, _ = kur({"eylem": "kalk"})
+    y.varsayilan_kalkis_m = 30.0
+    yanit = y.metin_isle("kalk")
+    assert yanit.tur == YanitTuru.UYGULANDI
+    assert yanit.mesaj == "30 metreye kalkılıyor (yükseklik söylenmedi, varsayılan kullanıldı)."
+    assert y.olaylar[-1]["varsayilan_kullanildi"] is True
+
+
+def test_web_kutudaki_deger_gonderilir():
+    from fastapi.testclient import TestClient
+
+    from tests.test_web import sunucu_kur
+    from iha_asistani.web.sunucu import uygulama_olustur
+    sunucu = sunucu_kur({"eylem": "kalk"})
+    sunucu.yonetici.anlayici.kanit_denetimi = True
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        y = istemci.post("/api/komut", json={"metin": "kalk", "varsayilan_kalkis_m": 25}).json()
+    assert y["tur"] == "uygulandi" and y["mesaj"].startswith("25 metreye kalkılıyor")
