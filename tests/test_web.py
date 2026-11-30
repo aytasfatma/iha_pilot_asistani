@@ -25,7 +25,9 @@ class SiraliSahteIstemci:
 
 def sunucu_kur(*yanitlar, zamani_otomatik_ilerlet=False) -> Sunucu:
     baglam = ornek_baglam()
-    anlayici = KomutAnlayici(SiraliSahteIstemci(*yanitlar), nokta_adlari=list(baglam.noktalar))
+    # Kanıt denetimi test_anlama.py'de ayrıca sınanır.
+    anlayici = KomutAnlayici(SiraliSahteIstemci(*yanitlar), nokta_adlari=list(baglam.noktalar),
+                             kanit_denetimi=False)
     yonetici = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(baglam=baglam), anlayici)
     return Sunucu(yonetici, zamani_otomatik_ilerlet=zamani_otomatik_ilerlet)
 
@@ -233,3 +235,42 @@ def test_sayfada_mikrofon_dugmesi_var(istemci_ve_sunucu):
     assert 'id="ses-dugmesi"' in istemci.get("/").text
     js = istemci.get("/statik/uygulama.js").text
     assert 't.lang = "tr-TR"' in js and "webkitSpeechRecognition" in js
+
+
+# ------------------------------------------- büyük model ve kanıt denetimi
+
+def test_yanitta_model_ve_kanit_notu_var(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    sunucu.yonetici.anlayici.kanit_denetimi = True
+    y = istemci.post("/api/komut", json={"metin": "40 metreye kalk"}).json()
+    assert y["model"] == "qwen2.5:7b" and y["kanit_notu"] is None and y["yedege_gecildi"] is False
+    olay = sunucu.yonetici.olaylar[-1]
+    assert olay["kanit_notu"] is None and olay["yedege_gecildi"] is False
+
+
+def test_uydurma_pilota_soru_olarak_doner(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    sunucu.yonetici.anlayici.kanit_denetimi = True
+    # Sahte model ilk yanıtı ({"eylem": "kalk", "irtifa_m": 40}) "tamam" cümlesine veriyor.
+    y = istemci.post("/api/komut", json={"metin": "tamam"}).json()
+    assert y["tur"] == "soru" and y["mesaj"] == "Kaç metreye kalkayım?"
+    assert "40 sayısı" in y["kanit_notu"]
+    assert not sunucu.yonetici.arac.durum.havada
+
+
+def test_bulut_modeli_ayarsizsa_acik_hata(monkeypatch):
+    from iha_asistani.anlama.bulut_istemcisi import BulutAyarHatasi
+    from iha_asistani.web.sunucu import varsayilan_sunucu
+    for ad in ("IHA_BULUT_SERVIS", "IHA_BULUT_ADRES", "IHA_BULUT_MODEL", "IHA_BULUT_ANAHTARI"):
+        monkeypatch.delenv(ad, raising=False)
+    with pytest.raises(BulutAyarHatasi):
+        varsayilan_sunucu("bulut")
+
+
+def test_bulut_modeli_yerel_yedekle_kurulur(monkeypatch):
+    from iha_asistani.web.sunucu import varsayilan_sunucu
+    monkeypatch.setenv("IHA_BULUT_SERVIS", "openai")
+    monkeypatch.setenv("IHA_BULUT_MODEL", "bir-model")
+    monkeypatch.setenv("IHA_BULUT_ANAHTARI", "test")
+    anlayici = varsayilan_sunucu("bulut").yonetici.anlayici
+    assert anlayici.model == "bir-model" and anlayici.yedek.model == "qwen2.5:7b"

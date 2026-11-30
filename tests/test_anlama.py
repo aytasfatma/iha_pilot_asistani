@@ -49,6 +49,7 @@ class SahteIstemci:
 
 def anla(yanit, metin="bir şey", arac=HAVADA, **kw):
     istemci = SahteIstemci(yanit)
+    kw.setdefault("kanit_denetimi", False)  # kalıp çevirisi sınanıyor; kanıt denetimi aşağıda ayrıca
     return KomutAnlayici(istemci, **kw).anla(metin, arac), istemci
 
 

@@ -95,6 +95,34 @@ görünür. SITL ile canlı testler (yaklaşık 4 dakika):
 $env:IHA_SITL = "1"; .venv\Scripts\python -m pytest tests/test_sitl.py -v
 ```
 
+## İnternetteki büyük model ("büyük beyin")
+
+Bilgisayardaki küçük model (Qwen 7B) yerine internetteki büyük bir model kullanılabilir.
+OpenAI (ChatGPT), Groq ve NVIDIA aynı bağlantı biçimini kullandığı için hepsi çalışır.
+İnternet kesilirse sistem kendiliğinden bilgisayardaki Qwen'e geçer.
+
+1. Seçtiğiniz servisin sitesinden bir **API anahtarı** alın (anahtarı kimseyle paylaşmayın,
+   koda ya da git'e yazmayın).
+2. Pilot ekranını başlatacağınız PowerShell penceresinde üç ayarı girin (`servis`:
+   `openai`, `groq` ya da `nvidia`; model adı servisin model listesinden):
+
+```powershell
+$env:IHA_BULUT_SERVIS = "openai"; $env:IHA_BULUT_MODEL = "MODEL_ADI"; $env:IHA_BULUT_ANAHTARI = "ANAHTARINIZ"
+```
+
+```powershell
+.venv\Scripts\python araclar\pilot_ekrani.py --model bulut
+```
+
+Not: Bu modda komut cümleleri seçilen servise gönderilir (tezde gizlilik sınırlılığı).
+
+## Uydurma yakalayıcı (kanıt denetimi)
+
+Küçük modeller eksik cümlelerde değer uydurabiliyor (ör. "tamam" → "30 metreye kalk").
+Bu yüzden drone'a gidecek komuttaki her sayı, yer ve yön pilotun cümlesinde gerçekten
+geçiyor mu, kod denetler (sayılar rakamla ya da yazıyla olabilir). Geçmiyorsa komut
+uygulanmaz, pilota sorulur ("Kaç metreye kalkayım?"). Kayıtta `kanit_notu` alanında görünür.
+
 ## Gerçek Ollama ile deneme
 
 Ollama açık olmalı (http://localhost:11434). İlk komut, model ekran kartına

@@ -17,15 +17,16 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from pydantic import ValidationError
 
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.komutlar import EYLEMLER, Komut, komutu_coz
+from iha_asistani.komutlar import EYLEMLER, Komut, Netlestir, komutu_coz
 
 MODELLER: dict[str, str] = {
     "qwen": "qwen2.5:7b",   # varsayılan
@@ -89,6 +90,9 @@ SISTEM_ISTEMI = """\
 Sen bir İHA (drone) yardımcı pilotusun. Görevin: pilotun Türkçe cümlesini TEK bir komuta çevirmek.
 Uçuşa sen karar vermezsin; yalnızca JSON kalıbını doldurursun. Hesap yapma.
 
+Cümlede OLMAYAN bir sayı, yer ya da yön ASLA uydurma. Gereken değer söylenmemişse
+netlestir ile kısa bir soru sor ("Kaç metreye kalkayım?", "Nereye gideyim?").
+
 Eylemler ve alanları:
 - kalk: irtifa_m. ("40 metreye kalk")
 - yuksel / alcal: ya miktar_m (kaç metre) ya hedef_irtifa_m (hangi irtifaya). "biraz" = {biraz} metre.
@@ -114,6 +118,9 @@ class AnlamaSonucu:
     model: str
     sure_s: float         # modelin yanıt süresi
     ham_cikti: str | None  # deneyler için modelin ham yanıtı
+    baglanti_hatasi: bool = False   # modele hiç ulaşılamadı
+    kanit_notu: str | None = None   # kanıt denetimi bir uydurma yakaladıysa nedeni
+    yedege_gecildi: bool = False    # internet modeli yerine yerel model kullanıldı
 
     @property
     def basarili(self) -> bool:
@@ -158,6 +165,104 @@ def duz_ciktiyi_komuta_cevir(veri: dict[str, Any], arac: AracDurumu) -> Komut:
         raise CeviriHatasi(str(hata)) from hata
 
 
+# ---------------------------------------------------------------- kanıt denetimi
+# Model "söylenmeyen bir şeyi" uydurmasın diye, drone'a gidecek komuttaki her sayı,
+# yer ve yön pilotun cümlesinde gerçekten geçiyor mu, KOD denetler. Modele ek iş
+# yüklenmez (denendi: küçük model ek "kanıt" alanlarında hem zorlandı hem eylem
+# seçiminde bozuldu). Komut kelimeleri listesi yoktur; yalnızca sayıların yazıyla
+# söylenebilmesi için Türkçe sayı adları tanınır.
+
+_TR = str.maketrans("çğıöşüâîû", "cgiosuaiu")
+_SORULAR = {
+    "kalk": "Kaç metreye kalkayım?",
+    "yuksel": "Kaç metre yükseleyim?",
+    "alcal": "Kaç metre alçalayım?",
+    "git": "Nereye gideyim?",
+}
+_BIRLER = {"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
+_ONLAR = {"on": 10, "yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70,
+          "seksen": 80, "doksan": 90}
+_SAYI_KELIMELERI = sorted({**_BIRLER, **_ONLAR, "yuz": 100, "bin": 1000}.items(), key=lambda k: -len(k[0]))
+
+
+def _sade(metin: str) -> str:
+    """Küçük harf, Türkçe harfler sadeleşmiş, noktalama yok: 'Kuleye Git!' -> 'kuleye git'."""
+    metin = metin.replace("I", "ı").replace("İ", "i").lower().translate(_TR)
+    return " ".join(re.sub(r"[^0-9a-z.,]+", " ", metin).split())
+
+
+def _sayi_kelimesi(kelime: str) -> int | None:
+    """'yirmi' -> 20, 'yirmiye' -> 20 (en çok 4 harflik ek), sayı değilse None."""
+    for kok, deger in _SAYI_KELIMELERI:
+        if kelime.startswith(kok) and len(kelime) - len(kok) <= 4:
+            return deger
+    return None
+
+
+def cumledeki_sayilar(cumle: str) -> set[float]:
+    """Rakamla ve yazıyla söylenen sayılar: '40 metre', 'yüz elli metre' -> {40, 150}."""
+    sade = _sade(cumle)
+    sayilar = {float(r.replace(",", ".")) for r in re.findall(r"\d+(?:[.,]\d+)?", sade)}
+    toplam = simdiki = 0
+    sayi_var = False
+    for kelime in sade.split() + [""]:
+        deger = _sayi_kelimesi(kelime) if kelime else None
+        if deger is None:
+            if sayi_var:
+                sayilar.add(float(toplam + simdiki))
+            toplam = simdiki = 0
+            sayi_var = False
+            continue
+        sayi_var = True
+        if deger == 100:
+            simdiki = (simdiki or 1) * 100
+        elif deger == 1000:
+            toplam += (simdiki or 1) * 1000
+            simdiki = 0
+        else:
+            simdiki += deger
+    return sayilar
+
+
+def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) -> str | None:
+    """Komutta pilotun söylemediği bir şey varsa nedenini döner, yoksa None."""
+    if komut.eylem in ("netlestir", "reddet"):
+        return None
+    veri = veri or {}
+    cumle = _sade(metin)
+    kelimeler = cumle.split()
+    if not kelimeler or all(re.fullmatch(r"[\d.,]+", k) or _sayi_kelimesi(k) is not None for k in kelimeler):
+        return "cümlede yalnız sayı var, ne yapılacağı söylenmedi"
+
+    soylenen = cumledeki_sayilar(metin)
+    for sayi in _komuttaki_sayilar(veri, komut):
+        if sayi in soylenen:
+            continue
+        if sayi == BIRAZ_M and "biraz" in cumle:
+            continue
+        return f"{sayi:g} sayısı cümlede geçmiyor"
+    yer = getattr(komut, "nokta_adi", None)
+    if yer:
+        kok = _sade(yer)[: max(3, len(_sade(yer)) - 1)]
+        if kok not in cumle:
+            return f"'{yer}' yeri cümlede geçmiyor"
+    yon = veri.get("yon") if komut.eylem == "git" and veri.get("mesafe_m") is not None else None
+    if yon and _sade(str(yon))[:4] not in cumle:
+        return f"'{yon}' yönü cümlede geçmiyor"
+    return None
+
+
+def _komuttaki_sayilar(veri: dict[str, Any], komut: Komut) -> list[float]:
+    """Drone'a gidecek komuttaki, pilotun söylemiş olması gereken sayılar."""
+    sayilar = [getattr(komut, a, None) for a in ("irtifa_m", "miktar_m", "hedef_irtifa_m")]
+    if komut.eylem == "git" and getattr(komut, "hedef", None) is not None:
+        if veri.get("mesafe_m") is not None:          # yön + mesafe söylendi
+            sayilar.append(veri["mesafe_m"])
+        else:                                          # koordinat söylendi
+            sayilar += [komut.hedef.x, komut.hedef.y]
+    return [float(s) for s in sayilar if isinstance(s, (int, float))]
+
+
 def _durum_ozeti(arac: AracDurumu) -> str:
     yer = "havada" if arac.havada else "yerde"
     return (
@@ -172,10 +277,16 @@ class KomutAnlayici:
         istemci: DilModeliIstemcisi,
         model: str = VARSAYILAN_MODEL,
         nokta_adlari: list[str] | None = None,
+        yedek: "KomutAnlayici | None" = None,
+        kanit_denetimi: bool = True,
     ) -> None:
         self.istemci = istemci
         self.model = model
         self.nokta_adlari = list(nokta_adlari or [])
+        # Bu modele ulaşılamazsa (ör. internet yok) kullanılacak anlayıcı (ör. yerel Qwen).
+        self.yedek = yedek
+        # D1'de denetimli / denetimsiz karşılaştırması için kapatılabilir.
+        self.kanit_denetimi = kanit_denetimi
 
     def kalip(self) -> dict[str, Any]:
         """Düz kalıp; bilinen yer varsa nokta_adi yalnızca bu adlardan biri olabilir."""
@@ -203,12 +314,26 @@ class KomutAnlayici:
                 self.model, self.istem_olustur(metin.strip(), arac), self.kalip(), dict(MODEL_SECENEKLERI)
             )
         except DilModeliHatasi as hata:
+            if self.yedek is not None:
+                sonuc = self.yedek.anla(metin, arac)
+                return replace(sonuc, yedege_gecildi=True,
+                               mesaj=f"{hata} Yerel modele ({self.yedek.model}) geçildi. {sonuc.mesaj}")
             sure = time.perf_counter() - baslangic
-            return AnlamaSonucu(None, f"{ANLASILAMADI} ({hata})", self.model, sure, None)
+            return AnlamaSonucu(None, f"{ANLASILAMADI} ({hata})", self.model, sure, None, baglanti_hatasi=True)
         sure = time.perf_counter() - baslangic
 
         try:
-            komut = duz_ciktiyi_komuta_cevir(json.loads(ham), arac)
+            veri = json.loads(ham)
+            komut = duz_ciktiyi_komuta_cevir(veri, arac)
         except (json.JSONDecodeError, TypeError, CeviriHatasi):
             return AnlamaSonucu(None, ANLASILAMADI, self.model, sure, ham)
+
+        if self.kanit_denetimi:
+            neden = kanit_denetle(metin, komut, veri)
+            if neden is not None:
+                soru = _SORULAR.get(komut.eylem, "Ne yapmamı istiyorsunuz?")
+                if neden.startswith("cümlede yalnız sayı"):
+                    soru = "Ne yapmamı istiyorsunuz?"
+                return AnlamaSonucu(Netlestir(soru=soru), "Uydurma yakalandı; pilota soruluyor.",
+                                    self.model, sure, ham, kanit_notu=neden)
         return AnlamaSonucu(komut, "Anlaşıldı.", self.model, sure, ham)

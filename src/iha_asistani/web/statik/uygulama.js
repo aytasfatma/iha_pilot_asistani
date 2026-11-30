@@ -228,6 +228,8 @@ function konsolaYaz(...bilgi) {
 function yanitYaz(y, yerTutucu) {
   const ek = [
     y.kurallar.length ? y.kurallar.join(", ") : null,
+    y.kanit_notu ? `uydurma yakalandı: ${y.kanit_notu}` : null,
+    y.yedege_gecildi ? `internet yok, yerel model (${y.model})` : null,
     y.model_sure_s != null ? `${y.model_sure_s.toFixed(1)} sn` : null,
   ].filter(Boolean).join(" · ");
   yerTutucu.replaceWith(satirOlustur(y.tur, "Asistan:", y.mesaj, ek, y.alternatif));

@@ -190,3 +190,10 @@ Test komutları, komut istemi ayarlanırken **kullanılmaz** (ayrı küçük gel
 
 Not: 4 GB ekran kartında bu modeller yavaş çalışabilir (ilk komut uzun sürer).
 Gerekirse ileride küçük bir model eklenebilir; bu ayrı bir karar olur.
+
+### Sonradan verilen kararlar
+
+| # | Tarih | Konu | Karar |
+|---|---|---|---|
+| 7 | 30 Kasım 2026 | Büyük model | Yerel modellere ek olarak internetteki büyük bir model de kullanılabilir (OpenAI uyumlu servis: ChatGPT, Groq, NVIDIA). Hangi servis olacağı araştırılıp seçilecek. İnternet yoksa yerel Qwen'e otomatik geçilir. Sebep: sesli denemede Qwen 7B'nin belirsiz cümlelerde değer uydurduğu görüldü. |
+| 8 | 30 Kasım 2026 | Kanıt denetimi | Modelin ürettiği komuttaki her sayı, yer ve yön pilotun cümlesinde geçmiyorsa komut uygulanmaz, pilota sorulur. D1'de denetimli / denetimsiz karşılaştırılabilir. |

@@ -26,7 +26,9 @@ class SiraliSahteIstemci:
 
 def yonetici_kur(*yanitlar, noktalar=None) -> UcusYoneticisi:
     baglam = GuvenlikBaglami(noktalar=noktalar or {})
-    anlayici = KomutAnlayici(SiraliSahteIstemci(*yanitlar), nokta_adlari=list(baglam.noktalar))
+    # Kanıt denetimi test_anlama.py'de ayrıca sınanır.
+    anlayici = KomutAnlayici(SiraliSahteIstemci(*yanitlar), nokta_adlari=list(baglam.noktalar),
+                             kanit_denetimi=False)
     return UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(baglam=baglam), anlayici)
 
 

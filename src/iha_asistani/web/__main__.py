@@ -12,6 +12,7 @@ import sys
 import uvicorn
 
 from iha_asistani.anlama import MODELLER
+from iha_asistani.anlama.bulut_istemcisi import BulutAyarHatasi
 from iha_asistani.web.sunucu import uygulama_olustur, varsayilan_sunucu
 
 
@@ -20,15 +21,26 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ayristirici = argparse.ArgumentParser(description="İHA Pilot Asistanı web arayüzü")
-    ayristirici.add_argument("--model", choices=sorted(MODELLER), default="qwen")
+    ayristirici.add_argument(
+        "--model", choices=[*sorted(MODELLER), "bulut"], default="qwen",
+        help="qwen / llama: bilgisayardaki model; bulut: internetteki büyük model "
+             "(IHA_BULUT_SERVIS, IHA_BULUT_MODEL, IHA_BULUT_ANAHTARI gerekir; ulaşılamazsa qwen'e geçer)",
+    )
     ayristirici.add_argument("--arac", choices=["basit", "sitl"], default="basit",
                              help="basit: kendi simülatörümüz, sitl: ArduPilot SITL")
     ayristirici.add_argument("--sitl-adresi", default="tcp:127.0.0.1:5760")
     ayristirici.add_argument("--port", type=int, default=8000)
     secim = ayristirici.parse_args()
 
-    app = uygulama_olustur(varsayilan_sunucu(MODELLER[secim.model], secim.arac, secim.sitl_adresi))
-    print(f"Pilot ekranı: http://127.0.0.1:{secim.port}  (model: {MODELLER[secim.model]}, araç: {secim.arac})")
+    model = "bulut" if secim.model == "bulut" else MODELLER[secim.model]
+    try:
+        sunucu = varsayilan_sunucu(model, secim.arac, secim.sitl_adresi)
+    except BulutAyarHatasi as hata:
+        print(f"İnternet modeli ayarlanmamış: {hata}. Bkz. README, 'İnternetteki büyük model'.")
+        sys.exit(1)
+    app = uygulama_olustur(sunucu)
+    gercek_model = sunucu.yonetici.anlayici.model if sunucu.yonetici.anlayici else "-"
+    print(f"Pilot ekranı: http://127.0.0.1:{secim.port}  (model: {gercek_model}, araç: {secim.arac})")
     # Yalnızca bu bilgisayardan erişilir (127.0.0.1).
     uvicorn.run(app, host="127.0.0.1", port=secim.port, log_level="warning")
 

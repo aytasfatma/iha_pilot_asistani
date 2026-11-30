@@ -1,0 +1,229 @@
+"""Kanıt denetimi (uydurma yakalayıcı), internet modeli istemcisi ve yerel modele geçiş testleri.
+
+Gerçek bir servise BAĞLANILMAZ: sahte istemci ve bilgisayarın içinde çalışan küçük bir
+sahte HTTP sunucusu kullanılır.
+"""
+
+import json
+import threading
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+import pytest
+
+from iha_asistani.anlama import DilModeliHatasi, KomutAnlayici
+from iha_asistani.anlama.bulut_istemcisi import BulutAyarHatasi, BulutIstemcisi
+from iha_asistani.anlama.komut_anlayici import DUZ_KALIP, cumledeki_sayilar, kanit_denetle
+from iha_asistani.arac import AracDurumu, Mod
+from iha_asistani.komutlar import Git, Kalk, Netlestir, Nokta, Yuksel
+
+HAVADA = AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30)
+
+
+class SahteIstemci:
+    def __init__(self, yanit):
+        self.yanit = yanit
+        self.cagri = 0
+
+    def sohbet(self, model, mesajlar, bicim, secenekler):
+        self.cagri += 1
+        if isinstance(self.yanit, Exception):
+            raise self.yanit
+        return json.dumps(self.yanit)
+
+
+def anla(metin, yanit, **kw):
+    return KomutAnlayici(SahteIstemci(yanit), nokta_adlari=["kule", "otopark", "bahçe"], **kw).anla(metin, HAVADA)
+
+
+# ---------------------------------------------------- uydurma yakalanır
+
+@pytest.mark.parametrize("metin, model_ciktisi, soru", [
+    # "tamam" denince model 30 m kalkış uydurdu (gerçek Qwen'de görüldü)
+    ("tamam", {"eylem": "kalk", "irtifa_m": 30}, "Kaç metreye kalkayım?"),
+    # irtifa söylenmedi
+    ("kalk", {"eylem": "kalk", "irtifa_m": 30}, "Kaç metreye kalkayım?"),
+    # yer söylenmedi (gerçek Qwen'de görüldü)
+    ("git", {"eylem": "git", "nokta_adi": "kule"}, "Nereye gideyim?"),
+    # yalnız sayı: ne yapılacağı söylenmedi
+    ("20", {"eylem": "yuksel", "miktar_m": 20}, "Ne yapmamı istiyorsunuz?"),
+    ("yirmi", {"eylem": "kalk", "irtifa_m": 20}, "Ne yapmamı istiyorsunuz?"),
+    ("yüz elli", {"eylem": "git", "yon": "kuzey", "mesafe_m": 150}, "Ne yapmamı istiyorsunuz?"),
+    # sayı değiştirilmiş: 40 denmiş, 400 yazılmış
+    ("40 metreye kalk", {"eylem": "kalk", "irtifa_m": 400}, "Kaç metreye kalkayım?"),
+    # yön uydurulmuş
+    ("200 metre git", {"eylem": "git", "yon": "kuzey", "mesafe_m": 200}, "Nereye gideyim?"),
+    # mesafe uydurulmuş
+    ("kuzeye git", {"eylem": "git", "yon": "kuzey", "mesafe_m": 100}, "Nereye gideyim?"),
+    # "biraz" denmeden 5 m
+    ("yüksel", {"eylem": "yuksel", "miktar_m": 5}, "Kaç metre yükseleyim?"),
+])
+def test_uydurma_yakalanir_ve_pilota_sorulur(metin, model_ciktisi, soru):
+    s = anla(metin, model_ciktisi)
+    assert s.komut == Netlestir(soru=soru)
+    assert s.kanit_notu is not None
+
+
+# ---------------------------------------------- doğru komutlara dokunulmaz
+
+@pytest.mark.parametrize("metin, model_ciktisi, beklenen", [
+    ("40 metreye kalk", {"eylem": "kalk", "irtifa_m": 40}, Kalk(irtifa_m=40)),
+    ("Kırk metreye KALK!", {"eylem": "kalk", "irtifa_m": 40}, Kalk(irtifa_m=40)),
+    ("yüz yirmi metreye kalk", {"eylem": "kalk", "irtifa_m": 120}, Kalk(irtifa_m=120)),
+    ("kırk beşe kalk", {"eylem": "kalk", "irtifa_m": 45}, Kalk(irtifa_m=45)),
+    ("12.5 metre alçal", {"eylem": "alcal", "miktar_m": 12.5}, None),
+    ("kuleye git", {"eylem": "git", "nokta_adi": "kule"}, Git(nokta_adi="kule")),
+    ("bahçeye git", {"eylem": "git", "nokta_adi": "bahçe"}, Git(nokta_adi="bahçe")),
+    ("200 metre kuzeye git", {"eylem": "git", "yon": "kuzey", "mesafe_m": 200}, Git(hedef=Nokta(x=0, y=200))),
+    ("biraz yüksel", {"eylem": "yuksel", "miktar_m": 5}, Yuksel(miktar_m=5)),
+    ("60 metreye yüksel", {"eylem": "yuksel", "irtifa_m": 60}, Yuksel(hedef_irtifa_m=60)),
+    ("dur", {"eylem": "dur", "irtifa_m": 0}, None),
+    ("pil ne kadar?", {"eylem": "durum"}, None),
+    ("eve dön", {"eylem": "eve_don"}, None),
+])
+def test_dogru_komutlar_gecer(metin, model_ciktisi, beklenen):
+    s = anla(metin, model_ciktisi)
+    assert s.kanit_notu is None and s.komut is not None and s.komut.eylem == model_ciktisi["eylem"]
+    if beklenen is not None:
+        assert s.komut == beklenen
+
+
+def test_modelin_kendi_sorusu_ve_reddi_denetlenmez():
+    s = anla("şuraya", {"eylem": "netlestir", "soru": "Nereye?"})
+    assert s.komut == Netlestir(soru="Nereye?") and s.kanit_notu is None
+
+
+def test_kanit_denetimi_kapatilabilir():
+    s = anla("tamam", {"eylem": "kalk", "irtifa_m": 30}, kanit_denetimi=False)
+    assert s.komut == Kalk(irtifa_m=30)
+
+
+def test_kalip_modele_ek_is_yuklemez():
+    assert "eylem_kaniti" not in DUZ_KALIP["properties"] and DUZ_KALIP["required"] == ["eylem"]
+
+
+@pytest.mark.parametrize("cumle, sayilar", [
+    ("40 metreye kalk", {40}),
+    ("yüz elli metre kuzeye", {150}),
+    ("kırk beşe çık", {45}),
+    ("iki bin", {2000}),
+    ("yirmi metre yüksel, sonra on metre", {20, 10}),
+    ("12,5 metre", {12.5}),
+    ("kuleye git", set()),
+])
+def test_cumledeki_sayilar(cumle, sayilar):
+    assert cumledeki_sayilar(cumle) == sayilar
+
+
+def test_kanit_denetle_dogrudan():
+    assert kanit_denetle("kalk", Kalk(irtifa_m=30)) == "30 sayısı cümlede geçmiyor"
+    assert kanit_denetle("30 metreye kalk", Kalk(irtifa_m=30)) is None
+
+
+# ------------------------------------------------- yerel modele geçiş
+
+def test_internet_modeline_ulasilamazsa_yerel_modele_gecer():
+    yerel = KomutAnlayici(SahteIstemci({"eylem": "dur"}), model="qwen2.5:7b")
+    bulut = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeline ulaşılamadı.")),
+                          model="buyuk-model", yedek=yerel)
+    s = bulut.anla("dur", HAVADA)
+    assert s.komut is not None and s.komut.eylem == "dur"
+    assert s.yedege_gecildi and s.model == "qwen2.5:7b"
+    assert "Yerel modele (qwen2.5:7b) geçildi" in s.mesaj
+
+
+def test_yedek_yoksa_anlasilamadi():
+    s = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeline ulaşılamadı.")), model="m").anla("dur", HAVADA)
+    assert s.komut is None and s.baglanti_hatasi and not s.yedege_gecildi
+
+
+def test_internet_modeli_calisirken_yerel_model_cagrilmaz():
+    yerel_istemci = SahteIstemci({"eylem": "dur"})
+    bulut = KomutAnlayici(SahteIstemci({"eylem": "dur"}), model="buyuk",
+                          yedek=KomutAnlayici(yerel_istemci))
+    assert bulut.anla("dur", HAVADA).model == "buyuk" and yerel_istemci.cagri == 0
+
+
+# ------------------------------------------- internet modeli istemcisi (HTTP)
+
+class _SahteServis(BaseHTTPRequestHandler):
+    davranis = "tamam"   # "tamam" | "sema_yok" | "anahtar" | "sinir"
+    gelenler: list = []
+
+    def do_POST(self):  # noqa: N802 (http.server adı)
+        govde = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        _SahteServis.gelenler.append({"yol": self.path, "yetki": self.headers.get("Authorization"), "govde": govde})
+        d = _SahteServis.davranis
+        if d == "sema_yok" and govde["response_format"]["type"] == "json_schema":
+            return self._yanit(400, {"error": "json_schema desteklenmiyor"})
+        if d == "anahtar":
+            return self._yanit(401, {"error": "yetkisiz"})
+        if d == "sinir":
+            return self._yanit(429, {"error": "çok fazla istek"})
+        icerik = json.dumps({"eylem": "dur"})
+        self._yanit(200, {"choices": [{"message": {"content": icerik}}]})
+
+    def _yanit(self, kod, veri):
+        ham = json.dumps(veri).encode()
+        self.send_response(kod)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(ham)))
+        self.end_headers()
+        self.wfile.write(ham)
+
+    def log_message(self, *a):
+        pass
+
+
+@pytest.fixture
+def servis():
+    sunucu = HTTPServer(("127.0.0.1", 0), _SahteServis)
+    threading.Thread(target=sunucu.serve_forever, daemon=True).start()
+    _SahteServis.gelenler = []
+    _SahteServis.davranis = "tamam"
+    yield f"http://127.0.0.1:{sunucu.server_address[1]}/v1"
+    sunucu.shutdown()
+
+
+def test_bulut_istemcisi_istek_bicimi(servis):
+    istemci = BulutIstemcisi(servis, "gizli-test-anahtari")
+    cevap = istemci.sohbet("model-x", [{"role": "user", "content": "dur"}], DUZ_KALIP, {"temperature": 0, "seed": 42})
+    assert json.loads(cevap)["eylem"] == "dur"
+    g = _SahteServis.gelenler[0]
+    assert g["yol"] == "/v1/chat/completions" and g["yetki"] == "Bearer gizli-test-anahtari"
+    assert g["govde"]["model"] == "model-x" and g["govde"]["temperature"] == 0 and g["govde"]["seed"] == 42
+    assert g["govde"]["response_format"]["json_schema"]["schema"] is not None
+
+
+def test_sema_desteklenmezse_json_nesnesine_gecer(servis):
+    _SahteServis.davranis = "sema_yok"
+    istemci = BulutIstemcisi(servis, "k")
+    assert json.loads(istemci.sohbet("m", [], DUZ_KALIP, {}))["eylem"] == "dur"
+    assert [g["govde"]["response_format"]["type"] for g in _SahteServis.gelenler] == ["json_schema", "json_object"]
+
+
+@pytest.mark.parametrize("davranis, mesaj", [("anahtar", "API anahtarını kabul etmedi"),
+                                              ("sinir", "kullanım sınırı doldu")])
+def test_servis_hatalari_turkce(servis, davranis, mesaj):
+    _SahteServis.davranis = davranis
+    with pytest.raises(DilModeliHatasi, match=mesaj):
+        BulutIstemcisi(servis, "k").sohbet("m", [], DUZ_KALIP, {})
+
+
+def test_ulasilamayan_servis():
+    with pytest.raises(DilModeliHatasi, match="ulaşılamadı"):
+        BulutIstemcisi("http://127.0.0.1:9/v1", "k", zaman_asimi_s=2).sohbet("m", [], DUZ_KALIP, {})
+
+
+def test_ayarlar_ortamdan_okunur(monkeypatch):
+    monkeypatch.setenv("IHA_BULUT_SERVIS", "groq")
+    monkeypatch.setenv("IHA_BULUT_MODEL", "bir-model")
+    monkeypatch.setenv("IHA_BULUT_ANAHTARI", "k")
+    istemci, model = BulutIstemcisi.ortamdan()
+    assert istemci.adres == "https://api.groq.com/openai/v1" and model == "bir-model"
+
+
+def test_eksik_ayar_acikca_soylenir(monkeypatch):
+    for ad in ("IHA_BULUT_SERVIS", "IHA_BULUT_ADRES", "IHA_BULUT_MODEL", "IHA_BULUT_ANAHTARI"):
+        monkeypatch.delenv(ad, raising=False)
+    with pytest.raises(BulutAyarHatasi, match="IHA_BULUT_MODEL"):
+        BulutIstemcisi.ortamdan()

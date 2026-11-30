@@ -104,7 +104,8 @@ class UcusYoneticisi:
         else:
             yanit = self._komutu_isle(anlama.komut)
         self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti,
-                     giris=giris or {"tur": "yazi"})
+                     giris=giris or {"tur": "yazi"},
+                     anlama_ek={"kanit_notu": anlama.kanit_notu, "yedege_gecildi": anlama.yedege_gecildi})
         return yanit
 
     def komut_isle(self, komut: Komut) -> YoneticiYaniti:
@@ -236,8 +237,10 @@ class UcusYoneticisi:
         ham: str | None = None,
         kaynak: str = "pilot",
         giris: dict[str, Any] | None = None,
+        anlama_ek: dict[str, Any] | None = None,
     ) -> None:
         self.olaylar.append({
+            **(anlama_ek or {}),
             "zaman_s": self.arac.durum.zaman_s,
             "kaynak": kaynak,
             "giris": giris,

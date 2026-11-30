@@ -174,6 +174,9 @@ class Sunucu:
             yanit = self.yonetici.anlasilmis_metni_isle(metin, anlama, giris)
         sonuc = self.yanit_json(yanit)
         sonuc["model_sure_s"] = round(anlama.sure_s, 2)
+        sonuc["model"] = anlama.model
+        sonuc["kanit_notu"] = anlama.kanit_notu
+        sonuc["yedege_gecildi"] = anlama.yedege_gecildi
         return sonuc
 
     def dogrudan_isle(self, veri: dict[str, Any]) -> dict[str, Any]:
@@ -376,7 +379,17 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
     else:
         senkron = None
         arac = BasitSimulator()
-    anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=list(baglam.noktalar))
+    adlar = list(baglam.noktalar)
+    if model == "bulut":
+        # Büyük internet modeli; ulaşılamazsa yerel Qwen'e geçilir.
+        from iha_asistani.anlama import MODELLER
+        from iha_asistani.anlama.bulut_istemcisi import BulutIstemcisi
+
+        bulut_istemci, bulut_modeli = BulutIstemcisi.ortamdan()
+        yerel = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
+        anlayici = KomutAnlayici(bulut_istemci, model=bulut_modeli, nokta_adlari=adlar, yedek=yerel)
+    else:
+        anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=adlar)
     sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu)
     if senkron is not None:
         # Dinamik O1: yasak bölgeler değişince otopilot çiti de yeniden yazılır.
