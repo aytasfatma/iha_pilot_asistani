@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from iha_asistani.arac.basit_simulator import AracDurumu
+from iha_asistani.hava import HavaDurumu, karsi_ruzgar_carpani
 from iha_asistani.guvenlik.geometri import (
     cokgen_icinde_mi,
     daire_cokgeni,
@@ -49,23 +50,22 @@ class GuvenlikAyarlari:
     azami_irtifa_m: float = 120.0          # G1
     asgari_guvenli_irtifa_m: float = 10.0  # G1
     ev_yaricapi_m: float = 500.0           # G2
-    pil_yuzde_metre_basina: float = 0.01   # G5: sade model, 100 m = %1
-    yedek_pil_yuzde: float = 20.0          # G5: her zaman kalması gereken pay
+    pil_yuzde_metre_basina: float = 0.01   # G5: rüzgârsız, seyir hızında 100 m = %1
+    yedek_pil_yuzde: float = 20.0          # G5, S1: her zaman kalması gereken pay
+    seyir_hizi_m_s: float = 5.0            # G5, S1, S2: rüzgâr hesabı (hava.py)
+    azami_hava_hizi_m_s: float = 15.0      # G5, S1, S2: aracın rüzgâra karşı zorlayabildiği hız
     kalkis_asgari_pil_yuzde: float = 30.0  # G6
     kalkis_azami_ruzgar_kt: float = 25.0   # G6
     asgari_gorus_m: float = 1000.0         # G7
     azami_yagis_mm_saat: float = 2.0       # G7
     bina_guvenlik_payi_m: float = 10.0     # G9
     dolasma_payi_m: float = 20.0           # G4: dolaşan rotada bölgeden uzak durma payı
-
-
-@dataclass(frozen=True)
-class HavaDurumu:
-    """Anlık hava. A6'da gerçek/benzetilmiş veriyle beslenecek."""
-
-    ruzgar_kt: float = 0.0
-    gorus_m: float = 10_000.0
-    yagis_mm_saat: float = 0.0
+    # Sürekli izleyici (S1–S5, A6)
+    kritik_pil_payi_yuzde: float = 5.0     # S2: eve dönüşe bu kadar pay kalmazsa acil iniş
+    ucus_azami_ruzgar_kt: float = 25.0     # S3: uçuşta bunu aşarsa eve dön (kalkış sınırıyla aynı)
+    firtina_ruzgar_kt: float = 28.0        # S3: bundan itibaren olduğu yere in; azami hava hızı
+                                           #     15 m/s ≈ 29 kt, araç eve ilerleyemeyebilir
+    s1_hatirlatma_araligi_s: float = 30.0  # S1: pilot eve dönüşü durdurursa hatırlatma sıklığı
 
 
 @dataclass(frozen=True)
@@ -330,23 +330,43 @@ class GuvenlikKatmani:
             return None
         return min(uygun, key=lambda u: u[0])[1]
 
-    def gerekli_pil_yuzde(self, baslangic: Nokta, hedef: Nokta) -> float:
-        """G5 sade modeli: (gidiş + eve dönüş mesafesi) × metre başına pil + yedek.
-
-        A6'da rüzgâr etkisiyle genişletilecek.
-        """
+    def ruzgar_carpani(self) -> float:
+        """En kötü durumda (tam karşı rüzgâr) yol süresinin kaç katına çıktığı (hava.py)."""
         a = self.ayarlar
+        return karsi_ruzgar_carpani(a.seyir_hizi_m_s, a.azami_hava_hizi_m_s, self.baglam.hava.ruzgar_kt)
+
+    def yol_pil_yuzde(self, mesafe_m: float) -> float:
+        """Bu kadar yol için gereken pil (yedeksiz), rüzgâr dahil."""
+        carpan = self.ruzgar_carpani()
+        if math.isinf(carpan):
+            return math.inf
+        return mesafe_m * self.ayarlar.pil_yuzde_metre_basina * carpan
+
+    def eve_donus_pil_yuzde(self, konum: Nokta) -> float:
+        """Bulunulan yerden eve dönmek için gereken pil (yedeksiz). S1 ve S2 kullanır."""
+        return self.yol_pil_yuzde(uzaklik(konum, EV))
+
+    def gerekli_pil_yuzde(self, baslangic: Nokta, hedef: Nokta) -> float:
+        """G5: (gidiş + eve dönüş mesafesi) için pil + yedek, en kötü karşı rüzgârla."""
         yol = uzaklik(baslangic, hedef) + uzaklik(hedef, EV)
-        return yol * a.pil_yuzde_metre_basina + a.yedek_pil_yuzde
+        return self.yol_pil_yuzde(yol) + self.ayarlar.yedek_pil_yuzde
 
     def g5_pil_yeterli(self, baslangic: Nokta, hedef: Nokta, pil_yuzde: float) -> Ihlal | None:
         gerekli = self.gerekli_pil_yuzde(baslangic, hedef)
         if pil_yuzde >= gerekli:
             return None
+        if math.isinf(gerekli):
+            return Ihlal(
+                "G5",
+                f"Rüzgâr {_m(self.baglam.hava.ruzgar_kt)} kt; araç bu rüzgâra karşı ilerleyemeyebilir, "
+                "gidip dönmek garanti değil.",
+                "Eve dönülmesi ya da inilmesi önerilir.",
+            )
+        ruzgar_notu = "" if self.ruzgar_carpani() == 1 else ", rüzgâr dahil"
         return Ihlal(
             "G5",
-            f"Gidip dönmek için %{gerekli:.0f} gerekli (%{_m(self.ayarlar.yedek_pil_yuzde)} yedek dahil), "
-            f"mevcut %{pil_yuzde:.0f}.",
+            f"Gidip dönmek için %{gerekli:.0f} gerekli (%{_m(self.ayarlar.yedek_pil_yuzde)} yedek dahil"
+            f"{ruzgar_notu}), mevcut %{pil_yuzde:.0f}.",
             "Daha yakın bir hedef seçilebilir ya da eve dönülebilir.",
         )
 

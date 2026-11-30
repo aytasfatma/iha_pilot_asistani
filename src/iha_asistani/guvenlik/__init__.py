@@ -1,5 +1,6 @@
 """Güvenlik katmanı: komutları G1–G10 kurallarına göre denetler (TASARIM.md 6.1)."""
 
+from iha_asistani.hava import HavaDurumu
 from iha_asistani.guvenlik.kurallar import (
     Bina,
     BinaKaynagi,
@@ -7,7 +8,6 @@ from iha_asistani.guvenlik.kurallar import (
     GuvenlikAyarlari,
     GuvenlikBaglami,
     GuvenlikKatmani,
-    HavaDurumu,
     Ihlal,
     Karar,
     YasakBolge,

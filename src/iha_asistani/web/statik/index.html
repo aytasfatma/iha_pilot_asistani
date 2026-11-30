@@ -38,6 +38,7 @@
         <div class="kart"><small>Evden uzaklık</small><b id="t-uzaklik">—</b></div>
         <div class="kart genis"><small>Konum (doğu, kuzey)</small><b id="t-konum">—</b></div>
         <div class="kart genis"><small>Görev</small><b id="t-gorev">—</b></div>
+        <div class="kart genis"><small>Hava</small><b id="t-hava">—</b></div>
       </div>
 
       <div class="dugmeler">
@@ -51,6 +52,39 @@
         <button data-komut="eve_don" class="vurgu">Eve dön</button>
         <button data-komut="in">İn</button>
       </div>
+
+      <details class="deney">
+        <summary>Deney paneli (kriz senaryoları)</summary>
+        <div class="deney-satir">
+          <label>Rüzgâr <input id="d-ruzgar" type="number" value="0" min="0" max="100"> kt</label>
+          <label>Yönü
+            <select id="d-ruzgar-yon">
+              <option value="0">Kuzeyden</option><option value="90">Doğudan</option>
+              <option value="180">Güneyden</option><option value="270">Batıdan</option>
+            </select>
+          </label>
+        </div>
+        <div class="deney-satir">
+          <label>Görüş <input id="d-gorus" type="number" value="10000" min="0" step="100"> m</label>
+          <label>Yağış <input id="d-yagis" type="number" value="0" min="0"> mm/sa</label>
+        </div>
+        <div class="deney-satir">
+          <button id="d-hava">Havayı uygula</button>
+          <button id="d-hava-normal">Hava normal</button>
+        </div>
+        <div class="deney-satir">
+          <button id="d-notam" disabled title="Önce haritada bir nokta seçin">Seçili noktada NOTAM aç</button>
+          <button id="d-notam-kapat">Son NOTAM'ı kapat</button>
+        </div>
+        <div class="deney-satir">
+          <button id="d-baglanti-kes">Bağlantıyı kes</button>
+          <button id="d-baglanti-kur">Bağlantıyı geri getir</button>
+        </div>
+        <div class="deney-satir">
+          <label>Pil <input id="d-pil" type="number" value="25" min="0" max="100"> %</label>
+          <button id="d-pil-ayarla">Pili ayarla</button>
+        </div>
+      </details>
 
       <div id="konsol" class="konsol" aria-live="polite"></div>
 

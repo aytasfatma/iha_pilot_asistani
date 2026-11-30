@@ -175,6 +175,15 @@ function telemetriGoster(t) {
   $("t-konum").textContent = `${t.x_m.toFixed(0)} m, ${t.y_m.toFixed(0)} m`;
   const aktif = gorevMetni(t.aktif_gorev), bekleyen = gorevMetni(t.bekleyen_gorev);
   $("t-gorev").textContent = aktif ? `Sürüyor: ${aktif}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
+  if (t.hava) {
+    const h = t.hava;
+    const yon = { 0: "kuzeyden", 90: "doğudan", 180: "güneyden", 270: "batıdan" }[h.ruzgar_yonu_derece]
+      || `${h.ruzgar_yonu_derece}°`;
+    $("t-hava").textContent = `Rüzgâr ${h.ruzgar_kt.toFixed(0)} kt ${h.ruzgar_kt > 0 ? yon : ""} · `
+      + `görüş ${(h.gorus_m / 1000).toFixed(1)} km · yağış ${h.yagis_mm_saat} mm/sa`
+      + (t.baglanti_var === false ? " · BAĞLANTI YOK" : "");
+    $("t-hava").style.color = t.baglanti_var === false ? "var(--kirmizi)" : "";
+  }
   ciz();
 }
 
@@ -185,6 +194,8 @@ function telemetriBaglan() {
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.tur === "telemetri") telemetriGoster(m);
+    else if (m.tur === "uyari") uyariGoster(m);
+    else if (m.tur === "harita") haritayiYenile();
   };
   ws.onclose = () => {
     rozet.textContent = "Bağlantı yok"; rozet.className = "rozet kotu";
@@ -266,6 +277,68 @@ async function dogrudanGonder(komut, aciklama) {
   }
 }
 
+// ------------------------------------------------- uyarılar ve deney paneli
+
+const SEVIYE_ADLARI = { bilgi: "Bilgi", uyari: "Uyarı", kritik: "KRİTİK" };
+
+function uyariGoster(u) {
+  konsolaYaz(`uyari-${u.seviye}`, `${SEVIYE_ADLARI[u.seviye] || u.seviye} (${u.kod}):`, u.mesaj);
+}
+
+async function haritayiYenile() {
+  const yeni = await (await fetch("/api/harita")).json();
+  durum.harita = yeni;
+  ciz();
+}
+
+async function senaryo(adres, govde, yontem = "POST") {
+  const cevap = await fetch(adres, {
+    method: yontem,
+    headers: { "Content-Type": "application/json" },
+    body: govde ? JSON.stringify(govde) : undefined,
+  });
+  const veri = await cevap.json().catch(() => ({}));
+  if (!cevap.ok) konsolaYaz("reddedildi", "Deney:", veri.detail || `Hata (${cevap.status})`);
+  return veri;
+}
+
+function havaGonder(h) {
+  konsolaYaz("bilgi", "Deney:", `Hava: rüzgâr ${h.ruzgar_kt} kt, görüş ${h.gorus_m} m, yağış ${h.yagis_mm_saat} mm/sa`);
+  senaryo("/api/senaryo/hava", h);
+}
+
+$("d-hava").addEventListener("click", () => havaGonder({
+  ruzgar_kt: Number($("d-ruzgar").value), ruzgar_yonu_derece: Number($("d-ruzgar-yon").value),
+  gorus_m: Number($("d-gorus").value), yagis_mm_saat: Number($("d-yagis").value),
+}));
+$("d-hava-normal").addEventListener("click", () => {
+  $("d-ruzgar").value = 0; $("d-gorus").value = 10000; $("d-yagis").value = 0;
+  havaGonder({ ruzgar_kt: 0, ruzgar_yonu_derece: 0, gorus_m: 10000, yagis_mm_saat: 0 });
+});
+$("d-notam").addEventListener("click", async () => {
+  if (!durum.secili) return;
+  const [x, y] = durum.secili;
+  const v = await senaryo("/api/senaryo/notam", { x, y, boyut_m: 150 });
+  if (v.ad) konsolaYaz("bilgi", "Deney:", `${v.ad} açıldı (${x}, ${y}), 150 m × 150 m.`);
+});
+$("d-notam-kapat").addEventListener("click", async () => {
+  const v = await senaryo("/api/senaryo/notam", null, "DELETE");
+  if (v.ad) konsolaYaz("bilgi", "Deney:", `${v.ad} kapatıldı.`);
+});
+$("d-baglanti-kes").addEventListener("click", () => {
+  konsolaYaz("bilgi", "Deney:", "Yer istasyonu bağlantısı kesildi.");
+  senaryo("/api/senaryo/baglanti", { var: false });
+});
+$("d-baglanti-kur").addEventListener("click", () => {
+  konsolaYaz("bilgi", "Deney:", "Bağlantı geri getirildi.");
+  senaryo("/api/senaryo/baglanti", { var: true });
+});
+$("d-pil-ayarla").addEventListener("click", () => {
+  const yuzde = Number($("d-pil").value);
+  konsolaYaz("bilgi", "Deney:", `Pil %${yuzde} yapıldı.`);
+  senaryo("/api/senaryo/pil", { yuzde });
+});
+
 // --------------------------------------------------------------- olaylar
 
 $("komut-formu").addEventListener("submit", (e) => {
@@ -296,6 +369,7 @@ tuval.addEventListener("click", (e) => {
   durum.secili = [Math.round(x), Math.round(y)];
   $("fare-konum").textContent = `Seçili nokta: doğu ${durum.secili[0]} m, kuzey ${durum.secili[1]} m`;
   $("secili-git").disabled = false;
+  $("d-notam").disabled = false;
   ciz();
 });
 

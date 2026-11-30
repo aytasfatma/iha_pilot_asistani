@@ -53,3 +53,17 @@ Bu ilk gözlem, iki katmanın birbirini tamamladığını gösteriyor: rota dene
 uygulama önceden yapıyor, bağlantı kopması gibi uygulamanın kendisinin devre dışı
 kaldığı durumlarda ise otopilot koruyor. Kesin sayılar D3 deneyinde (A9) tekrarlı
 ölçümlerle elde edilecek.
+
+## A6 ekleri: rüzgâr (SITL)
+
+| Ayar | Anlamı | Kaynak |
+|---|---|---|
+| `SIM_WIND_SPD` | SITL'deki rüzgâr hızı (m/s) | `libraries/SITL/SITL.cpp` (@Param: WIND_SPD) |
+| `SIM_WIND_DIR` | SITL'deki rüzgâr yönü (gerçek derece, estiği yön) | `libraries/SITL/SITL.cpp` (@Param: WIND_DIR) |
+
+Deney panelinden hava değiştirilince bu iki ayar SITL'e yazılır; SITL'de denendi
+(10 kt → `SIM_WIND_SPD` = 5.14 m/s, `SIM_WIND_DIR` = 90).
+
+Not: SITL her açılışta (`-w`) ayarları sıfırlar. FS_GCS (O3) gibi ayarlar pilot ekranı
+açılırken senkronla yeniden yazılır; senkron yapılmadan bağlantı kesilirse otopilot eve
+dönmez (SITL'de gözlendi).

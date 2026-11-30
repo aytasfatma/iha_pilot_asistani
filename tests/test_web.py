@@ -141,3 +141,55 @@ def test_zaman_dongusu_araci_ilerletir_ve_yayinlar():
                 son = ws.receive_json()
     assert son["zaman_s"] > ilk["zaman_s"]
     assert son["irtifa_m"] > 0 and son["mod"] == "KALKIS"
+
+
+# ----------------------------------------------- A6: izleyici ve deney paneli
+
+def test_telemetride_hava_ve_baglanti_var(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    d = istemci.get("/api/durum").json()
+    assert d["baglanti_var"] is True and d["hava"]["ruzgar_kt"] == 0
+
+
+def test_deney_hava_izleyiciyi_tetikler(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+    sunucu.yonetici.calistir(20)
+    cevap = istemci.post("/api/senaryo/hava", json={"ruzgar_kt": 26, "ruzgar_yonu_derece": 90})
+    assert cevap.status_code == 200
+    assert sunucu.yonetici.guvenlik.baglam.hava.ruzgar_kt == 26
+    assert sunucu.yonetici.arac.hava.ruzgar_yonu_derece == 90       # simülatöre de verildi
+    assert any(m.get("kod") == "S3" for m in sunucu._bekleyen_yayinlar)
+    assert sunucu.yonetici.arac.durum.mod.value == "EVE_DON"
+
+
+def test_deney_notam_ac_kapat(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    assert istemci.post("/api/senaryo/notam", json={"x": 300, "y": 300}).json()["ad"] == "NOTAM-1"
+    assert "NOTAM-1" in {b["ad"] for b in istemci.get("/api/harita").json()["yasak_bolgeler"]}
+    assert {"tur": "harita"} in sunucu._bekleyen_yayinlar
+    assert istemci.delete("/api/senaryo/notam").json()["ad"] == "NOTAM-1"
+    assert istemci.delete("/api/senaryo/notam").status_code == 404
+
+
+def test_deney_baglanti_ve_pil(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    istemci.post("/api/senaryo/baglanti", json={"var": False})
+    assert istemci.get("/api/durum").json()["baglanti_var"] is False
+    y = istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30}).json()
+    assert y["tur"] == "reddedildi" and "bağlantı yok" in y["mesaj"]
+    istemci.post("/api/senaryo/baglanti", json={"var": True})
+    istemci.post("/api/senaryo/pil", json={"yuzde": 15})
+    assert istemci.get("/api/durum").json()["pil_yuzde"] == 15
+    assert istemci.post("/api/senaryo/pil", json={"yuzde": 150}).status_code == 422
+
+
+def test_zaman_dongusu_uyarilari_yayinlar():
+    sunucu = sunucu_kur(zamani_otomatik_ilerlet=True)
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 15})
+        with istemci.websocket_connect("/ws") as ws:
+            ws.receive_json()
+            istemci.post("/api/senaryo/baglanti", json={"var": False})
+            mesajlar = [ws.receive_json() for _ in range(6)]
+    assert any(m["tur"] == "uyari" and m["kod"] == "S5" for m in mesajlar)

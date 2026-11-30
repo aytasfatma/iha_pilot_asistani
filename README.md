@@ -4,7 +4,7 @@ Uçuş sırasında pilotla Türkçe konuşan, her komutu denetleyen bir yardımc
 Bitirme tezi projesi — Fatma Aytaş, Manisa Celal Bayar Üniversitesi.
 Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 
-Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) ve **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3).
+Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3) ve **A6** (sürekli izleyici S1–S5, rüzgâr ve pil modeli, deney paneli).
 
 ## Klasörler
 
@@ -19,6 +19,8 @@ src/iha_asistani/
     arac/sitl_araci.py       ArduPilot SITL aracı (aynı komutlar, MAVLink ile)
     arac/mavlink_baglantisi.py  ArduPilot ile MAVLink bağlantısı
     otopilot/senkron.py      O1–O3: yasak bölge, güvenli iniş, bağlantı kopması -> otopilota
+    izleyici/                Sürekli izleyici S1–S5: pil, hava, yeni NOTAM, bağlantı
+    hava.py                  Hava ve rüzgâr modeli (pil hesabındaki rüzgâr etkisi)
     web/                     Pilot ekranı (FastAPI + WebSocket, statik/ içinde sayfa)
 araclar/sitl_baslat.sh       ArduPilot SITL'i WSL'de başlatır
 docs/otopilot_ayarlari.md    Otopilot ayarları, kaynakları ve SITL gözlemleri
@@ -60,6 +62,10 @@ yazılır. Ekranda:
   Haritaya tıklayıp "Seçili noktaya git" ile araç yönlendirilir.
 - **Düğmeler:** Kalk, Dur, Devam, İptal, Eve dön, İn (dil modelini atlar, güvenlikten geçer).
 - **Konsol:** Yazılı komut (dil modelinden geçer), asistanın cevabı, ret nedeni ve öneri.
+
+- **Deney paneli** (sağda, açılır): rüzgâr / görüş / yağış, haritada seçili noktada NOTAM
+  açma, bağlantıyı kesme, pili ayarlama. Sürekli izleyicinin uyarıları (S1–S5) konsolda
+  renkli görünür. D2 kriz senaryoları bu panelle çalıştırılabilir.
 
 Haritadaki yer adları ve yasak bölgeler ÖRNEKTİR; gerçek Manisa koordinatı doğrulanınca
 gerçek harita eklenecek.

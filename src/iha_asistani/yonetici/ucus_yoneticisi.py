@@ -107,6 +107,19 @@ class UcusYoneticisi:
         self._kaydet(yanit)
         return yanit
 
+    def otomatik_isle(
+        self, komut: Komut, neden: str, kurallar: tuple[str, ...] = ("G3", "G4", "G8", "G10")
+    ) -> YoneticiYaniti:
+        """Sürekli izleyicinin (S1–S5) kendi başına verdiği komut.
+
+        Otomatik eylemler acil durumda verilir; bu yüzden yalnızca verilen kurallar
+        uygulanır. Örneğin pil zaten azken güvenli iniş noktasına giderken G5 (pil
+        yetiyor mu) atlanır, ama yasak bölgeye girmeme (G3, G4) hâlâ geçerlidir.
+        """
+        yanit = self._komutu_isle(komut, kurallar=kurallar)
+        self._kaydet(yanit, metin=neden, kaynak="izleyici")
+        return yanit
+
     def adim(self, dt_s: float) -> None:
         """Zamanı ilerletir ve biten görevi temizler."""
         self.arac.adim(dt_s)
@@ -121,7 +134,7 @@ class UcusYoneticisi:
 
     # ---------------------------------------------------------------- iç işler
 
-    def _komutu_isle(self, komut: Komut) -> YoneticiYaniti:
+    def _komutu_isle(self, komut: Komut, kurallar: tuple[str, ...] | None = None) -> YoneticiYaniti:
         match komut:
             case Netlestir():
                 return YoneticiYaniti(YanitTuru.SORU, komut.soru, komut)
@@ -135,6 +148,8 @@ class UcusYoneticisi:
                 return self._iptal(komut)
 
         karar = self.guvenlik.denetle(komut, self.arac.durum)
+        if kurallar is not None:
+            karar = Karar(tuple(i for i in karar.ihlaller if i.kod in kurallar))
         if not karar.izin:
             return YoneticiYaniti(YanitTuru.REDDEDILDI, karar.mesaj, komut, karar)
 
@@ -213,9 +228,11 @@ class UcusYoneticisi:
         model: str | None = None,
         sure_s: float | None = None,
         ham: str | None = None,
+        kaynak: str = "pilot",
     ) -> None:
         self.olaylar.append({
             "zaman_s": self.arac.durum.zaman_s,
+            "kaynak": kaynak,
             "metin": metin,
             "model": model,
             "model_sure_s": sure_s,

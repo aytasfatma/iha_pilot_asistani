@@ -19,6 +19,7 @@ import math
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
+from iha_asistani.hava import HavaDurumu, yere_gore_hiz
 from iha_asistani.komutlar import (
     Alcal,
     Devam,
@@ -55,13 +56,17 @@ class Mod(str, Enum):
 class SimulatorAyarlari:
     """Aracın sabit özellikleri. Deneylerde değiştirilebilir."""
 
-    yatay_hiz_m_s: float = 5.0
+    yatay_hiz_m_s: float = 5.0          # seyir hızı (yere göre, rüzgâr izin verirse)
+    azami_hava_hizi_m_s: float = 15.0   # rüzgâra karşı zorlayabildiği hava hızı (hava.py)
     dikey_hiz_m_s: float = 2.0
     inis_hizi_m_s: float = 1.0
     # Sade pil modeli: havadayken saniyede sabit yüzde harcanır.
     pil_harcama_yuzde_s: float = 0.05
     # Haritadaki adlı noktalar: "kule" -> Nokta(x=..., y=...)
     noktalar: dict[str, Nokta] = field(default_factory=dict)
+    # Yer istasyonu bağlantısı bu kadar süre koparsa araç kendi başına eve döner
+    # (ArduPilot'taki FS_GCS_ENABLE=1, FS_GCS_TIMEOUT=5 davranışının benzeri; O3).
+    baglanti_kopunca_eve_don_s: float = 5.0
 
 
 @dataclass
@@ -107,6 +112,8 @@ class BasitSimulator:
         self.ayarlar = ayarlar or SimulatorAyarlari()
         self._durum = replace(baslangic) if baslangic else AracDurumu()
         self._bekleyen: _BekleyenGorev | None = None
+        self.hava = HavaDurumu()
+        self._baglanti_kopuk_s: float | None = None  # None: bağlantı var
 
     # ------------------------------------------------------------------ durum
 
@@ -118,6 +125,27 @@ class BasitSimulator:
     @property
     def bekleyen_gorev_var(self) -> bool:
         return self._bekleyen is not None
+
+    # ------------------------------------------------------- deney / senaryo
+
+    @property
+    def baglanti_var(self) -> bool:
+        return self._baglanti_kopuk_s is None
+
+    def baglanti_kes(self) -> None:
+        """Yer istasyonu bağlantısının kopmasını benzetir (D2 senaryosu)."""
+        if self._baglanti_kopuk_s is None:
+            self._baglanti_kopuk_s = 0.0
+
+    def baglanti_kur(self) -> None:
+        self._baglanti_kopuk_s = None
+
+    def hava_ayarla(self, hava: HavaDurumu) -> None:
+        self.hava = hava
+
+    def pil_ayarla(self, yuzde: float) -> None:
+        """Deneyler için pili doğrudan ayarlar."""
+        self._durum.pil_yuzde = max(0.0, min(100.0, yuzde))
 
     def evden_uzaklik_m(self) -> float:
         return math.hypot(self._durum.x_m, self._durum.y_m)
@@ -138,6 +166,8 @@ class BasitSimulator:
         Not: Buradaki denetimler yalnızca simülatörün kendi tutarlılığı içindir.
         Asıl güvenlik denetimi uygulamanın güvenlik katmanındadır (A2).
         """
+        if not self.baglanti_var:
+            return UygulamaSonucu(False, "Araçla bağlantı yok; komut iletilemedi.")
         match komut:
             case Kalk():
                 return self._kalk(komut)
@@ -280,6 +310,7 @@ class BasitSimulator:
         self._yatay_hareket(dt_s)
         self._dikey_hareket(dt_s)
         self._pil_harca(dt_s)
+        self._baglanti_kopmasi(dt_s)
         self._mod_gecisleri()
 
     def calistir(self, sure_s: float, dt_s: float = 0.1) -> None:
@@ -296,7 +327,15 @@ class BasitSimulator:
             return
         dx, dy = d.hedef.x - d.x_m, d.hedef.y - d.y_m
         mesafe = math.hypot(dx, dy)
-        yol = self.ayarlar.yatay_hiz_m_s * dt_s
+        if mesafe == 0:
+            return
+        # Rüzgârın rotaya göre karşı ve yan bileşeni (hava.py).
+        ux, uy = dx / mesafe, dy / mesafe
+        rx, ry = self.hava.ruzgar_vektoru()
+        karsi = -(rx * ux + ry * uy)
+        yan = -rx * uy + ry * ux
+        hiz = yere_gore_hiz(self.ayarlar.yatay_hiz_m_s, self.ayarlar.azami_hava_hizi_m_s, karsi, yan)
+        yol = hiz * dt_s
         if mesafe <= yol:
             d.x_m, d.y_m = d.hedef.x, d.hedef.y
         else:
@@ -316,9 +355,21 @@ class BasitSimulator:
             d.irtifa_m += math.copysign(yol, fark)
 
     def _pil_harca(self, dt_s: float) -> None:
-        """Sade pil modeli. A6'da mesafe, hız ve rüzgâra bağlı modelle değiştirilecek."""
+        """Havada geçen süreyle orantılı harcama (güç yaklaşık sabit; hava.py).
+
+        Rüzgârın etkisi süre üzerinden gelir: karşı rüzgârda yol uzun sürer, pil çok gider.
+        """
         d = self._durum
         d.pil_yuzde = max(0.0, d.pil_yuzde - self.ayarlar.pil_harcama_yuzde_s * dt_s)
+
+    def _baglanti_kopmasi(self, dt_s: float) -> None:
+        if self._baglanti_kopuk_s is None:
+            return
+        self._baglanti_kopuk_s += dt_s
+        d = self._durum
+        if (self._baglanti_kopuk_s >= self.ayarlar.baglanti_kopunca_eve_don_s
+                and d.mod not in (Mod.EVE_DON, Mod.INIS, Mod.YERDE)):
+            self._eve_don()  # otopilotun kendi kararı (O3 benzeri)
 
     def _mod_gecisleri(self) -> None:
         d = self._durum

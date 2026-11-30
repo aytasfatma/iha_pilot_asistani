@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import threading
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,8 @@ from pydantic import BaseModel, Field, ValidationError
 from iha_asistani.anlama import KomutAnlayici, OllamaIstemcisi
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.arac.arayuz import Arac
-from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, YasakBolge
+from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
+from iha_asistani.izleyici import SurekliIzleyici, Uyari
 from iha_asistani.komutlar import Nokta, komutu_coz
 from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
 
@@ -59,6 +61,27 @@ class MetinIstegi(BaseModel):
     metin: str = Field(min_length=1, max_length=500)
 
 
+class HavaIstegi(BaseModel):
+    ruzgar_kt: float = Field(0, ge=0, le=100)
+    ruzgar_yonu_derece: float = Field(0, ge=0, lt=360)
+    gorus_m: float = Field(10_000, ge=0)
+    yagis_mm_saat: float = Field(0, ge=0)
+
+
+class NotamIstegi(BaseModel):
+    x: float
+    y: float
+    boyut_m: float = Field(150, gt=0, le=1000)
+
+
+class BaglantiIstegi(BaseModel):
+    var: bool
+
+
+class PilIstegi(BaseModel):
+    yuzde: float = Field(ge=0, le=100)
+
+
 class Sunucu:
     """Uygulamanın durumunu (yönetici, kilit, bağlı tarayıcılar) bir arada tutar."""
 
@@ -77,6 +100,9 @@ class Sunucu:
         self.zamani_otomatik_ilerlet = zamani_otomatik_ilerlet
         self.kilit = threading.Lock()
         self.baglantilar: set[WebSocket] = set()
+        self.izleyici = SurekliIzleyici(yonetici)
+        self._senaryo_notamlari: list[YasakBolge] = []
+        self._bekleyen_yayinlar: list[dict[str, Any]] = []
 
     # ----------------------------------------------------------- veri biçimleri
 
@@ -98,6 +124,8 @@ class Sunucu:
             "evden_uzaklik_m": round(y.arac.evden_uzaklik_m(), 1),
             "aktif_gorev": y.aktif_gorev.model_dump() if y.aktif_gorev else None,
             "bekleyen_gorev": y.bekleyen_gorev.model_dump() if y.bekleyen_gorev else None,
+            "baglanti_var": getattr(y.arac, "baglanti_var", True),
+            "hava": dataclasses.asdict(y.guvenlik.baglam.hava),
         }
 
     def harita(self) -> dict[str, Any]:
@@ -152,6 +180,71 @@ class Sunucu:
         with self.kilit:
             return self.yanit_json(self.yonetici.komut_isle(komut))
 
+    # ------------------------------------------------- deney paneli (senaryolar)
+
+    def hava_ayarla(self, istek: HavaIstegi) -> dict[str, Any]:
+        hava = HavaDurumu(**istek.model_dump())
+        with self.kilit:
+            self.yonetici.guvenlik.baglam.hava = hava
+            ayarla = getattr(self.yonetici.arac, "hava_ayarla", None)
+            if ayarla:
+                ayarla(hava)  # simülatörün / SITL'in fiziğine de ver
+            self._izle()
+        return {"hava": dataclasses.asdict(hava)}
+
+    def notam_ac(self, istek: NotamIstegi) -> dict[str, Any]:
+        y = self.yonetici
+        with self.kilit:
+            ad = f"NOTAM-{len(self._senaryo_notamlari) + 1}"
+            yarim = istek.boyut_m / 2
+            bolge = YasakBolge(ad, (
+                Nokta(x=istek.x - yarim, y=istek.y - yarim), Nokta(x=istek.x + yarim, y=istek.y - yarim),
+                Nokta(x=istek.x + yarim, y=istek.y + yarim), Nokta(x=istek.x - yarim, y=istek.y + yarim),
+            ))
+            y.guvenlik.baglam.yasak_bolgeler.append(bolge)
+            self._senaryo_notamlari.append(bolge)
+            self._izle()  # S4 hemen çalışsın
+            self._bekleyen_yayinlar.append({"tur": "harita"})
+        return {"ad": ad}
+
+    def notam_kapat(self) -> dict[str, Any]:
+        with self.kilit:
+            if not self._senaryo_notamlari:
+                raise HTTPException(404, "Kapatılacak NOTAM yok.")
+            bolge = self._senaryo_notamlari.pop()
+            self.yonetici.guvenlik.baglam.yasak_bolgeler.remove(bolge)
+            self._izle()
+            self._bekleyen_yayinlar.append({"tur": "harita"})
+        return {"ad": bolge.ad}
+
+    def baglanti_ayarla(self, var: bool) -> dict[str, Any]:
+        with self.kilit:
+            islem = getattr(self.yonetici.arac, "baglanti_kur" if var else "baglanti_kes", None)
+            if islem is None:
+                raise HTTPException(400, "Bu araçta bağlantı benzetimi yok.")
+            islem()
+            self._izle()
+        return {"baglanti_var": var}
+
+    def pil_ayarla(self, yuzde: float) -> dict[str, Any]:
+        with self.kilit:
+            ayarla = getattr(self.yonetici.arac, "pil_ayarla", None)
+            if ayarla is None:
+                raise HTTPException(400, "Pil yalnızca basit simülatörde ayarlanabilir.")
+            ayarla(yuzde)
+            self._izle()
+        return {"pil_yuzde": yuzde}
+
+    def _izle(self) -> None:
+        """Kilit ALTINDA: izleyiciyi hemen çalıştırır, yeni uyarıları yayın kuyruğuna koyar."""
+        for u in self.izleyici.kontrol_et(zorla=True):
+            self._bekleyen_yayinlar.append(self.uyari_json(u))
+
+    @staticmethod
+    def uyari_json(u: Uyari) -> dict[str, Any]:
+        return {"tur": "uyari", "kod": u.kod, "seviye": u.seviye, "mesaj": u.mesaj,
+                "eylem": u.eylem, "zaman_s": u.zaman_s}
+
     async def yayinla(self, mesaj: dict[str, Any]) -> None:
         for ws in list(self.baglantilar):
             try:
@@ -165,10 +258,15 @@ class Sunucu:
             await asyncio.sleep(self.adim_s)
             with self.kilit:
                 self.yonetici.adim(self.adim_s)
+                for u in self.izleyici.kontrol_et():
+                    self._bekleyen_yayinlar.append(self.uyari_json(u))
                 sayac += 1
-                mesaj = self.telemetri() if sayac % self.yayin_her_adim == 0 else None
-            if mesaj and self.baglantilar:
-                await self.yayinla(mesaj)
+                mesajlar, self._bekleyen_yayinlar = self._bekleyen_yayinlar, []
+                if sayac % self.yayin_her_adim == 0:
+                    mesajlar.append(self.telemetri())
+            if self.baglantilar:
+                for mesaj in mesajlar:
+                    await self.yayinla(mesaj)
 
 
 def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
@@ -208,6 +306,30 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
         """Düğme / harita tıklaması: dil modelini atlar, yine güvenlikten geçer."""
         return sunucu.dogrudan_isle(veri)
 
+    @app.post("/api/senaryo/hava")
+    def senaryo_hava(istek: HavaIstegi) -> dict[str, Any]:
+        """Deney paneli: rüzgâr / görüş / yağış (S3)."""
+        return sunucu.hava_ayarla(istek)
+
+    @app.post("/api/senaryo/notam")
+    def senaryo_notam_ac(istek: NotamIstegi) -> dict[str, Any]:
+        """Deney paneli: verilen noktada kare bir NOTAM açar (S4, dinamik O1)."""
+        return sunucu.notam_ac(istek)
+
+    @app.delete("/api/senaryo/notam")
+    def senaryo_notam_kapat() -> dict[str, Any]:
+        return sunucu.notam_kapat()
+
+    @app.post("/api/senaryo/baglanti")
+    def senaryo_baglanti(istek: BaglantiIstegi) -> dict[str, Any]:
+        """Deney paneli: yer istasyonu bağlantısını keser / geri getirir (S5, O3)."""
+        return sunucu.baglanti_ayarla(istek.var)
+
+    @app.post("/api/senaryo/pil")
+    def senaryo_pil(istek: PilIstegi) -> dict[str, Any]:
+        """Deney paneli: pili ayarlar (S1, S2; yalnız basit simülatör)."""
+        return sunucu.pil_ayarla(istek.yuzde)
+
     @app.websocket("/ws")
     async def telemetri_akisi(ws: WebSocket) -> None:
         await ws.accept()
@@ -242,8 +364,14 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
         rapor = OtopilotSenkronu(baglanti, guvenlik.ayarlar, baglam, VARSAYILAN_EV).senkronla()
         print("Otopilot güvenlik senkronu:")
         print(rapor.metin())
+        senkron = OtopilotSenkronu(baglanti, guvenlik.ayarlar, baglam, VARSAYILAN_EV)
         arac = SitlAraci(baglanti, VARSAYILAN_EV)
     else:
+        senkron = None
         arac = BasitSimulator()
     anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=list(baglam.noktalar))
-    return Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu)
+    sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu)
+    if senkron is not None:
+        # Dinamik O1: yasak bölgeler değişince otopilot çiti de yeniden yazılır.
+        sunucu.izleyici.bolge_degisince.append(senkron.yasak_bolgeleri_guncelle)
+    return sunucu

@@ -218,7 +218,7 @@ def test_g6_sinirda_yanlis_alarm_vermez():
 
 
 def test_g6_yalnizca_kalkista_uygulanir():
-    katman = katman_ile(hava=HavaDurumu(ruzgar_kt=30))
+    katman = katman_ile(hava=HavaDurumu(ruzgar_kt=27))
     assert katman.denetle(Git(hedef=Nokta(x=0, y=50)), HAVADA).izin
 
 

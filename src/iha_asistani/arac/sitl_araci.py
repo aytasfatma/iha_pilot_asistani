@@ -23,6 +23,7 @@ from dataclasses import dataclass
 from iha_asistani.arac.basit_simulator import AracDurumu, Mod, UygulamaSonucu
 from iha_asistani.arac.konum import VARSAYILAN_EV, EvKonumu
 from iha_asistani.arac.mavlink_baglantisi import M, MavlinkBaglantisi
+from iha_asistani.hava import HavaDurumu
 from iha_asistani.komutlar import (
     Alcal,
     Devam,
@@ -42,6 +43,7 @@ from iha_asistani.komutlar import (
 
 _VARIS_PAYI_M = 1.5
 _IRTIFA_PAYI_M = 0.5
+_TELEMETRI_ZAMAN_ASIMI_S = 3.0
 _HAVADA_DURUMLARI = (M.MAV_LANDED_STATE_IN_AIR, M.MAV_LANDED_STATE_TAKEOFF, M.MAV_LANDED_STATE_LANDING)
 
 
@@ -74,6 +76,8 @@ class SitlAraci:
         self._hedef: Nokta | None = None
         self._hedef_irtifa_m: float | None = None
         self._bekleyen: _Bekleyen | None = None
+        self._baglanti_kesik = False  # deney: yer istasyonu "sustu"
+        self.hava = HavaDurumu()
 
     # ------------------------------------------------------------- telemetri
 
@@ -114,6 +118,29 @@ class SitlAraci:
     def bekleyen_gorev_var(self) -> bool:
         return self._bekleyen is not None
 
+    # ------------------------------------------------------- deney / senaryo
+
+    @property
+    def baglanti_var(self) -> bool:
+        """Telemetri akıyor ve yer istasyonu kalp atışı gönderiyor mu?"""
+        return (not self._baglanti_kesik
+                and self.baglanti.mesaj_yasi_s("GLOBAL_POSITION_INT") < _TELEMETRI_ZAMAN_ASIMI_S)
+
+    def baglanti_kes(self) -> None:
+        """Bağlantı kopmasını benzetir: kalp atışı durur, komut gönderilmez (O3 tetiklenir)."""
+        self._baglanti_kesik = True
+        self.baglanti.kalp_atisi_acik = False
+
+    def baglanti_kur(self) -> None:
+        self._baglanti_kesik = False
+        self.baglanti.kalp_atisi_acik = True
+
+    def hava_ayarla(self, hava: HavaDurumu) -> None:
+        """Rüzgârı SITL'in fizik modeline de verir (SIM_WIND_SPD m/s, SIM_WIND_DIR derece)."""
+        self.hava = hava
+        self.baglanti.parametre_ayarla("SIM_WIND_SPD", round(hava.ruzgar_m_s, 2))
+        self.baglanti.parametre_ayarla("SIM_WIND_DIR", hava.ruzgar_yonu_derece)
+
     def evden_uzaklik_m(self) -> float:
         x, y, _ = self._konum()
         return math.hypot(x, y)
@@ -143,6 +170,8 @@ class SitlAraci:
     # -------------------------------------------------------------- komutlar
 
     def uygula(self, komut: Komut) -> UygulamaSonucu:
+        if self._baglanti_kesik:
+            return UygulamaSonucu(False, "Araçla bağlantı yok; komut iletilemedi.")
         match komut:
             case Kalk():
                 return self._kalk(komut)

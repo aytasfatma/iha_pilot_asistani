@@ -175,3 +175,26 @@ button.vurgu { border-color: var(--sari); color: var(--sari); }
   #harita { flex: none; height: 380px; }
   .konsol { min-height: 220px; }
 }
+
+/* Sürekli izleyici uyarıları (S1–S5) */
+.satir.uyari-bilgi { color: var(--mavi); }
+.satir.uyari-uyari { color: var(--sari); }
+.satir.uyari-kritik { color: var(--kirmizi); font-weight: 600; }
+
+/* Deney paneli */
+.deney {
+  background: var(--panel);
+  border: 1px solid var(--kenar);
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+.deney summary { cursor: pointer; color: var(--soluk); }
+.deney-satir { display: flex; gap: 8px; align-items: center; margin-top: 6px; flex-wrap: wrap; }
+.deney-satir label { color: var(--soluk); display: flex; align-items: center; gap: 4px; }
+.deney-satir input { width: 72px; padding: 4px 6px; }
+.deney select {
+  font: inherit; color: var(--yazi); background: var(--zemin);
+  border: 1px solid var(--kenar); border-radius: 6px; padding: 4px;
+}
+.deney button { padding: 5px 8px; }

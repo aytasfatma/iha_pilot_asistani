@@ -56,6 +56,7 @@ class MavlinkBaglantisi:
         self.kaynak_sistem = kaynak_sistem  # 255: ArduPilot'un varsayılan yer istasyonu (SYSID_MYGCS)
         self._m: Any = None
         self._son: dict[str, Any] = {}
+        self._son_zaman: dict[str, float] = {}
         self._kuyruklar: dict[str, queue.Queue] = {t: queue.Queue() for t in _KUYRUKLU_TURLER}
         self.durum_mesajlari: deque[str] = deque(maxlen=30)
         self._kilit = threading.Lock()
@@ -111,6 +112,7 @@ class MavlinkBaglantisi:
                 continue  # yalnızca otopilotun kalp atışı
             with self._kilit:
                 self._son[tur] = mesaj
+                self._son_zaman[tur] = time.monotonic()
             if tur in self._kuyruklar:
                 self._kuyruklar[tur].put(mesaj)
             elif tur == "STATUSTEXT":
@@ -137,6 +139,12 @@ class MavlinkBaglantisi:
     def son(self, tur: str) -> Any:
         with self._kilit:
             return self._son.get(tur)
+
+    def mesaj_yasi_s(self, tur: str) -> float:
+        """Bu türden son mesajın üstünden geçen süre (hiç gelmediyse sonsuz)."""
+        with self._kilit:
+            zaman = self._son_zaman.get(tur)
+        return float("inf") if zaman is None else time.monotonic() - zaman
 
     def _gonder(self, islem: Callable[[Any], None]) -> None:
         with self._gonderme_kilidi:
