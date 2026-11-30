@@ -74,7 +74,8 @@ def test_guvensiz_yazili_komut_reddedilir(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     istemci.post("/api/komut", json={"metin": "40 metreye kalk"})
     y = istemci.post("/api/komut", json={"metin": "500 metreye kalk"}).json()
-    assert y["tur"] == "reddedildi" and y["kurallar"] == ["G8", "G1"]
+    # Araç havada: "500 metreye kalk" -> 500 m'ye yüksel; irtifa sınırı (G1) reddeder.
+    assert y["tur"] == "reddedildi" and y["kurallar"] == ["G1"]
 
 
 def test_bos_metin_kabul_edilmez(istemci_ve_sunucu):

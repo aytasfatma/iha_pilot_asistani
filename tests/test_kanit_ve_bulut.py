@@ -32,7 +32,9 @@ class SahteIstemci:
 
 
 def anla(metin, yanit, **kw):
-    return KomutAnlayici(SahteIstemci(yanit), nokta_adlari=["kule", "otopark", "bahçe"], **kw).anla(metin, HAVADA)
+    # Kalkış cümleleri yerdeki araçla denenir (havadayken "kalk" artık "yüksel" sayılıyor).
+    arac = AracDurumu() if isinstance(yanit, dict) and yanit.get("eylem") == "kalk" else HAVADA
+    return KomutAnlayici(SahteIstemci(yanit), nokta_adlari=["kule", "otopark", "bahçe"], **kw).anla(metin, arac)
 
 
 # ---------------------------------------------------- uydurma yakalanır
@@ -305,3 +307,8 @@ def test_penceredeki_ayar_kalici_ayardan_once_gelir(monkeypatch):
     monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari", lambda ad: "baska")
     _, model = BulutIstemcisi.ortamdan()
     assert model == "pencere-modeli"
+
+
+def test_havadayken_kalk_o_irtifaya_yukselmek_demektir():
+    s = KomutAnlayici(SahteIstemci({"eylem": "kalk", "irtifa_m": 40})).anla("40 metreye çık", HAVADA)
+    assert s.komut == Yuksel(hedef_irtifa_m=40)

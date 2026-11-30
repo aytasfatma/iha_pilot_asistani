@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.komutlar import EYLEMLER, Kalk, Komut, Netlestir, komutu_coz
+from iha_asistani.komutlar import EYLEMLER, Kalk, Komut, Netlestir, Yuksel, komutu_coz
 
 MODELLER: dict[str, str] = {
     "qwen": "qwen2.5:7b",   # varsayılan
@@ -86,29 +86,38 @@ _ALANLAR: dict[str, tuple[str, ...]] = {
 
 ANLASILAMADI = "Komut anlaşılamadı, lütfen tekrar söyleyin."
 
+# Talimat (istem), sürüm 2. Geliştirme setiyle ölçülerek yazıldı (araclar/anlama_olc.py).
+# Örnekler bilerek geliştirme setindeki cümlelerden FARKLI seçildi; aksi hâlde ölçüm
+# kendini kandırır. D1 test cümleleri talimat ayarlanırken kullanılmaz (TASARIM.md Bölüm 8).
+TALIMAT_SURUMU = 2
 SISTEM_ISTEMI = """\
-Sen bir İHA (drone) yardımcı pilotusun. Görevin: pilotun Türkçe cümlesini TEK bir komuta çevirmek.
-Uçuşa sen karar vermezsin; yalnızca JSON kalıbını doldurursun. Hesap yapma.
+İHA yardımcı pilotusun. Pilotun Türkçe cümlesini TEK komuta çevir, yalnız JSON yaz.
+Uçuşa karar vermezsin, hesap yapmazsın. Söylenmeyen sayı, yer ya da yön UYDURMA;
+eksik ya da belirsizse netlestir ile kısa soru sor.
 
-Cümlede OLMAYAN bir sayı, yer ya da yön ASLA uydurma. Gereken değer söylenmemişse
-netlestir ile kısa bir soru sor ("Kaç metreye kalkayım?", "Nereye gideyim?").
-
-Eylemler ve alanları:
+Eylemler:
 {kalk_satiri}
-- yuksel / alcal: ya miktar_m (kaç metre) ya hedef_irtifa_m (hangi irtifaya). "biraz" = {biraz} metre.
-- git: Bilinen yerlerden biri söylendiyse ("kuleye git") YALNIZCA nokta_adi yaz; yön ve mesafe yazma.
-  Yön ve mesafe verildiyse yon + mesafe_m ("200 metre kuzeye git" -> yon="kuzey", mesafe_m=200).
-  Koordinat verildiyse hedef_x (doğu, metre) ve hedef_y (kuzey, metre).
-  İrtifa da söylendiyse irtifa_m. Yönler: kuzey, guney, dogu, bati, kuzeydogu, kuzeybati, guneydogu, guneybati.
-- dur: "dur", "bekle". devam: "devam et". iptal: "vazgeç", "iptal".
-- eve_don: "eve dön". in: "olduğun yere in". durum: pil, irtifa, konum soruları.
-- netlestir: cümle belirsizse veya eksikse pilota kısa bir Türkçe soru (soru alanı).
-- reddet: istek açıkça tehlikeliyse kısa Türkçe gerekçe (gerekce alanı).
+- yuksel / alcal (havadayken): miktar_m = kaç metre, hedef_irtifa_m = hangi irtifaya. "biraz" = {biraz} m.
+- git: bilinen yer söylendiyse yalnız nokta_adi; yön + mesafe söylendiyse yon + mesafe_m;
+  koordinatsa hedef_x (doğu) + hedef_y (kuzey); irtifa söylendiyse irtifa_m.
+  Yönler: kuzey guney dogu bati kuzeydogu kuzeybati guneydogu guneybati.
+- dur (bekle, kal), devam, iptal (vazgeç), eve_don (geri dön, üsse dön), in (kon),
+  durum (pil, irtifa, konum soruları).
+- netlestir: soru. reddet: açıkça tehlikeli istekte gerekce.
+
+Örnekler:
+"kırk metreye havalan" (yerde) -> {{"eylem":"kalk","irtifa_m":40}}
+"30 metreye çık" (havada) -> {{"eylem":"yuksel","hedef_irtifa_m":30}}
+"15 metre aşağı in" -> {{"eylem":"alcal","miktar_m":15}}
+"biraz yükselt" -> {{"eylem":"yuksel","miktar_m":{biraz}}}
+"otoparka uç" -> {{"eylem":"git","nokta_adi":"otopark"}}
+"250 metre güneybatıya ilerle" -> {{"eylem":"git","yon":"guneybati","mesafe_m":250}}
+"üsse dön" -> {{"eylem":"eve_don"}}
+"kaç metredesin" -> {{"eylem":"durum"}}
+"oraya git" -> {{"eylem":"netlestir","soru":"Nereye gideyim?"}}
 
 Bilinen yerler: {noktalar}
-Aracın durumu: {durum}
-
-Sadece kalıba uyan JSON yaz."""
+Araç: {durum}"""
 
 
 @dataclass(frozen=True)
@@ -330,11 +339,10 @@ class KomutAnlayici:
         varsayilan_kalkis_m: float | None = None,
     ) -> list[dict[str, str]]:
         if varsayilan_kalkis_m is not None:
-            kalk_satiri = (f'- kalk: yükseklik söylendiyse irtifa_m ("40 metreye kalk"). Söylenmediyse '
-                           f'("kalk", "havalan") irtifa_m YAZMA ve soru sorma; sistem varsayılan '
-                           f'{varsayilan_kalkis_m:g} metreyi kullanır.')
+            kalk_satiri = (f'- kalk (yalnız araç yerdeyken): yükseklik söylendiyse irtifa_m. Söylenmediyse '
+                           f'irtifa_m YAZMA, soru sorma; sistem varsayılan {varsayilan_kalkis_m:g} metreyi kullanır.')
         else:
-            kalk_satiri = '- kalk: irtifa_m. ("40 metreye kalk")'
+            kalk_satiri = '- kalk (yalnız araç yerdeyken): irtifa_m.'
         sistem = SISTEM_ISTEMI.format(
             kalk_satiri=kalk_satiri,
             biraz=f"{BIRAZ_M:.0f}",
@@ -394,6 +402,10 @@ class KomutAnlayici:
             komut = duz_ciktiyi_komuta_cevir(veri, arac)
         except (json.JSONDecodeError, TypeError, CeviriHatasi):
             return AnlamaSonucu(None, ANLASILAMADI, self.model, sure, ham)
+        if arac.havada and isinstance(komut, Kalk):
+            # Havadayken "40 metreye çık / kalk" o irtifaya yükselmek demektir (iki model de
+            # geliştirme setinde bunu "kalk" sandı; kalk havadayken zaten anlamsızdır).
+            komut = Yuksel(hedef_irtifa_m=komut.irtifa_m)
 
         if self.kanit_denetimi:
             neden = kanit_denetle(kaynak, komut, veri)

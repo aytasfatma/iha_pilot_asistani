@@ -1,0 +1,41 @@
+# Komut anlama talimatı (istem) ölçümleri
+
+Geliştirme seti: `deneyler/gelistirme_seti.json` (42 cümle; 37'si havada, 5'i yerde;
+8'inde doğru davranış soru sormak). Ölçüm aracı: `araclar/anlama_olc.py`.
+Kanıt denetimi (uydurma yakalayıcı) açık, varsayılan kalkış yüksekliği 30 m.
+
+Bu set talimatı **ayarlamak** içindir. D1'in test cümleleri bu setten ayrı yazılacak ve
+talimat ayarlanırken kullanılmayacak (TASARIM.md Bölüm 8). Bu yüzden aşağıdaki sayılar
+iyimser olabilir; asıl başarı D1'de ölçülecek.
+
+## Sonuçlar (30 Kasım 2026)
+
+| Model | Talimat | Doğru | Uydurma | Yanlış | Ortanca süre | Jeton / komut |
+|---|---|---|---|---|---|---|
+| openai/gpt-oss-120b (Groq) | sürüm 1 | 41/42 (%98) | 0 | 1 | 1,1 sn | ~1.030 |
+| openai/gpt-oss-120b (Groq) | **sürüm 2** | **42/42 (%100)** | 0 | 0 | 1,0 sn | ~1.030 |
+| qwen2.5:7b (Ollama) | sürüm 1 | 34/42 (%81) | 0 | 8 | 7,2 sn | — |
+| qwen2.5:7b (Ollama) | **sürüm 2** | **37/42 (%88)** | 1 | 4 | 6,6 sn | — |
+
+"Uydurma" = soru sorulması gerekirken bir komut uygulanacaktı (en tehlikeli hata).
+
+## Sürüm 2'de değişenler
+
+- Talimat kısaltıldı, 9 örnek eklendi (örnekler geliştirme setindeki cümlelerden farklı).
+- "kalk" yalnız araç yerdeyken; havadayken gelen "kalk/çık X metre" kod tarafında
+  "X metreye yüksel"e çevrilir (iki model de sürüm 1'de "40 metreye çık"ı kalk sandı).
+
+## Kalan hatalar (Qwen, sürüm 2)
+
+| Cümle | Çıktı | Not |
+|---|---|---|
+| "bahçeye doğru ilerle" | soru | gereksiz soru (güvenli) |
+| "kuleye 50 metre irtifada git" | soru | gereksiz soru (güvenli) |
+| "hemen in" | "Kaç metre alçalayım?" | gereksiz soru (güvenli) |
+| "otuz beş metreye havalan" | soru | yazıyla sayıda zorlanıyor (güvenli) |
+| "tamam" | **dur** | uydurma; sayısız komut olduğu için kanıt denetimi yakalayamaz. "dur" güvenli bir eylem ama hata sayıldı |
+
+## Gözlem
+
+Örnek eklemek jeton sayısını azaltmadı (Groq'un ücretsiz sınırı dakikada 8.000 jeton, yani
+dakikada yaklaşık 7 komut). Sınır dolarsa sistem yerel Qwen'e geçer.
