@@ -73,6 +73,14 @@ def test_modele_duz_kalip_verilir():
     assert bicim["properties"]["eylem"]["enum"] == list(EYLEMLER)
 
 
+def test_bilinen_yerler_varsa_nokta_adi_yalnizca_onlardan_biri_olabilir():
+    _, istemci = anla({"eylem": "dur"}, nokta_adlari=["kule", "otopark"])
+    bicim = istemci.cagrilar[0]["bicim"]
+    assert bicim["properties"]["nokta_adi"]["enum"] == ["kule", "otopark"]
+    assert "enum" not in DUZ_KALIP["properties"]["nokta_adi"]  # ortak kalıp bozulmadı
+    assert list(bicim["properties"])[:2] == ["eylem", "nokta_adi"]
+
+
 def test_istemde_arac_durumu_ve_noktalar_var():
     _, istemci = anla({"eylem": "dur"}, metin="dur", nokta_adlari=["kule", "otopark"])
     sistem = istemci.cagrilar[0]["mesajlar"][0]["content"]

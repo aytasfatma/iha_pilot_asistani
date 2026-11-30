@@ -101,6 +101,13 @@ function ciz() {
     ctx.font = "12px system-ui"; ctx.fillText(ad, px + 8, py + 4);
   }
 
+  // Güvenli iniş noktaları (otopilota toplanma noktası olarak da yazılır)
+  for (const [x, y] of H.guvenli_inis_noktalari || []) {
+    const [px, py] = ekrana(x, y);
+    ctx.strokeStyle = "#3fb950"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(px, py, 9, 0, 2 * Math.PI); ctx.stroke();
+  }
+
   // Ev
   ctx.fillStyle = "#3fb950";
   ctx.fillRect(ex - 7, ey - 7, 14, 14);
@@ -304,7 +311,8 @@ window.addEventListener("resize", boyutla);
 
 (async function baslat() {
   durum.harita = await (await fetch("/api/harita")).json();
-  $("model").textContent = durum.harita.model ? `Model: ${durum.harita.model}` : "Model yok";
+  $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}` : "Model yok")
+    + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`;
   boyutla();
   telemetriBaglan();
   konsolaYaz("bilgi", "Asistan:", "Hazırım. Komut yazabilir, düğmeleri kullanabilir ya da haritaya tıklayabilirsiniz.");

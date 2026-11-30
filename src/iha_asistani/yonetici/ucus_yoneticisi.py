@@ -19,7 +19,8 @@ from enum import Enum
 from typing import Any
 
 from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, AnlamaSonucu, KomutAnlayici
-from iha_asistani.arac.basit_simulator import BasitSimulator, Mod
+from iha_asistani.arac.arayuz import Arac
+from iha_asistani.arac.basit_simulator import Mod
 from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
 from iha_asistani.komutlar import (
     Devam,
@@ -67,7 +68,7 @@ class YoneticiYaniti:
 class UcusYoneticisi:
     def __init__(
         self,
-        arac: BasitSimulator,
+        arac: Arac,
         guvenlik: GuvenlikKatmani,
         anlayici: KomutAnlayici | None = None,
     ) -> None:

@@ -4,7 +4,7 @@ Uçuş sırasında pilotla Türkçe konuşan, her komutu denetleyen bir yardımc
 Bitirme tezi projesi — Fatma Aytaş, Manisa Celal Bayar Üniversitesi.
 Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 
-Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) ve **A4** (web arayüzü: 2D harita, konsol, telemetri).
+Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) ve **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3).
 
 ## Klasörler
 
@@ -16,7 +16,12 @@ src/iha_asistani/
     guvenlik/geometri.py     Yasak bölge / rota hesapları
     anlama/                  Türkçe cümle -> komut (Ollama: qwen2.5:7b, llama3.1:8b)
     yonetici/                Uçuş yöneticisi: anlama -> güvenlik -> araç; dur/devam/iptal
+    arac/sitl_araci.py       ArduPilot SITL aracı (aynı komutlar, MAVLink ile)
+    arac/mavlink_baglantisi.py  ArduPilot ile MAVLink bağlantısı
+    otopilot/senkron.py      O1–O3: yasak bölge, güvenli iniş, bağlantı kopması -> otopilota
     web/                     Pilot ekranı (FastAPI + WebSocket, statik/ içinde sayfa)
+araclar/sitl_baslat.sh       ArduPilot SITL'i WSL'de başlatır
+docs/otopilot_ayarlari.md    Otopilot ayarları, kaynakları ve SITL gözlemleri
 araclar/pilot_ekrani.py      Pilot ekranını başlatır
 araclar/canli_deneme.py      Gerçek Ollama ile küçük deneme
 tests/                       Birim testleri (gerçek Ollama'ya bağlanmaz)
@@ -58,6 +63,26 @@ yazılır. Ekranda:
 
 Haritadaki yer adları ve yasak bölgeler ÖRNEKTİR; gerçek Manisa koordinatı doğrulanınca
 gerçek harita eklenecek.
+
+## ArduPilot SITL ile çalıştırma (A5)
+
+ArduPilot WSL Ubuntu'da `/opt/ardupilot` altında derli olmalı. İki ayrı PowerShell
+penceresinde:
+
+```powershell
+wsl -e bash araclar/sitl_baslat.sh
+```
+
+```powershell
+.venv\Scripts\python araclar\pilot_ekrani.py --arac sitl
+```
+
+Pilot ekranı açılırken güvenlik kuralları otopilota da yazılır ve sonucu konsolda
+görünür. SITL ile canlı testler (yaklaşık 4 dakika):
+
+```powershell
+$env:IHA_SITL = "1"; .venv\Scripts\python -m pytest tests/test_sitl.py -v
+```
 
 ## Gerçek Ollama ile deneme
 

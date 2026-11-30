@@ -25,6 +25,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from iha_asistani.anlama import KomutAnlayici, OllamaIstemcisi
 from iha_asistani.arac import BasitSimulator
+from iha_asistani.arac.arayuz import Arac
 from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, YasakBolge
 from iha_asistani.komutlar import Nokta, komutu_coz
 from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
@@ -50,6 +51,7 @@ def ornek_baglam() -> GuvenlikBaglami:
             "otopark": Nokta(x=220, y=60),
             "bahçe": Nokta(x=-120, y=-200),
         },
+        guvenli_inis_noktalari=[Nokta(x=-120, y=-200), Nokta(x=220, y=60)],
     )
 
 
@@ -63,11 +65,13 @@ class Sunucu:
     def __init__(
         self,
         yonetici: UcusYoneticisi,
+        arac_turu: str = "basit",
         adim_s: float = 0.1,
         yayin_her_adim: int = 2,
         zamani_otomatik_ilerlet: bool = True,
     ) -> None:
         self.yonetici = yonetici
+        self.arac_turu = arac_turu
         self.adim_s = adim_s
         self.yayin_her_adim = yayin_her_adim
         self.zamani_otomatik_ilerlet = zamani_otomatik_ilerlet
@@ -109,6 +113,8 @@ class Sunucu:
                 for b in baglam.yasak_bolgeler
             ],
             "noktalar": {ad: [n.x, n.y] for ad, n in baglam.noktalar.items()},
+            "guvenli_inis_noktalari": [[n.x, n.y] for n in baglam.guvenli_inis_noktalari],
+            "arac": self.arac_turu,
             "model": self.yonetici.anlayici.model if self.yonetici.anlayici else None,
         }
 
@@ -220,8 +226,24 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     return app
 
 
-def varsayilan_sunucu(model: str) -> Sunucu:
+def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "tcp:127.0.0.1:5760") -> Sunucu:
+    """arac_turu: 'basit' (kendi simülatörümüz) ya da 'sitl' (ArduPilot SITL)."""
     baglam = ornek_baglam()
+    guvenlik = GuvenlikKatmani(baglam=baglam)
+    arac: Arac
+    if arac_turu == "sitl":
+        from iha_asistani.arac.konum import VARSAYILAN_EV
+        from iha_asistani.arac.mavlink_baglantisi import MavlinkBaglantisi
+        from iha_asistani.arac.sitl_araci import SitlAraci
+        from iha_asistani.otopilot import OtopilotSenkronu
+
+        baglanti = MavlinkBaglantisi(sitl_adresi)
+        baglanti.baglan()
+        rapor = OtopilotSenkronu(baglanti, guvenlik.ayarlar, baglam, VARSAYILAN_EV).senkronla()
+        print("Otopilot güvenlik senkronu:")
+        print(rapor.metin())
+        arac = SitlAraci(baglanti, VARSAYILAN_EV)
+    else:
+        arac = BasitSimulator()
     anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=list(baglam.noktalar))
-    yonetici = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(baglam=baglam), anlayici)
-    return Sunucu(yonetici)
+    return Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu)

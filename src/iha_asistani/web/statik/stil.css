@@ -84,6 +84,7 @@ main {
 .l-yasak { background: rgba(248, 81, 73, 0.45); }
 .l-nokta { background: var(--mor); border-radius: 50% !important; }
 .l-arac { background: var(--mavi); }
+.l-inis { border: 2px solid var(--yesil); border-radius: 50% !important; }
 
 aside {
   display: flex;
@@ -169,6 +170,8 @@ button.vurgu { border-color: var(--sari); color: var(--sari); }
 .komut-formu input { flex: 1; }
 
 @media (max-width: 900px) {
+  body { height: auto; }
   main { grid-template-columns: 1fr; }
-  #harita { min-height: 360px; }
+  #harita { flex: none; height: 380px; }
+  .konsol { min-height: 220px; }
 }

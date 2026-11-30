@@ -53,10 +53,13 @@ YONLER: dict[str, tuple[float, float]] = {
 }
 
 # Modelin dolduracağı düz kalıp (Ollama "format" alanına verilir).
+# Alan sırası önemlidir: model alanları bu sırayla yazar. nokta_adi öne alındı ki
+# bilinen bir yer söylendiğinde model yön/mesafe uydurmadan önce onu düşünsün.
 DUZ_KALIP: dict[str, Any] = {
     "type": "object",
     "properties": {
         "eylem": {"type": "string", "enum": list(EYLEMLER)},
+        "nokta_adi": {"type": "string"},
         "irtifa_m": {"type": "number"},
         "miktar_m": {"type": "number"},
         "hedef_irtifa_m": {"type": "number"},
@@ -64,7 +67,6 @@ DUZ_KALIP: dict[str, Any] = {
         "mesafe_m": {"type": "number"},
         "hedef_x": {"type": "number"},
         "hedef_y": {"type": "number"},
-        "nokta_adi": {"type": "string"},
         "soru": {"type": "string"},
         "gerekce": {"type": "string"},
     },
@@ -90,8 +92,9 @@ Uçuşa sen karar vermezsin; yalnızca JSON kalıbını doldurursun. Hesap yapma
 Eylemler ve alanları:
 - kalk: irtifa_m. ("40 metreye kalk")
 - yuksel / alcal: ya miktar_m (kaç metre) ya hedef_irtifa_m (hangi irtifaya). "biraz" = {biraz} metre.
-- git: yön ve mesafe verildiyse yon + mesafe_m ("200 metre kuzeye git" -> yon="kuzey", mesafe_m=200).
-  Bilinen bir yer adı verildiyse nokta_adi. Koordinat verildiyse hedef_x (doğu, metre) ve hedef_y (kuzey, metre).
+- git: Bilinen yerlerden biri söylendiyse ("kuleye git") YALNIZCA nokta_adi yaz; yön ve mesafe yazma.
+  Yön ve mesafe verildiyse yon + mesafe_m ("200 metre kuzeye git" -> yon="kuzey", mesafe_m=200).
+  Koordinat verildiyse hedef_x (doğu, metre) ve hedef_y (kuzey, metre).
   İrtifa da söylendiyse irtifa_m. Yönler: kuzey, guney, dogu, bati, kuzeydogu, kuzeybati, guneydogu, guneybati.
 - dur: "dur", "bekle". devam: "devam et". iptal: "vazgeç", "iptal".
 - eve_don: "eve dön". in: "olduğun yere in". durum: pil, irtifa, konum soruları.
@@ -174,6 +177,14 @@ class KomutAnlayici:
         self.model = model
         self.nokta_adlari = list(nokta_adlari or [])
 
+    def kalip(self) -> dict[str, Any]:
+        """Düz kalıp; bilinen yer varsa nokta_adi yalnızca bu adlardan biri olabilir."""
+        if not self.nokta_adlari:
+            return DUZ_KALIP
+        kalip = {**DUZ_KALIP, "properties": dict(DUZ_KALIP["properties"])}
+        kalip["properties"]["nokta_adi"] = {"type": "string", "enum": list(self.nokta_adlari)}
+        return kalip
+
     def istem_olustur(self, metin: str, arac: AracDurumu) -> list[dict[str, str]]:
         sistem = SISTEM_ISTEMI.format(
             biraz=f"{BIRAZ_M:.0f}",
@@ -189,7 +200,7 @@ class KomutAnlayici:
         baslangic = time.perf_counter()
         try:
             ham = self.istemci.sohbet(
-                self.model, self.istem_olustur(metin.strip(), arac), DUZ_KALIP, dict(MODEL_SECENEKLERI)
+                self.model, self.istem_olustur(metin.strip(), arac), self.kalip(), dict(MODEL_SECENEKLERI)
             )
         except DilModeliHatasi as hata:
             sure = time.perf_counter() - baslangic

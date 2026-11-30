@@ -116,6 +116,8 @@ class GuvenlikBaglami:
     yasak_bolgeler: list[YasakBolge] = field(default_factory=list)
     noktalar: dict[str, Nokta] = field(default_factory=dict)
     bina_kaynagi: BinaKaynagi = field(default_factory=BosBinaKaynagi)
+    # Acil durumda inilebilecek yerler (O2: otopilota "toplanma noktası" olarak yazılır).
+    guvenli_inis_noktalari: list[Nokta] = field(default_factory=list)
 
 
 @dataclass(frozen=True)

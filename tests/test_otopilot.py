@@ -1,0 +1,93 @@
+"""Otopilot senkronu ve SITL aracının SITL'siz birim testleri."""
+
+import math
+
+import pytest
+
+from iha_asistani.arac.basit_simulator import Mod
+from iha_asistani.arac.konum import EvKonumu
+from iha_asistani.arac.mavlink_baglantisi import M
+from iha_asistani.arac.sitl_araci import modu_belirle
+from iha_asistani.guvenlik import GuvenlikAyarlari, GuvenlikBaglami, YasakBolge
+from iha_asistani.komutlar import Nokta
+from iha_asistani.otopilot.senkron import cit_ogeleri, parametreler, toplanma_ogeleri
+
+EV = EvKonumu(enlem=38.4955, boylam=27.7040)
+
+
+# ------------------------------------------------------------ konum dönüşümü
+
+@pytest.mark.parametrize("x, y", [(0, 0), (100, 0), (0, 100), (-350, 420), (500, -500)])
+def test_konum_gidis_donus(x, y):
+    enlem, boylam = EV.kuresele(x, y)
+    assert EV.yerele(enlem, boylam) == pytest.approx((x, y), abs=1e-6)
+
+
+def test_kuzey_ve_dogu_yonu():
+    enlem, boylam = EV.kuresele(0, 111.32)   # yaklaşık 0.001 derece kuzey
+    assert enlem > EV.enlem and boylam == pytest.approx(EV.boylam)
+    assert enlem - EV.enlem == pytest.approx(0.001, rel=0.01)
+    enlem, boylam = EV.kuresele(100, 0)
+    assert boylam > EV.boylam and enlem == pytest.approx(EV.enlem)
+
+
+def test_dogu_bati_mesafesi_enleme_gore_kisalir():
+    _, boylam = EV.kuresele(100, 0)
+    derece_basina_m = 100 / (boylam - EV.boylam)
+    assert derece_basina_m == pytest.approx(111_319.5 * math.cos(math.radians(EV.enlem)), rel=1e-4)
+
+
+# --------------------------------------------------------------- parametreler
+
+def test_parametreler_guvenlik_ayarlarindan_gelir():
+    p = parametreler(GuvenlikAyarlari(azami_irtifa_m=100, ev_yaricapi_m=300))
+    assert p["FENCE_ALT_MAX"] == 100 and p["FENCE_RADIUS"] == 300
+    assert p["FENCE_TYPE"] == 7          # azami irtifa + daire + çokgen
+    assert p["FENCE_ENABLE"] == 1 and p["FENCE_ACTION"] == 1
+    assert p["FS_GCS_ENABLE"] == 1       # O3: bağlantı koparsa RTL
+    assert 2 <= p["FS_GCS_TIMEOUT"] <= 120
+
+
+# ----------------------------------------------------------------- O1 çit
+
+def test_her_yasak_bolge_girilmez_cokgen_olur():
+    kare = YasakBolge("NOTAM", (Nokta(x=0, y=100), Nokta(x=50, y=100), Nokta(x=50, y=150), Nokta(x=0, y=150)))
+    daire = YasakBolge.daire("Havaalanı", Nokta(x=300, y=0), 100)
+    ogeler = cit_ogeleri(GuvenlikBaglami(yasak_bolgeler=[kare, daire]), EV)
+    assert len(ogeler) == 4 + len(daire.kose_noktalari)
+    assert all(o.komut == M.MAV_CMD_NAV_FENCE_POLYGON_VERTEX_EXCLUSION for o in ogeler)
+    assert [o.param1 for o in ogeler[:4]] == [4, 4, 4, 4]           # köşe sayısı
+    assert (ogeler[0].enlem, ogeler[0].boylam) == pytest.approx(EV.kuresele(0, 100))
+
+
+def test_yasak_bolge_yoksa_cit_bos():
+    assert cit_ogeleri(GuvenlikBaglami(), EV) == []
+
+
+# ----------------------------------------------------------- O2 toplanma
+
+def test_guvenli_inis_noktalari_toplanma_noktasi_olur():
+    baglam = GuvenlikBaglami(guvenli_inis_noktalari=[Nokta(x=-100, y=-200)])
+    (oge,) = toplanma_ogeleri(baglam, EV)
+    assert oge.komut == M.MAV_CMD_NAV_RALLY_POINT
+    assert (oge.enlem, oge.boylam) == pytest.approx(EV.kuresele(-100, -200))
+    assert oge.irtifa_m > 0
+
+
+# ------------------------------------------------------------- mod eşleme
+
+@pytest.mark.parametrize(
+    "havada, silahli, ap_modu, ic_mod, beklenen",
+    [
+        (False, False, "STABILIZE", Mod.YERDE, Mod.YERDE),
+        (False, True, "GUIDED", Mod.KALKIS, Mod.KALKIS),   # motorlar döndü, henüz yerden kesilmedi
+        (False, False, "RTL", Mod.EVE_DON, Mod.YERDE),     # RTL bitti, indi
+        (True, True, "RTL", Mod.GIT, Mod.EVE_DON),         # otopilot kendisi eve döndü (çit/failsafe)
+        (True, True, "LAND", Mod.BEKLE, Mod.INIS),
+        (True, True, "GUIDED", Mod.GIT, Mod.GIT),
+        (True, True, "GUIDED", Mod.BEKLE, Mod.BEKLE),
+        (True, True, "BRAKE", Mod.GIT, Mod.BEKLE),
+    ],
+)
+def test_mod_eslemesi(havada, silahli, ap_modu, ic_mod, beklenen):
+    assert modu_belirle(havada, silahli, ap_modu, ic_mod) == beklenen
