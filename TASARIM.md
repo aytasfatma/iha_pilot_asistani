@@ -195,5 +195,5 @@ Gerekirse ileride küçük bir model eklenebilir; bu ayrı bir karar olur.
 
 | # | Tarih | Konu | Karar |
 |---|---|---|---|
-| 7 | 30 Kasım 2026 | Büyük model | Yerel modellere ek olarak internetteki büyük bir model de kullanılabilir (OpenAI uyumlu servis: ChatGPT, Groq, NVIDIA). Hangi servis olacağı araştırılıp seçilecek. İnternet yoksa yerel Qwen'e otomatik geçilir. Sebep: sesli denemede Qwen 7B'nin belirsiz cümlelerde değer uydurduğu görüldü. |
+| 7 | 30 Kasım 2026 | Büyük model | Yerel modellere ek olarak internetteki büyük bir model de kullanılabilir (OpenAI uyumlu servis: ChatGPT, Groq, NVIDIA). Şimdilik **Groq** seçildi (ücretsiz, kart istemiyor, hızlı, büyük açık modeller; eski projenin servisinden farklı). Model adı Groq'un listesinden seçilecek; ChatGPT/Claude araştırması sürüyor. İnternet yoksa yerel Qwen'e otomatik geçilir. Sebep: sesli denemede Qwen 7B'nin belirsiz cümlelerde değer uydurduğu görüldü. |
 | 8 | 30 Kasım 2026 | Kanıt denetimi | Modelin ürettiği komuttaki her sayı, yer ve yön pilotun cümlesinde geçmiyorsa komut uygulanmaz, pilota sorulur. D1'de denetimli / denetimsiz karşılaştırılabilir. |
