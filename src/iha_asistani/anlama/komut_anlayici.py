@@ -174,6 +174,9 @@ def duz_ciktiyi_komuta_cevir(veri: dict[str, Any], arac: AracDurumu) -> Komut:
 # söylenebilmesi için Türkçe sayı adları tanınır.
 
 _TR = str.maketrans("çğıöşüâîû", "cgiosuaiu")
+# Yalnız havadayken anlamlı hareket komutları (yerdeyken güvenlik katmanı G8 reddeder).
+_HAVADA_GEREKEN = ("git", "yuksel", "alcal")
+
 _SORULAR = {
     "kalk": "Kaç metreye kalkayım?",
     "yuksel": "Kaç metre yükseleyim?",
@@ -336,6 +339,12 @@ class KomutAnlayici:
 
         if self.kanit_denetimi:
             neden = kanit_denetle(metin, komut, veri)
+            if (neden is not None and not arac.havada and komut.eylem in _HAVADA_GEREKEN
+                    and not neden.startswith("cümlede yalnız sayı")):
+                # Araç yerdeyken eksik bir hareket komutu: önce "kaç metre / nereye" diye sormak
+                # yerine komut güvenlik katmanına gider, G8 "Araç yerde; önce kalkmalı." der.
+                # Araç yerde olduğundan uydurulmuş değer hiçbir hareket doğuramaz.
+                return AnlamaSonucu(komut, "Anlaşıldı.", self.model, sure, ham, kanit_notu=neden)
             if neden is not None:
                 soru = _SORULAR.get(komut.eylem, "Ne yapmamı istiyorsunuz?")
                 if neden.startswith("cümlede yalnız sayı"):

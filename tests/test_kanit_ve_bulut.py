@@ -249,3 +249,37 @@ def test_eksik_ayar_acikca_soylenir(monkeypatch):
         monkeypatch.delenv(ad, raising=False)
     with pytest.raises(BulutAyarHatasi, match="IHA_BULUT_MODEL"):
         BulutIstemcisi.ortamdan()
+
+
+# ----------------------------- araç yerdeyken eksik hareket komutu: "önce kalk"
+
+YERDE = AracDurumu()
+
+
+@pytest.mark.parametrize("metin, model_ciktisi", [
+    ("git", {"eylem": "git", "nokta_adi": "kule"}),
+    ("100,100 git", {"eylem": "git", "yon": "kuzey", "mesafe_m": 100}),
+    ("yüksel", {"eylem": "yuksel", "miktar_m": 5}),
+])
+def test_yerdeyken_eksik_hareket_komutu_guvenlige_gider(metin, model_ciktisi):
+    from iha_asistani.arac import BasitSimulator
+    from iha_asistani.guvenlik import GuvenlikKatmani
+    from iha_asistani.yonetici import UcusYoneticisi, YanitTuru
+
+    anlayici = KomutAnlayici(SahteIstemci(model_ciktisi), nokta_adlari=["kule"])
+    sonuc = anlayici.anla(metin, YERDE)
+    assert sonuc.komut.eylem == model_ciktisi["eylem"] and sonuc.kanit_notu is not None
+    yon = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(), anlayici)
+    yanit = yon.anlasilmis_metni_isle(metin, sonuc)
+    assert yanit.tur == YanitTuru.REDDEDILDI and yanit.mesaj == "Araç yerde; önce kalkmalı."
+    assert not yon.arac.durum.havada
+
+
+def test_yerdeyken_uydurma_kalkis_yine_sorulur():
+    s = KomutAnlayici(SahteIstemci({"eylem": "kalk", "irtifa_m": 30})).anla("tamam", YERDE)
+    assert s.komut == Netlestir(soru="Kaç metreye kalkayım?")
+
+
+def test_yerdeyken_yalniz_sayi_yine_sorulur():
+    s = KomutAnlayici(SahteIstemci({"eylem": "git", "yon": "kuzey", "mesafe_m": 20})).anla("20", YERDE)
+    assert s.komut == Netlestir(soru="Ne yapmamı istiyorsunuz?")
