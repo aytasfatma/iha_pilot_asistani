@@ -198,3 +198,14 @@ button.vurgu { border-color: var(--sari); color: var(--sari); }
   border: 1px solid var(--kenar); border-radius: 6px; padding: 4px;
 }
 .deney button { padding: 5px 8px; }
+
+/* Sesli komut (A7) */
+button.ses { display: flex; align-items: center; justify-content: center; padding: 7px 9px; }
+button.ses.dinliyor {
+  color: #fff;
+  background: var(--kirmizi);
+  border-color: var(--kirmizi);
+  animation: nabiz 1s ease-in-out infinite;
+}
+@keyframes nabiz { 50% { box-shadow: 0 0 0 5px rgba(248, 81, 73, 0.25); } }
+@media (prefers-reduced-motion: reduce) { button.ses.dinliyor { animation: none; } }

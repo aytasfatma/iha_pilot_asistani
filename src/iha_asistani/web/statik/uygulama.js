@@ -250,15 +250,101 @@ async function gonder(adres, govde) {
 function mesgulYap(evet) {
   durum.mesgul = evet;
   $("komut-metni").disabled = evet;
-  document.querySelector("#komut-formu button").disabled = evet;
+  document.querySelector('#komut-formu button[type="submit"]').disabled = evet;
+  $("ses-dugmesi").disabled = evet || !tanimaSinifi();
 }
 
-async function metinGonder(metin) {
-  konsolaYaz("pilot", "Pilot:", metin);
+// ------------------------------------------------------- sesli komut (A7)
+// Tarayıcının konuşma tanıması (Web Speech API, Türkçe). Chrome ve Edge'de çalışır.
+// Ses, tanıma için tarayıcı şirketinin sunucusuna gider: internet gerekir
+// (TASARIM.md karar 3; tezde sınırlılık olarak yazılacak).
+
+const SES_HATALARI = {
+  "not-allowed": "Mikrofon izni verilmedi. Adres çubuğundaki simgeden mikrofona izin verin.",
+  "service-not-allowed": "Mikrofon izni verilmedi. Adres çubuğundaki simgeden mikrofona izin verin.",
+  "network": "Konuşma tanıma için internet bağlantısı gerekiyor.",
+  "no-speech": "Ses algılanmadı, lütfen tekrar deneyin.",
+  "audio-capture": "Mikrofon bulunamadı.",
+  "aborted": "Dinleme durduruldu.",
+  "language-not-supported": "Tarayıcı Türkçe konuşma tanımayı desteklemiyor.",
+};
+
+const ses = { tanima: null, baslangic: 0, metin: "", guven: null, hata: false };
+
+function tanimaSinifi() {
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function sesDurumu(dinliyor) {
+  const d = $("ses-dugmesi");
+  d.classList.toggle("dinliyor", dinliyor);
+  d.setAttribute("aria-pressed", String(dinliyor));
+  $("komut-metni").placeholder = dinliyor
+    ? "Dinleniyor… konuşun (bitirmek için mikrofona tekrar basın)"
+    : "Komut yazın ya da mikrofona basıp söyleyin";
+}
+
+function sesliKomut() {
+  if (ses.tanima) { ses.tanima.stop(); return; }  // ikinci basış: dinlemeyi bitir
+  if (durum.mesgul) return;
+  const Sinif = tanimaSinifi();
+  if (!Sinif) {
+    konsolaYaz("anlasilamadi", "Ses:", "Bu tarayıcı konuşma tanımayı desteklemiyor (Chrome ya da Edge gerekir).");
+    return;
+  }
+  const t = new Sinif();
+  t.lang = "tr-TR";
+  t.interimResults = true;   // konuşurken metin kutuda görünsün
+  t.continuous = false;      // sessizlik olunca kendiliğinden biter
+  t.maxAlternatives = 1;
+  Object.assign(ses, { tanima: t, baslangic: performance.now(), metin: "", guven: null, hata: false });
+  const kutu = $("komut-metni");
+
+  t.onresult = (e) => {
+    let metin = "";
+    for (let i = 0; i < e.results.length; i++) {
+      metin += e.results[i][0].transcript;
+      if (e.results[i].isFinal) {
+        const g = e.results[i][0].confidence;
+        ses.guven = typeof g === "number" && g > 0 ? g : null;
+      }
+    }
+    kutu.value = metin;
+    if (e.results[e.results.length - 1].isFinal) ses.metin = metin.trim();
+  };
+  t.onerror = (e) => {
+    ses.hata = true;
+    konsolaYaz("anlasilamadi", "Ses:", SES_HATALARI[e.error] || `Konuşma tanıma hatası (${e.error}).`);
+  };
+  t.onend = () => {
+    const sure = (performance.now() - ses.baslangic) / 1000;
+    ses.tanima = null;
+    sesDurumu(false);
+    if (ses.metin) {
+      kutu.value = "";
+      metinGonder(ses.metin, { kaynak: "ses", ses_guveni: ses.guven, ses_sure_s: Number(sure.toFixed(2)) });
+    } else if (!ses.hata) {
+      konsolaYaz("anlasilamadi", "Ses:", SES_HATALARI["no-speech"]);
+    }
+  };
+  sesDurumu(true);
+  try {
+    t.start();
+  } catch (h) {
+    ses.tanima = null;
+    sesDurumu(false);
+    konsolaYaz("anlasilamadi", "Ses:", `Dinleme başlatılamadı (${h.message}).`);
+  }
+}
+
+async function metinGonder(metin, ses = null) {
+  // ses: { kaynak: "ses", ses_guveni, ses_sure_s } — sesli komutsa kayda yazılır (D1).
+  const guven = ses && ses.ses_guveni != null ? `tanıma güveni %${Math.round(ses.ses_guveni * 100)}` : null;
+  konsolaYaz("pilot", ses ? "Pilot (ses):" : "Pilot:", metin, guven);
   const bekleyen = konsolaYaz("bekliyor", "", "Model düşünüyor…");
   mesgulYap(true);
   try {
-    yanitYaz(await gonder("/api/komut", { metin }), bekleyen);
+    yanitYaz(await gonder("/api/komut", { metin, ...(ses || {}) }), bekleyen);
   } catch (h) {
     hataYaz(h, bekleyen);
   } finally {
@@ -378,6 +464,12 @@ $("secili-git").addEventListener("click", () => {
   const [x, y] = durum.secili;
   dogrudanGonder({ eylem: "git", hedef: { x, y } }, `[Haritadan git: ${x}, ${y}]`);
 });
+
+$("ses-dugmesi").addEventListener("click", sesliKomut);
+$("ses-dugmesi").disabled = !tanimaSinifi();
+if (!tanimaSinifi()) {
+  $("ses-dugmesi").title = "Bu tarayıcı konuşma tanımayı desteklemiyor (Chrome ya da Edge gerekir).";
+}
 
 window.addEventListener("resize", boyutla);
 

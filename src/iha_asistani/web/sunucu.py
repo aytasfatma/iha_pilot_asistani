@@ -17,7 +17,7 @@ import contextlib
 import dataclasses
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
@@ -59,6 +59,10 @@ def ornek_baglam() -> GuvenlikBaglami:
 
 class MetinIstegi(BaseModel):
     metin: str = Field(min_length=1, max_length=500)
+    # A7: komut sesle mi geldi? Sesliyse tarayıcının tanıma güveni ve konuşma süresi.
+    kaynak: Literal["yazi", "ses"] = "yazi"
+    ses_guveni: float | None = Field(None, ge=0, le=1)
+    ses_sure_s: float | None = Field(None, ge=0)
 
 
 class HavaIstegi(BaseModel):
@@ -159,7 +163,7 @@ class Sunucu:
 
     # ---------------------------------------------------------------- işlemler
 
-    def metin_isle(self, metin: str) -> dict[str, Any]:
+    def metin_isle(self, metin: str, giris: dict[str, Any] | None = None) -> dict[str, Any]:
         anlayici = self.yonetici.anlayici
         if anlayici is None:
             raise HTTPException(503, "Dil modeli ayarlanmadı.")
@@ -167,7 +171,7 @@ class Sunucu:
             durum = self.yonetici.arac.durum
         anlama = anlayici.anla(metin, durum)  # yavaş olabilir: kilitsiz
         with self.kilit:
-            yanit = self.yonetici.anlasilmis_metni_isle(metin, anlama)
+            yanit = self.yonetici.anlasilmis_metni_isle(metin, anlama, giris)
         sonuc = self.yanit_json(yanit)
         sonuc["model_sure_s"] = round(anlama.sure_s, 2)
         return sonuc
@@ -298,8 +302,11 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
 
     @app.post("/api/komut")
     def metin_komutu(istek: MetinIstegi) -> dict[str, Any]:
-        """Yazılı (ileride sesli) komut: dil modelinden geçer."""
-        return sunucu.metin_isle(istek.metin)
+        """Yazılı ya da sesli komut (ses tarayıcıda yazıya çevrilir): dil modelinden geçer."""
+        giris: dict[str, Any] = {"tur": istek.kaynak}
+        if istek.kaynak == "ses":
+            giris |= {"guven": istek.ses_guveni, "sure_s": istek.ses_sure_s}
+        return sunucu.metin_isle(istek.metin, giris)
 
     @app.post("/api/dogrudan")
     def dogrudan_komut(veri: dict[str, Any]) -> dict[str, Any]:

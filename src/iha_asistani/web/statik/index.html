@@ -89,8 +89,16 @@
       <div id="konsol" class="konsol" aria-live="polite"></div>
 
       <form id="komut-formu" class="komut-formu">
+        <button id="ses-dugmesi" type="button" class="ses" aria-label="Sesli komut"
+                title="Sesli komut: tıklayın ve konuşun (Chrome ya da Edge, internet gerekir)">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
+            <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2"
+                  fill="none" stroke-linecap="round"/>
+          </svg>
+        </button>
         <input id="komut-metni" type="text" autocomplete="off"
-               placeholder="Komut yazın: ör. 40 metreye kalk" maxlength="500">
+               placeholder="Komut yazın ya da mikrofona basıp söyleyin" maxlength="500">
         <button type="submit">Gönder</button>
       </form>
     </aside>

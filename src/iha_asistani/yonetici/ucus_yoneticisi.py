@@ -88,17 +88,23 @@ class UcusYoneticisi:
             raise RuntimeError("Komut anlayıcı verilmedi.")
         return self.anlasilmis_metni_isle(metin, self.anlayici.anla(metin, self.arac.durum))
 
-    def anlasilmis_metni_isle(self, metin: str, anlama: AnlamaSonucu) -> YoneticiYaniti:
+    def anlasilmis_metni_isle(
+        self, metin: str, anlama: AnlamaSonucu, giris: dict[str, Any] | None = None
+    ) -> YoneticiYaniti:
         """Önceden anlaşılmış cümleyi işler.
 
         Web arayüzü, modelin yavaş cevabını beklerken simülatörü kilitlememek için
         anlamayı ayrı yapar, sonucu buraya verir.
+
+        giris: cümlenin nasıl geldiği, ör. {"tur": "ses", "guven": 0.91, "sure_s": 1.8}
+        (deneyler için kayda yazılır; D1'de yazılı ve sesli komutlar ayrı ölçülür).
         """
         if anlama.komut is None:
             yanit = YoneticiYaniti(YanitTuru.ANLASILAMADI, anlama.mesaj or ANLASILAMADI)
         else:
             yanit = self._komutu_isle(anlama.komut)
-        self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti)
+        self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti,
+                     giris=giris or {"tur": "yazi"})
         return yanit
 
     def komut_isle(self, komut: Komut) -> YoneticiYaniti:
@@ -229,10 +235,12 @@ class UcusYoneticisi:
         sure_s: float | None = None,
         ham: str | None = None,
         kaynak: str = "pilot",
+        giris: dict[str, Any] | None = None,
     ) -> None:
         self.olaylar.append({
             "zaman_s": self.arac.durum.zaman_s,
             "kaynak": kaynak,
+            "giris": giris,
             "metin": metin,
             "model": model,
             "model_sure_s": sure_s,

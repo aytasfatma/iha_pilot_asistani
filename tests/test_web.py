@@ -193,3 +193,43 @@ def test_zaman_dongusu_uyarilari_yayinlar():
             istemci.post("/api/senaryo/baglanti", json={"var": False})
             mesajlar = [ws.receive_json() for _ in range(6)]
     assert any(m["tur"] == "uyari" and m["kod"] == "S5" for m in mesajlar)
+
+
+# ------------------------------------------------------------ A7: sesli komut
+
+def test_sesli_komut_ayri_kaydedilir(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    y = istemci.post("/api/komut", json={
+        "metin": "40 metreye kalk", "kaynak": "ses", "ses_guveni": 0.91, "ses_sure_s": 1.8,
+    }).json()
+    assert y["tur"] == "uygulandi"
+    assert sunucu.yonetici.olaylar[-1]["giris"] == {"tur": "ses", "guven": 0.91, "sure_s": 1.8}
+
+
+def test_yazili_komut_varsayilan(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    istemci.post("/api/komut", json={"metin": "40 metreye kalk"})
+    assert sunucu.yonetici.olaylar[-1]["giris"] == {"tur": "yazi"}
+
+
+def test_sesli_komut_guveni_bilinmeyebilir(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    istemci.post("/api/komut", json={"metin": "40 metreye kalk", "kaynak": "ses"})
+    assert sunucu.yonetici.olaylar[-1]["giris"] == {"tur": "ses", "guven": None, "sure_s": None}
+
+
+@pytest.mark.parametrize("govde", [
+    {"metin": "kalk", "kaynak": "telefon"},
+    {"metin": "kalk", "kaynak": "ses", "ses_guveni": 1.5},
+    {"metin": "kalk", "kaynak": "ses", "ses_sure_s": -1},
+])
+def test_hatali_ses_bilgisi_reddedilir(istemci_ve_sunucu, govde):
+    istemci, _ = istemci_ve_sunucu
+    assert istemci.post("/api/komut", json=govde).status_code == 422
+
+
+def test_sayfada_mikrofon_dugmesi_var(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    assert 'id="ses-dugmesi"' in istemci.get("/").text
+    js = istemci.get("/statik/uygulama.js").text
+    assert 't.lang = "tr-TR"' in js and "webkitSpeechRecognition" in js

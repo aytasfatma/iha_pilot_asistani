@@ -4,7 +4,7 @@ Uçuş sırasında pilotla Türkçe konuşan, her komutu denetleyen bir yardımc
 Bitirme tezi projesi — Fatma Aytaş, Manisa Celal Bayar Üniversitesi.
 Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 
-Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3) ve **A6** (sürekli izleyici S1–S5, rüzgâr ve pil modeli, deney paneli).
+Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3) **A6** (sürekli izleyici S1–S5, rüzgâr ve pil modeli, deney paneli) ve **A7** (sesli komut).
 
 ## Klasörler
 
@@ -62,6 +62,11 @@ yazılır. Ekranda:
   Haritaya tıklayıp "Seçili noktaya git" ile araç yönlendirilir.
 - **Düğmeler:** Kalk, Dur, Devam, İptal, Eve dön, İn (dil modelini atlar, güvenlikten geçer).
 - **Konsol:** Yazılı komut (dil modelinden geçer), asistanın cevabı, ret nedeni ve öneri.
+- **Sesli komut:** Komut kutusunun solundaki mikrofona basıp konuşun; sessizlik olunca
+  kendiliğinden biter (erken bitirmek için tekrar basın). Tarayıcının Türkçe konuşma
+  tanıması kullanılır: **Chrome ya da Edge** gerekir, ses tanıma için **internet** gerekir
+  ve ilk kullanımda tarayıcı mikrofon izni ister. Sesli komutlar kayda "ses" olarak,
+  tanıma güveni ve konuşma süresiyle yazılır (D1'de yazılı/sesli ayrı ölçülür).
 
 - **Deney paneli** (sağda, açılır): rüzgâr / görüş / yağış, haritada seçili noktada NOTAM
   açma, bağlantıyı kesme, pili ayarlama. Sürekli izleyicinin uyarıları (S1–S5) konsolda
