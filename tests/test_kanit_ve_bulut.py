@@ -247,6 +247,8 @@ def test_ayarlar_ortamdan_okunur(monkeypatch):
 def test_eksik_ayar_acikca_soylenir(monkeypatch):
     for ad in ("IHA_BULUT_SERVIS", "IHA_BULUT_ADRES", "IHA_BULUT_MODEL", "IHA_BULUT_ANAHTARI"):
         monkeypatch.delenv(ad, raising=False)
+    # Bilgisayardaki gerçek (setx ile kaydedilmiş) ayarlar teste karışmasın.
+    monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari", lambda ad: "")
     with pytest.raises(BulutAyarHatasi, match="IHA_BULUT_MODEL"):
         BulutIstemcisi.ortamdan()
 
@@ -284,3 +286,22 @@ def test_yerdeyken_uydurma_kalkis_yine_sorulur():
 def test_yerdeyken_yalniz_sayi_yine_sorulur():
     s = KomutAnlayici(SahteIstemci({"eylem": "git", "yon": "kuzey", "mesafe_m": 20})).anla("20", YERDE)
     assert s.komut == Netlestir(soru="Ne yapmamı istiyorsunuz?")
+
+
+def test_pencerede_yoksa_kalici_kullanici_ayari_okunur(monkeypatch):
+    for ad in ("IHA_BULUT_SERVIS", "IHA_BULUT_ADRES", "IHA_BULUT_MODEL", "IHA_BULUT_ANAHTARI"):
+        monkeypatch.delenv(ad, raising=False)
+    kayitli = {"IHA_BULUT_SERVIS": "groq", "IHA_BULUT_MODEL": "kayitli-model", "IHA_BULUT_ANAHTARI": "k"}
+    monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari",
+                        lambda ad: kayitli.get(ad, ""))
+    istemci, model = BulutIstemcisi.ortamdan()
+    assert model == "kayitli-model" and istemci.adres == "https://api.groq.com/openai/v1"
+
+
+def test_penceredeki_ayar_kalici_ayardan_once_gelir(monkeypatch):
+    monkeypatch.setenv("IHA_BULUT_SERVIS", "openai")
+    monkeypatch.setenv("IHA_BULUT_MODEL", "pencere-modeli")
+    monkeypatch.setenv("IHA_BULUT_ANAHTARI", "k")
+    monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari", lambda ad: "baska")
+    _, model = BulutIstemcisi.ortamdan()
+    assert model == "pencere-modeli"

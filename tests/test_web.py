@@ -263,6 +263,7 @@ def test_bulut_modeli_ayarsizsa_acik_hata(monkeypatch):
     from iha_asistani.web.sunucu import varsayilan_sunucu
     for ad in ("IHA_BULUT_SERVIS", "IHA_BULUT_ADRES", "IHA_BULUT_MODEL", "IHA_BULUT_ANAHTARI"):
         monkeypatch.delenv(ad, raising=False)
+    monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari", lambda ad: "")
     with pytest.raises(BulutAyarHatasi):
         varsayilan_sunucu("bulut")
 

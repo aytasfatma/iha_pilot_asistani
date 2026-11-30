@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 from typing import Any
@@ -30,6 +31,29 @@ SERVIS_ADRESLERI: dict[str, str] = {
     "groq": "https://api.groq.com/openai/v1",
     "nvidia": "https://integrate.api.nvidia.com/v1",
 }
+
+
+def _windows_kullanici_ayari(ad: str) -> str:
+    """Windows'ta `setx` ile kaydedilmiş kullanıcı ayarını doğrudan okur.
+
+    Önceden açılmış bir uygulamanın içindeki terminaller `setx` sonrası ayarları
+    göremez; bu yüzden pencerede yoksa kayıtlı yerden okunur.
+    """
+    if sys.platform != "win32":
+        return ""
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as anahtar:
+            deger, _ = winreg.QueryValueEx(anahtar, ad)
+            return str(deger)
+    except OSError:
+        return ""
+
+
+def ayar_oku(ad: str) -> str:
+    """Önce bu penceredeki ayar, yoksa Windows'ta kalıcı kaydedilmiş kullanıcı ayarı."""
+    return (os.environ.get(ad) or _windows_kullanici_ayari(ad)).strip()
 
 
 class BulutAyarHatasi(ValueError):
@@ -49,10 +73,10 @@ class BulutIstemcisi:
     @classmethod
     def ortamdan(cls) -> tuple["BulutIstemcisi", str]:
         """Ortam değişkenlerinden istemci ve model adı üretir."""
-        servis = os.environ.get("IHA_BULUT_SERVIS", "").strip().lower()
-        adres = os.environ.get("IHA_BULUT_ADRES", "").strip() or SERVIS_ADRESLERI.get(servis, "")
-        model = os.environ.get("IHA_BULUT_MODEL", "").strip()
-        anahtar = os.environ.get("IHA_BULUT_ANAHTARI", "").strip()
+        servis = ayar_oku("IHA_BULUT_SERVIS").lower()
+        adres = ayar_oku("IHA_BULUT_ADRES") or SERVIS_ADRESLERI.get(servis, "")
+        model = ayar_oku("IHA_BULUT_MODEL")
+        anahtar = ayar_oku("IHA_BULUT_ANAHTARI")
         eksik = [ad for ad, deger in (("IHA_BULUT_SERVIS ya da IHA_BULUT_ADRES", adres),
                                       ("IHA_BULUT_MODEL", model),
                                       ("IHA_BULUT_ANAHTARI", anahtar)) if not deger]
