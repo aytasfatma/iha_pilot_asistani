@@ -213,3 +213,6 @@ button.ses.dinliyor {
 /* Öneriyi onaylama düğmeleri */
 .oneri-dugmeleri { display: flex; gap: 6px; margin-top: 4px; }
 .oneri-dugmeleri button { padding: 3px 8px; font-size: 12px; }
+
+a.rozet.baglanti { color: var(--mavi); text-decoration: none; }
+a.rozet.baglanti:hover { border-color: var(--mavi); }

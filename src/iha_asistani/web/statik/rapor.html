@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Uçuş raporu — İHA Pilot Asistanı</title>
+  <link rel="stylesheet" href="/statik/rapor.css">
+</head>
+<body>
+  <header>
+    <h1>Uçuş raporu</h1>
+    <label class="secici">Kayıt
+      <select id="kayit-sec" aria-label="Uçuş kaydı seçin"></select>
+    </label>
+    <button id="yazdir" type="button">Yazdır / PDF</button>
+    <a href="/" class="geri">Pilot ekranı</a>
+  </header>
+
+  <main id="icerik">
+    <p id="bos" class="bos" hidden>Henüz uçuş kaydı yok. Pilot ekranını açıp bir uçuş yapın; kayıt kendiliğinden oluşur.</p>
+
+    <section id="oturum" class="oturum" aria-label="Oturum bilgisi"></section>
+
+    <section class="kartlar" id="kartlar" aria-label="Özet"></section>
+
+    <section class="ikili">
+      <figure class="panel">
+        <figcaption>Rota <span class="ipucu">(ev = H, 100 m ızgara, kuzey yukarı)</span></figcaption>
+        <div class="harita-kap"><svg id="rota" role="img" aria-label="Uçuş rotası haritası"></svg></div>
+        <div class="lejant" id="rota-lejant"></div>
+      </figure>
+      <div class="grafikler">
+        <figure class="panel">
+          <figcaption>İrtifa (m)</figcaption>
+          <div class="grafik-kap"><svg id="grafik-irtifa" role="img" aria-label="Zamana göre irtifa"></svg></div>
+        </figure>
+        <figure class="panel">
+          <figcaption>Pil (%)</figcaption>
+          <div class="grafik-kap"><svg id="grafik-pil" role="img" aria-label="Zamana göre pil"></svg></div>
+        </figure>
+        <div class="lejant" id="grafik-lejant"></div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="baslik-satiri">
+        <h2>Olaylar</h2>
+        <button id="csv-olaylar" type="button">CSV indir</button>
+      </div>
+      <div class="tablo-kap"><table id="olaylar"></table></div>
+    </section>
+
+    <section class="ikili-alt">
+      <div class="panel">
+        <h2>Güvenlik kuralları (pilot komutlarında)</h2>
+        <table id="kurallar"></table>
+      </div>
+      <details class="panel">
+        <summary>Telemetri tablosu (grafiklerin verisi)</summary>
+        <div class="baslik-satiri"><span></span><button id="csv-telemetri" type="button">CSV indir</button></div>
+        <div class="tablo-kap kisa"><table id="telemetri"></table></div>
+      </details>
+    </section>
+  </main>
+
+  <div id="ipucu-kutusu" class="ipucu-kutusu" role="tooltip" hidden></div>
+  <script src="/statik/rapor.js"></script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+// Uçuş raporu: kayıt dosyasından özet, rota haritası, irtifa/pil grafikleri ve tablolar.
+"use strict";
+
+const $ = (id) => document.getElementById(id);
+const SVGNS = "http://www.w3.org/2000/svg";
+const SONUC_ADLARI = {
+  uygulandi: "uygulandı", reddedildi: "reddedildi", soru: "soru sordu",
+  anlasilamadi: "anlaşılamadı", bilgi: "bilgi", model_reddi: "model reddetti",
+};
+const SEVIYE = {   // durum renkleri her zaman simgeyle birlikte (renk tek başına anlam taşımaz)
+  bilgi: { renk: "var(--seri)", simge: "i", ad: "Bilgi" },
+  uyari: { renk: "var(--durum-uyari)", simge: "!", ad: "Uyarı" },
+  kritik: { renk: "var(--durum-kritik)", simge: "‼", ad: "Kritik" },
+};
+const MOD_ADLARI = {
+  YERDE: "yerde", KALKIS: "kalkıyor", BEKLE: "bekliyor", GIT: "gidiyor", EVE_DON: "eve dönüyor", INIS: "iniyor",
+};
+const modAdi = (m) => MOD_ADLARI[m] || m;
+let rapor = null;
+
+// ---------------------------------------------------------------- yardımcılar
+
+function el(etiket, ozellik = {}, ...cocuklar) {
+  const e = document.createElement(etiket);
+  for (const [k, v] of Object.entries(ozellik)) {
+    if (k === "sinif") e.className = v; else e.setAttribute(k, v);
+  }
+  for (const c of cocuklar) if (c != null) e.append(c);
+  return e;
+}
+function svg(etiket, ozellik = {}) {
+  const e = document.createElementNS(SVGNS, etiket);
+  for (const [k, v] of Object.entries(ozellik)) e.setAttribute(k, v);
+  return e;
+}
+const sayi = (v, h = 0) => (v == null ? "—" : Number(v).toLocaleString("tr-TR", { maximumFractionDigits: h, minimumFractionDigits: h }));
+function sure(s) {
+  if (s == null) return "—";
+  const d = Math.floor(s / 60), sn = Math.round(s % 60);
+  return d ? `${d} dk ${sn} sn` : `${sn} sn`;
+}
+function ipucuGoster(e, html) {
+  const k = $("ipucu-kutusu");
+  k.innerHTML = html;
+  k.hidden = false;
+  const x = Math.min(e.clientX + 14, window.innerWidth - k.offsetWidth - 8);
+  const y = Math.min(e.clientY + 14, window.innerHeight - k.offsetHeight - 8);
+  k.style.left = `${x}px`;
+  k.style.top = `${y}px`;
+}
+const ipucuGizle = () => { $("ipucu-kutusu").hidden = true; };
+const kacis = (m) => String(m ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function guzelAdim(aralik, hedef = 5) {
+  const ham = aralik / hedef;
+  const us = 10 ** Math.floor(Math.log10(ham || 1));
+  const n = ham / us;
+  return (n >= 5 ? 10 : n >= 2 ? 5 : n >= 1 ? 2 : 1) * us;
+}
+
+// ---------------------------------------------------------------- bölümler
+
+function oturumYaz(o) {
+  const kutu = $("oturum");
+  kutu.replaceChildren();
+  const ekle = (ad, deger) => kutu.append(el("span", {}, `${ad}: `, el("b", {}, deger)));
+  ekle("Başlangıç", o.baslangic ? new Date(o.baslangic).toLocaleString("tr-TR") : "—");
+  ekle("Oturum süresi", sure(o.sure_s));
+  ekle("Model", `${o.model ?? "—"}${o.model_servisi ? ` (${o.model_servisi})` : ""}`);
+  if (o.yedek_model) ekle("Yedek model", o.yedek_model);
+  ekle("Talimat sürümü", o.talimat_surumu ?? "—");
+  ekle("Uydurma yakalayıcı", o.kanit_denetimi ? "açık" : "kapalı");
+  ekle("Araç", o.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör");
+  ekle("Kod sürümü", o.kod_surumu ?? "—");
+  if (o.suren_oturum) {
+    kutu.append(el("span", {}, "● Bu oturum şu an sürüyor; sayfayı yenileyince rapor güncellenir."));
+  } else if (!o.duzgun_kapandi) {
+    kutu.append(el("span", { sinif: "etiket-uyari" }, "! Oturum düzgün kapanmamış (kayıt yine de tam olabilir)."));
+  }
+}
+
+function kartlarYaz(r) {
+  const u = r.ucus, k = r.komutlar, s = k.sonuclar;
+  const kart = (baslik, deger, alt) => el("div", { sinif: "kart" }, el("small", {}, baslik), el("b", {}, deger), alt ? el("span", {}, alt) : null);
+  $("kartlar").replaceChildren(
+    kart("Havada geçen süre", sure(u.havada_s)),
+    kart("Uçulan yol", `${sayi(u.yol_m)} m`, `evden en fazla ${sayi(u.azami_evden_uzaklik_m)} m`),
+    kart("En yüksek irtifa", `${sayi(u.azami_irtifa_m)} m`),
+    kart("Pil", `%${sayi(u.pil_son)}`, `başlangıç %${sayi(u.pil_baslangic)}`),
+    kart("Pilot komutu", sayi(k.pilot), `sesli ${k.sesli} · yazılı ${k.yazili} · düğme ${k.dugme}`),
+    kart("Uygulanan", sayi(s.uygulandi || 0), `reddedilen ${s.reddedildi || 0} · soru ${s.soru || 0}`),
+    kart("Uydurma yakalanan", sayi(k.uydurma_yakalanan), `anlaşılamayan ${s.anlasilamadi || 0}`),
+    kart("Model süresi (ortanca)", k.model_sure_ortanca_s == null ? "—" : `${sayi(k.model_sure_ortanca_s, 1)} sn`,
+      k.model_sure_en_uzun_s ? `en uzun ${sayi(k.model_sure_en_uzun_s, 1)} sn` : null),
+    kart("İzleyicinin kendi komutu", sayi(k.izleyici), `yerel modele geçiş ${k.yerel_modele_gecis}`),
+  );
+}
+
+// ---------------------------------------------------------------- rota haritası
+
+function rotaCiz(r) {
+  const alan = $("rota");
+  alan.replaceChildren();
+  const H = r.harita, T = r.telemetri;
+  const R = (H.ev_yaricapi_m || 500) + 80;
+  const W = 600;
+  alan.setAttribute("viewBox", `0 0 ${W} ${W}`);
+  const o = W / (2 * R);
+  const px = (x) => W / 2 + x * o, py = (y) => W / 2 - y * o;
+
+  const izgara = svg("g", { class: "izgara" });
+  for (let v = -Math.ceil(R / 100) * 100; v <= R; v += 100) {
+    izgara.append(svg("line", { x1: px(v), y1: 0, x2: px(v), y2: W }), svg("line", { x1: 0, y1: py(v), x2: W, y2: py(v) }));
+  }
+  alan.append(izgara);
+  alan.append(svg("circle", { cx: px(0), cy: py(0), r: (H.ev_yaricapi_m || 500) * o, fill: "none", stroke: "var(--soluk)", "stroke-dasharray": "6 6" }));
+
+  const bolge = (koseler, ad, kesikli) => {
+    const nokta = koseler.map(([x, y]) => `${px(x)},${py(y)}`).join(" ");
+    const p = svg("polygon", { points: nokta, fill: "var(--yasak)", stroke: "var(--durum-kritik)", "stroke-width": 1.5 });
+    if (kesikli) p.setAttribute("stroke-dasharray", "5 4");
+    const mx = koseler.reduce((t, k) => t + k[0], 0) / koseler.length;
+    const my = koseler.reduce((t, k) => t + k[1], 0) / koseler.length;
+    const t = svg("text", { x: px(mx), y: py(my) + 4, "text-anchor": "middle" });
+    t.textContent = ad;
+    alan.append(p, t);
+  };
+  for (const b of H.yasak_bolgeler) bolge(b.koseler, b.ad, false);
+  for (const n of H.senaryo_notamlari) {
+    if (!n.merkez) continue;
+    const [x, y] = n.merkez, h = (n.boyut_m || 150) / 2;
+    bolge([[x - h, y - h], [x + h, y - h], [x + h, y + h], [x - h, y + h]], n.ad, true);
+  }
+  for (const [x, y] of H.guvenli_inis_noktalari) {
+    alan.append(svg("circle", { cx: px(x), cy: py(y), r: 8, fill: "none", stroke: "var(--durum-iyi)", "stroke-width": 2 }));
+  }
+  for (const [ad, [x, y]] of Object.entries(H.noktalar)) {
+    alan.append(svg("circle", { cx: px(x), cy: py(y), r: 4, fill: "var(--nokta)" }));
+    const t = svg("text", { x: px(x) + 7, y: py(y) + 4 });
+    t.textContent = ad;
+    alan.append(t);
+  }
+  alan.append(svg("rect", { x: px(0) - 7, y: py(0) - 7, width: 14, height: 14, rx: 2, fill: "var(--durum-iyi)" }));
+  const h = svg("text", { x: px(0), y: py(0) + 4, "text-anchor": "middle", style: "fill:#0b1219;font-weight:700" });
+  h.textContent = "H";
+  alan.append(h);
+
+  // Rota: havadaki ardışık noktalar (yere inince çizgi kesilir).
+  let parca = [];
+  const parcalar = [];
+  T.x.forEach((x, i) => {
+    if (T.havada[i]) parca.push([px(x), py(T.y[i])]);
+    else if (parca.length) { parcalar.push(parca); parca = []; }
+  });
+  if (parca.length) parcalar.push(parca);
+  for (const p of parcalar) {
+    alan.append(svg("polyline", { points: p.map((n) => n.join(",")).join(" "), class: "seri-cizgi" }));
+  }
+
+  // Uyarıların olduğu yer (o andaki konum): durum rengi + simge.
+  for (const ol of r.olaylar.filter((e) => e.tur === "uyari")) {
+    const i = enYakin(T.t, ol.t);
+    if (i < 0) continue;
+    const s = SEVIYE[ol.seviye] || SEVIYE.bilgi;
+    const g = svg("g", { tabindex: 0 });
+    g.append(svg("circle", { cx: px(T.x[i]), cy: py(T.y[i]), r: 9, fill: s.renk, stroke: "var(--panel)", "stroke-width": 2 }));
+    const t = svg("text", { x: px(T.x[i]), y: py(T.y[i]) + 4, "text-anchor": "middle", style: "fill:#0b1219;font-weight:700;font-size:11px" });
+    t.textContent = s.simge;
+    g.append(t);
+    g.addEventListener("mousemove", (e) => ipucuGoster(e, `<b>${s.ad} (${ol.kod})</b> · ${sayi(ol.t, 1)} sn<br>${kacis(ol.mesaj)}`));
+    g.addEventListener("mouseleave", ipucuGizle);
+    alan.append(g);
+  }
+
+  // Rotanın üstünde gezinince o anki zaman, irtifa, mod.
+  alan.onmousemove = (e) => {
+    const k = alan.getBoundingClientRect();
+    const x = ((e.clientX - k.left) / k.width * W - W / 2) / o, y = -(((e.clientY - k.top) / k.height * W) - W / 2) / o;
+    let en = -1, d = 15 / o;
+    T.x.forEach((tx, i) => { const dd = Math.hypot(tx - x, T.y[i] - y); if (T.havada[i] && dd < d) { d = dd; en = i; } });
+    if (en < 0) return ipucuGizle();
+    ipucuGoster(e, `${sayi(T.t[en], 1)} sn · (${sayi(T.x[en])}, ${sayi(T.y[en])}) m<br>irtifa ${sayi(T.irtifa[en], 1)} m · pil %${sayi(T.pil[en])} · ${modAdi(T.mod[en])}`);
+  };
+  alan.onmouseleave = ipucuGizle;
+
+  $("rota-lejant").replaceChildren(
+    lejantOgesi("var(--seri)", "Rota"),
+    lejantOgesi("var(--durum-iyi)", "Ev (H) / güvenli iniş (halka)"),
+    lejantOgesi("var(--yasak)", "Yasak bölge (kesikli: deneyde açılan NOTAM)", "var(--durum-kritik)"),
+    lejantOgesi("var(--nokta)", "Bilinen yer"),
+    ...uyariLejanti(),
+  );
+}
+
+function lejantOgesi(renk, yazi, kenar) {
+  const i = el("i");
+  i.style.background = renk;
+  if (kenar) i.style.border = `1px solid ${kenar}`;
+  return el("span", {}, i, yazi);
+}
+function uyariLejanti() {
+  return Object.values(SEVIYE).map((s) => {
+    const i = el("i", {}, s.simge);
+    Object.assign(i.style, { background: s.renk, borderRadius: "50%", color: "#0b1219", fontSize: "9px", fontWeight: 700, textAlign: "center", lineHeight: "12px", fontStyle: "normal" });
+    return el("span", {}, i, `${s.ad} uyarısı`);
+  });
+}
+
+function enYakin(dizi, deger) {
+  let en = -1, d = Infinity;
+  dizi.forEach((v, i) => { if (v != null && Math.abs(v - deger) < d) { d = Math.abs(v - deger); en = i; } });
+  return en;
+}
+
+// ---------------------------------------------------------------- çizgi grafik
+
+function cizgiGrafik(alan, t, y, birim, uyarilar, ymin) {
+  alan.replaceChildren();
+  // Kutunun gerçek genişliğinde çizilir: esnetilirse yazılar da esner (sıkışık görünür).
+  const W = Math.max(alan.clientWidth || 640, 280), H = 190, m = { s: 40, u: 10, a: 24, ust: 10 };
+  alan.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  if (!t.length) return;
+  const t0 = t[0], t1 = t[t.length - 1] || t0 + 1;
+  const ymax0 = Math.max(...y), ymin0 = ymin ?? Math.min(...y);
+  const adim = guzelAdim(Math.max(ymax0 - ymin0, 1), 4);
+  const lo = Math.floor(ymin0 / adim) * adim, hi = Math.ceil(ymax0 / adim) * adim || adim;
+  const X = (v) => m.s + (v - t0) / (t1 - t0 || 1) * (W - m.s - m.u);
+  const Y = (v) => H - m.a - (v - lo) / (hi - lo || 1) * (H - m.a - m.ust);
+
+  const izgara = svg("g", { class: "izgara" }), eksen = svg("g", { class: "eksen" });
+  for (let v = lo; v <= hi + 1e-9; v += adim) {
+    izgara.append(svg("line", { x1: m.s, x2: W - m.u, y1: Y(v), y2: Y(v) }));
+    const yt = svg("text", { x: m.s - 6, y: Y(v) + 4, "text-anchor": "end" });
+    yt.textContent = sayi(v);
+    eksen.append(yt);
+  }
+  const tadim = guzelAdim(t1 - t0, 6);
+  for (let v = Math.ceil(t0 / tadim) * tadim; v <= t1; v += tadim) {
+    const xt = svg("text", { x: X(v), y: H - 6, "text-anchor": "middle" });
+    xt.textContent = `${sayi(v)} sn`;
+    eksen.append(xt);
+  }
+  eksen.append(svg("line", { x1: m.s, x2: W - m.u, y1: H - m.a, y2: H - m.a }));
+  alan.append(izgara, eksen);
+
+  // Uyarı anları: ince dikey çizgi (durum rengi) — ayrıntı imleçle.
+  for (const u of uyarilar) {
+    if (u.t == null || u.t < t0 || u.t > t1) continue;
+    const s = SEVIYE[u.seviye] || SEVIYE.bilgi;
+    alan.append(svg("line", { x1: X(u.t), x2: X(u.t), y1: m.ust, y2: H - m.a, stroke: s.renk, "stroke-width": 1.5, "stroke-dasharray": "2 3" }));
+  }
+  alan.append(svg("polyline", { points: t.map((v, i) => `${X(v)},${Y(y[i])}`).join(" "), class: "seri-cizgi" }));
+
+  const imlec = svg("g", { class: "imlec", visibility: "hidden" });
+  const dikey = svg("line", { y1: m.ust, y2: H - m.a });
+  const nokta = svg("circle", { r: 4 });
+  imlec.append(dikey, nokta);
+  alan.append(imlec);
+  alan.onmousemove = (e) => {
+    const k = alan.getBoundingClientRect();
+    const tv = t0 + ((e.clientX - k.left) / k.width * W - m.s) / (W - m.s - m.u) * (t1 - t0);
+    const i = enYakin(t, tv);
+    if (i < 0) return;
+    dikey.setAttribute("x1", X(t[i])); dikey.setAttribute("x2", X(t[i]));
+    nokta.setAttribute("cx", X(t[i])); nokta.setAttribute("cy", Y(y[i]));
+    imlec.setAttribute("visibility", "visible");
+    const yakinUyari = uyarilar.filter((u) => Math.abs(u.t - t[i]) <= 1.5)
+      .map((u) => `<br><b>${(SEVIYE[u.seviye] || SEVIYE.bilgi).ad} (${u.kod})</b> ${kacis(u.mesaj)}`).join("");
+    ipucuGoster(e, `${sayi(t[i], 1)} sn: <b>${sayi(y[i], 1)} ${birim}</b> · ${modAdi(rapor.telemetri.mod[i])}${yakinUyari}`);
+  };
+  alan.onmouseleave = () => { imlec.setAttribute("visibility", "hidden"); ipucuGizle(); };
+}
+
+// ---------------------------------------------------------------- tablolar
+
+function kaynakAdi(o) {
+  if (o.tur === "senaryo") return "Deney paneli";
+  if (o.tur === "uyari") return "İzleyici";
+  if (o.kaynak === "izleyici") return "İzleyici";
+  return o.giris === "ses" ? "Pilot (ses)" : o.metin ? "Pilot (yazı)" : "Pilot (düğme / harita)";
+}
+
+function olaylarYaz(r) {
+  const tablo = $("olaylar");
+  const ust = el("tr", {}, ...["Zaman", "Kaynak", "Söylenen / komut", "Sonuç", "Mesaj", "Kural", "Model"].map((b, i) => el("th", { sinif: i === 6 ? "sayi" : "" }, b)));
+  const govde = r.olaylar.map((o) => {
+    let sonuc;
+    if (o.tur === "uyari") {
+      const s = SEVIYE[o.seviye] || SEVIYE.bilgi;
+      sonuc = el("span", { sinif: `rozet ${o.seviye}` }, `${s.simge} ${s.ad} ${o.kod}`);
+    } else if (o.tur === "senaryo") {
+      sonuc = el("span", { sinif: "rozet" }, "senaryo");
+    } else {
+      sonuc = el("span", { sinif: `rozet ${o.sonuc}` }, SONUC_ADLARI[o.sonuc] || o.sonuc);
+    }
+    const soylenen = o.metin ? `“${o.metin}”` : o.komut ? JSON.stringify(o.komut) : "";
+    const mesaj = el("td", {}, o.mesaj || "");
+    if (o.kanit_notu) mesaj.append(el("span", { sinif: "not" }, `uydurma yakalandı: ${o.kanit_notu}`));
+    if (o.yedege_gecildi) mesaj.append(el("span", { sinif: "not" }, "internet modeli kullanılamadı → yerel model"));
+    return el("tr", {},
+      el("td", { sinif: "sayi" }, o.t == null ? "—" : `${sayi(o.t, 1)} sn`),
+      el("td", {}, kaynakAdi(o)),
+      el("td", {}, soylenen),
+      el("td", {}, sonuc),
+      mesaj,
+      el("td", {}, (o.kurallar || []).join(", ")),
+      el("td", { sinif: "sayi" }, o.model_sure_s == null ? "" : `${sayi(o.model_sure_s, 1)} sn`),
+    );
+  });
+  tablo.replaceChildren(el("thead", {}, ust), el("tbody", {}, ...govde));
+}
+
+const KURAL_ADLARI = {
+  G1: "İrtifa sınırı", G2: "Evden uzaklık", G3: "Hedef yasak bölgede", G4: "Rota yasak bölgeden",
+  G5: "Pil yetmiyor", G6: "Kalkış koşulu", G7: "Görüş / yağış", G8: "Durum tutarlılığı",
+  G9: "Bina", G10: "Anlaşılmayan değer",
+};
+function kurallarYaz(r) {
+  const satirlar = Object.entries(r.komutlar.kurallar);
+  const tablo = $("kurallar");
+  if (!satirlar.length) {
+    tablo.replaceChildren(el("tbody", {}, el("tr", {}, el("td", {}, "Bu uçuşta hiçbir pilot komutu güvenlik kuralına takılmadı."))));
+    return;
+  }
+  tablo.replaceChildren(
+    el("thead", {}, el("tr", {}, el("th", {}, "Kural"), el("th", {}, "Anlamı"), el("th", { sinif: "sayi" }, "Kaç kez"))),
+    el("tbody", {}, ...satirlar.map(([kod, n]) => el("tr", {}, el("td", {}, kod), el("td", {}, KURAL_ADLARI[kod] || ""), el("td", { sinif: "sayi" }, n)))),
+  );
+}
+
+function telemetriYaz(r) {
+  const T = r.telemetri;
+  $("telemetri").replaceChildren(
+    el("thead", {}, el("tr", {}, ...["Zaman (sn)", "Doğu (m)", "Kuzey (m)", "İrtifa (m)", "Pil (%)", "Mod"].map((b) => el("th", { sinif: "sayi" }, b)))),
+    el("tbody", {}, ...T.t.map((t, i) => el("tr", {},
+      ...[sayi(t, 1), sayi(T.x[i], 1), sayi(T.y[i], 1), sayi(T.irtifa[i], 1), sayi(T.pil[i], 1), modAdi(T.mod[i])].map((v) => el("td", { sinif: "sayi" }, v))))),
+  );
+}
+
+// ---------------------------------------------------------------- CSV indirme
+
+function csvIndir(ad, basliklar, satirlar) {
+  const hucre = (v) => {
+    const m = v == null ? "" : String(v);
+    return /[;"\n]/.test(m) ? `"${m.replace(/"/g, '""')}"` : m;
+  };
+  // Türkçe Excel ; ayırıcı bekler; BOM ile Türkçe karakterler doğru açılır.
+  const metin = "﻿" + [basliklar, ...satirlar].map((s) => s.map(hucre).join(";")).join("\r\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob([metin], { type: "text/csv;charset=utf-8" })), download: ad });
+  document.body.append(a);
+  a.click();
+  a.remove();
+}
+
+$("csv-olaylar").addEventListener("click", () => {
+  if (!rapor) return;
+  csvIndir(rapor.ad.replace(".jsonl", "_olaylar.csv"),
+    ["zaman_s", "kaynak", "metin", "komut", "sonuc", "mesaj", "kurallar", "model_sure_s", "uydurma_notu", "yerel_modele_gecis", "uyari_kodu", "seviye"],
+    rapor.olaylar.map((o) => [o.t, kaynakAdi(o), o.metin, o.komut ? JSON.stringify(o.komut) : "", o.sonuc, o.mesaj,
+      (o.kurallar || []).join(" "), o.model_sure_s, o.kanit_notu, o.yedege_gecildi ? "evet" : "", o.kod, o.seviye]));
+});
+$("csv-telemetri").addEventListener("click", () => {
+  if (!rapor) return;
+  const T = rapor.telemetri;
+  csvIndir(rapor.ad.replace(".jsonl", "_telemetri.csv"), ["zaman_s", "dogu_m", "kuzey_m", "irtifa_m", "pil_yuzde", "mod", "havada"],
+    T.t.map((t, i) => [t, T.x[i], T.y[i], T.irtifa[i], T.pil[i], T.mod[i], T.havada[i] ? 1 : 0]));
+});
+$("yazdir").addEventListener("click", () => window.print());
+
+// ---------------------------------------------------------------- yükleme
+
+async function raporYukle(ad) {
+  const cevap = await fetch(`/api/kayitlar/${encodeURIComponent(ad)}`);
+  if (!cevap.ok) return;
+  rapor = await cevap.json();
+  document.title = `Uçuş raporu ${ad} — İHA Pilot Asistanı`;
+  oturumYaz(rapor.oturum);
+  kartlarYaz(rapor);
+  rotaCiz(rapor);
+  grafikleriCiz();
+  $("grafik-lejant").replaceChildren(lejantOgesi("var(--seri)", "Ölçülen değer"), ...uyariLejanti().map((s) => {
+    s.lastChild.textContent = `${s.lastChild.textContent} anı (kesikli çizgi)`;
+    return s;
+  }));
+  olaylarYaz(rapor);
+  kurallarYaz(rapor);
+  telemetriYaz(rapor);
+  history.replaceState(null, "", `?kayit=${encodeURIComponent(ad)}`);
+}
+
+function grafikleriCiz() {
+  if (!rapor) return;
+  const uyarilar = rapor.olaylar.filter((o) => o.tur === "uyari");
+  cizgiGrafik($("grafik-irtifa"), rapor.telemetri.t, rapor.telemetri.irtifa, "m", uyarilar, 0);
+  cizgiGrafik($("grafik-pil"), rapor.telemetri.t, rapor.telemetri.pil, "%", uyarilar);
+}
+let boyutZamanlayici;
+window.addEventListener("resize", () => {
+  clearTimeout(boyutZamanlayici);
+  boyutZamanlayici = setTimeout(grafikleriCiz, 150);
+});
+window.addEventListener("beforeprint", grafikleriCiz);
+
+(async function baslat() {
+  const liste = await (await fetch("/api/kayitlar")).json();
+  const sec = $("kayit-sec");
+  if (!liste.length) {
+    $("bos").hidden = false;
+    for (const b of document.querySelectorAll("main > section:not(.oturum)")) b.hidden = true;
+    sec.disabled = true;
+    return;
+  }
+  for (const k of liste) {
+    const tarih = k.baslangic ? new Date(k.baslangic).toLocaleString("tr-TR") : k.ad;
+    sec.append(el("option", { value: k.ad }, `${tarih} · ${k.model ?? "?"} · ${k.komut_sayisi} komut`));
+  }
+  const istenen = new URLSearchParams(location.search).get("kayit");
+  if (istenen && liste.some((k) => k.ad === istenen)) sec.value = istenen;
+  sec.addEventListener("change", () => raporYukle(sec.value));
+  await raporYukle(sec.value);
+})();

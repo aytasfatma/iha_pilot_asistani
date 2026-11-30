@@ -14,6 +14,13 @@
       "runtimeArgs": ["araclar/pilot_ekrani.py", "--arac", "sitl"],
       "port": 8000,
       "autoPort": false
+    },
+    {
+      "name": "pilot-ekrani-deneme-8010",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": ["araclar/pilot_ekrani.py", "--port", "8010"],
+      "port": 8010,
+      "autoPort": false
     }
   ]
 }

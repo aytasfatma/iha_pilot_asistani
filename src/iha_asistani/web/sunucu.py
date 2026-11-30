@@ -16,6 +16,7 @@ import asyncio
 import contextlib
 import dataclasses
 import platform
+import re
 import threading
 import time
 from pathlib import Path
@@ -32,7 +33,9 @@ from iha_asistani.arac.arayuz import Arac
 from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
 from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
-from iha_asistani.kayit import UcusKaydi, git_surumu
+from iha_asistani.kayit import UcusKaydi, git_surumu, kayit_oku
+from iha_asistani.kayit.rapor import kayit_listesi, rapor_olustur
+from iha_asistani.kayit.ucus_kaydi import VARSAYILAN_KLASOR
 from iha_asistani.komutlar import Nokta, komutu_coz
 from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
 
@@ -195,6 +198,10 @@ class Sunucu:
             "arac": self.arac_turu,
             "guvenlik_ayarlari": dataclasses.asdict(y.guvenlik.ayarlar),
             "yasak_bolgeler": [b.ad for b in baglam.yasak_bolgeler],
+            # Uçuş raporunda haritayı çizebilmek için şekiller de kaydedilir.
+            "yasak_bolge_koseleri": [{"ad": b.ad, "koseler": [[k.x, k.y] for k in b.kose_noktalari]}
+                                     for b in baglam.yasak_bolgeler],
+            "guvenli_inis_noktalari": [[n.x, n.y] for n in baglam.guvenli_inis_noktalari],
             "noktalar": {ad: [n.x, n.y] for ad, n in baglam.noktalar.items()},
             "kod_surumu": git_surumu(),
             "python": platform.python_version(),
@@ -382,6 +389,32 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     @app.get("/", include_in_schema=False)
     def ana_sayfa() -> FileResponse:
         return FileResponse(STATIK_KLASOR / "index.html")
+
+    @app.get("/rapor", include_in_schema=False)
+    def rapor_sayfasi() -> FileResponse:
+        return FileResponse(STATIK_KLASOR / "rapor.html")
+
+    def kayit_klasoru() -> Path:
+        return sunucu.kaydedici.klasor if sunucu.kaydedici else VARSAYILAN_KLASOR
+
+    @app.get("/api/kayitlar")
+    def kayitlar() -> list[dict[str, Any]]:
+        """Uçuş kayıtları, en yenisi önce."""
+        klasor = kayit_klasoru()
+        return kayit_listesi(klasor) if klasor.exists() else []
+
+    @app.get("/api/kayitlar/{ad}")
+    def kayit_raporu(ad: str) -> dict[str, Any]:
+        # Yalnız klasördeki kayıt dosyaları: ad yalnız rakam, "_" ve ".jsonl" olabilir.
+        if not re.fullmatch(r"[0-9_]+\.jsonl", ad):
+            raise HTTPException(400, "Geçersiz kayıt adı.")
+        dosya = kayit_klasoru() / ad
+        if not dosya.is_file():
+            raise HTTPException(404, "Kayıt bulunamadı.")
+        rapor = rapor_olustur(list(kayit_oku(dosya)))
+        rapor["ad"] = ad
+        rapor["oturum"]["suren_oturum"] = bool(sunucu.kaydedici and sunucu.kaydedici.dosya == dosya)
+        return rapor
 
     @app.get("/api/harita")
     def harita() -> dict[str, Any]:

@@ -142,6 +142,19 @@ Her satır yazıldığı anda diske gider; program çökse bile o ana kadarki ka
 `kayitlar/` klasörü git'e eklenmez (kişisel uçuş verisi). Kaydı kapatmak için
 `--kayit-yok` eklenir. Python'dan okumak için: `iha_asistani.kayit.kayit_oku(dosya)`.
 
+## Uçuş raporu
+
+Pilot ekranının üst satırındaki **Uçuş raporları** bağlantısı (ya da
+http://127.0.0.1:8000/rapor) kayıtlı uçuşları gösterir. Bir kayıt seçince:
+
+- **Oturum bilgisi:** model ve servis, talimat sürümü, uydurma yakalayıcı, araç, kod sürümü
+- **Özet:** havada geçen süre, uçulan yol, en yüksek irtifa, pil, komut sayıları (sesli,
+  yazılı, düğme), uygulanan / reddedilen / soru, yakalanan uydurma, model süresi
+- **Rota haritası:** yasak bölgeler, deneyde açılan NOTAM'lar ve uyarıların olduğu yerler
+- **İrtifa ve pil grafikleri:** uyarı anları kesikli çizgiyle; fareyle değer görünür
+- **Olay tablosu:** her komut, uyarı ve deney paneli olayı; kural sayımları; telemetri tablosu
+- **CSV indir** (Excel'de Türkçe karakterlerle açılır) ve **Yazdır / PDF** (açık renkli çıktı)
+
 ## Gerçek Ollama ile deneme
 
 Ollama açık olmalı (http://localhost:11434). İlk komut, model ekran kartına

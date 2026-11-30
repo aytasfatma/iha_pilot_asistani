@@ -151,7 +151,9 @@ class SurekliIzleyici:
                 return []
             self._b.s2_yapildi = True
             hedef = self._ulasilabilir_inis_noktasi(konum, d.pil_yuzde)
-            on = f"Pil {_p(d.pil_yuzde)}, eve dönmeye yetmiyor (gereken {_p(eve + a.kritik_pil_payi_yuzde)})."
+            # Pil aşağı, gereken yukarı yuvarlanır: "%21, gereken %21" gibi çelişkili görünmesin.
+            on = (f"Pil %{math.floor(d.pil_yuzde)}, eve dönmeye yetmiyor "
+                  f"(gereken %{math.ceil(eve + a.kritik_pil_payi_yuzde)}).")
             if hedef is not None and uzaklik(konum, hedef) > _VARIS_PAYI_M:
                 if self._otomatik(Git(hedef=hedef), "S2: kritik pil, güvenli iniş noktasına"):
                     self._b.s2_hedef = hedef
@@ -173,7 +175,7 @@ class SurekliIzleyici:
             self._b.s1_son_hatirlatma_s = d.zaman_s
             self._otomatik(EveDon(), "S1: pil eve dönüş eşiğinde", kurallar=("G8",))
             return [self._uyari("S1", "uyari",
-                                f"Pil {_p(d.pil_yuzde)}; eve dönüş için {_p(esik)} gerekiyor "
+                                f"Pil %{math.floor(d.pil_yuzde)}; eve dönüş için %{math.ceil(esik)} gerekiyor "
                                 f"(%{a.yedek_pil_yuzde:.0f} yedek dahil). Eve dönülüyor.", d, "eve_don")]
         # Pilot eve dönüşü durdurdu: zorlamadan hatırlat.
         if d.zaman_s - self._b.s1_son_hatirlatma_s >= a.s1_hatirlatma_araligi_s:
