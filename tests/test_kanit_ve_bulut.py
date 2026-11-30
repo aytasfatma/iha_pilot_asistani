@@ -263,13 +263,14 @@ YERDE = AracDurumu()
 ])
 def test_yerdeyken_eksik_hareket_komutu_guvenlige_gider(metin, model_ciktisi):
     from iha_asistani.arac import BasitSimulator
-    from iha_asistani.guvenlik import GuvenlikKatmani
+    from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani
     from iha_asistani.yonetici import UcusYoneticisi, YanitTuru
 
     anlayici = KomutAnlayici(SahteIstemci(model_ciktisi), nokta_adlari=["kule"])
     sonuc = anlayici.anla(metin, YERDE)
     assert sonuc.komut.eylem == model_ciktisi["eylem"] and sonuc.kanit_notu is not None
-    yon = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(), anlayici)
+    guvenlik = GuvenlikKatmani(baglam=GuvenlikBaglami(noktalar={"kule": Nokta(x=-180, y=120)}))
+    yon = UcusYoneticisi(BasitSimulator(), guvenlik, anlayici)
     yanit = yon.anlasilmis_metni_isle(metin, sonuc)
     assert yanit.tur == YanitTuru.REDDEDILDI and yanit.mesaj == "Araç yerde; önce kalkmalı."
     assert not yon.arac.durum.havada
