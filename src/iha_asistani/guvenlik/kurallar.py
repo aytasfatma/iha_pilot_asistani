@@ -1,0 +1,429 @@
+"""Güvenlik katmanı: komut gelince uygulanan kurallar G1–G10 (TASARIM.md Bölüm 6.1).
+
+Her komut araca gitmeden önce buradan geçer. Sonuç bir `Karar`dır:
+izin var mı, yoksa hangi kural(lar) neden reddetti, mümkünse ne öneriliyor.
+
+Önemli ilke: Acil durum komutları (dur, iptal, eve_don, in) yalnızca G8'e
+(durum tutarlılığı) tabidir. Pilotu "eve dönme" komutundan alıkoymak, onu
+uygulamaktan daha tehlikeli olabilir. Bilgi amaçlı komutlar (durum, netlestir,
+reddet) araca dokunmadığı için her zaman geçer.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Protocol
+
+from iha_asistani.arac.basit_simulator import AracDurumu
+from iha_asistani.guvenlik.geometri import (
+    cokgen_icinde_mi,
+    daire_cokgeni,
+    rota_cokgenden_gecer_mi,
+    uzaklik,
+    yon_eki,
+)
+from iha_asistani.komutlar import (
+    Alcal,
+    Devam,
+    Dur,
+    EveDon,
+    Git,
+    In,
+    Iptal,
+    Kalk,
+    Komut,
+    Nokta,
+    Yuksel,
+)
+
+EV = Nokta(x=0.0, y=0.0)
+
+
+# ------------------------------------------------------------------ veri türleri
+
+@dataclass(frozen=True)
+class GuvenlikAyarlari:
+    """Sabit sınırlar. Deneylerde değiştirilebilir."""
+
+    azami_irtifa_m: float = 120.0          # G1
+    asgari_guvenli_irtifa_m: float = 10.0  # G1
+    ev_yaricapi_m: float = 500.0           # G2
+    pil_yuzde_metre_basina: float = 0.01   # G5: sade model, 100 m = %1
+    yedek_pil_yuzde: float = 20.0          # G5: her zaman kalması gereken pay
+    kalkis_asgari_pil_yuzde: float = 30.0  # G6
+    kalkis_azami_ruzgar_kt: float = 25.0   # G6
+    asgari_gorus_m: float = 1000.0         # G7
+    azami_yagis_mm_saat: float = 2.0       # G7
+    bina_guvenlik_payi_m: float = 10.0     # G9
+    dolasma_payi_m: float = 20.0           # G4: dolaşan rotada bölgeden uzak durma payı
+
+
+@dataclass(frozen=True)
+class HavaDurumu:
+    """Anlık hava. A6'da gerçek/benzetilmiş veriyle beslenecek."""
+
+    ruzgar_kt: float = 0.0
+    gorus_m: float = 10_000.0
+    yagis_mm_saat: float = 0.0
+
+
+@dataclass(frozen=True)
+class YasakBolge:
+    """Uçulamaz alan (havaalanı, askeri bölge, NOTAM...). Köşeler sırayla verilir."""
+
+    ad: str
+    kose_noktalari: tuple[Nokta, ...]
+
+    @classmethod
+    def daire(cls, ad: str, merkez: Nokta, yaricap_m: float) -> "YasakBolge":
+        return cls(ad=ad, kose_noktalari=daire_cokgeni(merkez, yaricap_m))
+
+    def merkez(self) -> Nokta:
+        n = len(self.kose_noktalari)
+        return Nokta(
+            x=sum(k.x for k in self.kose_noktalari) / n,
+            y=sum(k.y for k in self.kose_noktalari) / n,
+        )
+
+
+@dataclass(frozen=True)
+class Bina:
+    ad: str
+    yukseklik_m: float
+
+
+class BinaKaynagi(Protocol):
+    """G9 için bina bilgisi veren her şey. Gerçek veri A8'de (3D harita) gelecek."""
+
+    def rotadaki_en_yuksek_bina(self, baslangic: Nokta, bitis: Nokta) -> Bina | None:
+        """baslangic→bitis düz rotasının altındaki en yüksek binayı döner (yoksa None)."""
+        ...
+
+
+class BosBinaKaynagi:
+    """Yer tutucu: bina verisi yok, hiçbir rotada bina bulunmaz."""
+
+    def rotadaki_en_yuksek_bina(self, baslangic: Nokta, bitis: Nokta) -> Bina | None:
+        return None
+
+
+@dataclass
+class GuvenlikBaglami:
+    """Uçuş sırasında DEĞİŞEBİLEN koşullar."""
+
+    hava: HavaDurumu = field(default_factory=HavaDurumu)
+    yasak_bolgeler: list[YasakBolge] = field(default_factory=list)
+    noktalar: dict[str, Nokta] = field(default_factory=dict)
+    bina_kaynagi: BinaKaynagi = field(default_factory=BosBinaKaynagi)
+
+
+@dataclass(frozen=True)
+class Ihlal:
+    kod: str                       # "G1" ... "G10"
+    mesaj: str                     # neden reddedildi (Türkçe, somut)
+    alternatif: str | None = None  # mümkünse öneri
+
+
+@dataclass(frozen=True)
+class Karar:
+    ihlaller: tuple[Ihlal, ...] = ()
+
+    @property
+    def izin(self) -> bool:
+        return not self.ihlaller
+
+    @property
+    def kodlar(self) -> tuple[str, ...]:
+        return tuple(i.kod for i in self.ihlaller)
+
+    @property
+    def mesaj(self) -> str:
+        if self.izin:
+            return "Uygun."
+        return " ".join(i.mesaj for i in self.ihlaller)
+
+    @property
+    def alternatif(self) -> str | None:
+        return next((i.alternatif for i in self.ihlaller if i.alternatif), None)
+
+
+def _m(sayi: float) -> str:
+    """Sayıyı ekranda sade göster: 40.0 -> '40', 12.5 -> '12.5'."""
+    return f"{sayi:.0f}" if float(sayi).is_integer() else f"{sayi:.1f}"
+
+
+def _gecerli_sayi(deger: float) -> bool:
+    return math.isfinite(deger)
+
+
+# ------------------------------------------------------------------ katman
+
+class GuvenlikKatmani:
+    """Komutları G1–G10 kurallarına göre denetler."""
+
+    def __init__(
+        self,
+        ayarlar: GuvenlikAyarlari | None = None,
+        baglam: GuvenlikBaglami | None = None,
+    ) -> None:
+        self.ayarlar = ayarlar or GuvenlikAyarlari()
+        self.baglam = baglam or GuvenlikBaglami()
+
+    def denetle(self, komut: Komut, arac: AracDurumu) -> Karar:
+        ihlaller: list[Ihlal | None] = []
+        match komut:
+            case Kalk():
+                ihlaller += self._kalk(komut, arac)
+            case Yuksel() | Alcal():
+                ihlaller += self._irtifa_degisimi(komut, arac)
+            case Git():
+                ihlaller += self._git(komut, arac)
+            case Dur() | Iptal() | Devam():
+                ihlaller.append(self.g8_havada_olmali(arac))
+            case EveDon() | In():
+                ihlaller.append(self.g8_havada_olmali(arac, yerdeyse="Araç zaten yerde."))
+            case _:
+                pass  # durum, netlestir, reddet: araca dokunmaz
+        return Karar(tuple(i for i in ihlaller if i is not None))
+
+    # ------------------------------------------------------- komut bazında
+
+    def _kalk(self, komut: Kalk, arac: AracDurumu) -> list[Ihlal | None]:
+        g10 = self.g10_irtifa_gecerli(komut.irtifa_m)
+        return [
+            g10,
+            self.g8_yerde_olmali(arac),
+            None if g10 else self.g1_irtifa(komut.irtifa_m),
+            self.g3_hedef_yasak_bolgede(Nokta(x=arac.x_m, y=arac.y_m), ne="Kalkış noktası"),
+            *self.g6_kalkis(arac),
+            *self.g7_gorus_yagis(),
+        ]
+
+    def _irtifa_degisimi(self, komut: Yuksel | Alcal, arac: AracDurumu) -> list[Ihlal | None]:
+        if komut.miktar_m is not None:
+            g10 = self.g10_miktar_gecerli(komut.miktar_m)
+        else:
+            assert komut.hedef_irtifa_m is not None
+            g10 = self.g10_irtifa_gecerli(komut.hedef_irtifa_m)
+        g8 = self.g8_havada_olmali(arac)
+        if g10 or g8:
+            return [g10, g8]
+
+        temel = arac.hedef_irtifa_m if arac.hedef_irtifa_m is not None else arac.irtifa_m
+        if komut.hedef_irtifa_m is not None:
+            yeni = komut.hedef_irtifa_m
+        else:
+            assert komut.miktar_m is not None
+            yeni = temel + (komut.miktar_m if isinstance(komut, Yuksel) else -komut.miktar_m)
+
+        konum = Nokta(x=arac.x_m, y=arac.y_m)
+        return [self.g1_irtifa(yeni), self.g9_bina(konum, konum, yeni)]
+
+    def _git(self, komut: Git, arac: AracDurumu) -> list[Ihlal | None]:
+        hedef, g10_hedef = self.g10_hedef_gecerli(komut)
+        g10_irtifa = self.g10_irtifa_gecerli(komut.irtifa_m) if komut.irtifa_m is not None else None
+        g8 = self.g8_havada_olmali(arac)
+        if hedef is None or g10_irtifa or g8:
+            return [g10_hedef, g10_irtifa, g8]
+
+        baslangic = Nokta(x=arac.x_m, y=arac.y_m)
+        ucus_irtifasi = arac.irtifa_m if komut.irtifa_m is None else min(arac.irtifa_m, komut.irtifa_m)
+        return [
+            self.g1_irtifa(komut.irtifa_m) if komut.irtifa_m is not None else None,
+            self.g2_ev_yaricapi(hedef),
+            self.g3_hedef_yasak_bolgede(hedef),
+            self.g4_rota_yasak_bolgeden(baslangic, hedef),
+            self.g5_pil_yeterli(baslangic, hedef, arac.pil_yuzde),
+            *self.g7_gorus_yagis(),
+            self.g9_bina(baslangic, hedef, ucus_irtifasi),
+        ]
+
+    # ------------------------------------------------------- kurallar
+
+    def g1_irtifa(self, irtifa_m: float) -> Ihlal | None:
+        a = self.ayarlar
+        if irtifa_m > a.azami_irtifa_m:
+            return Ihlal(
+                "G1",
+                f"{_m(irtifa_m)} m istendi, sınır {_m(a.azami_irtifa_m)} m.",
+                f"En fazla {_m(a.azami_irtifa_m)} m'ye çıkılabilir.",
+            )
+        if irtifa_m < a.asgari_guvenli_irtifa_m:
+            return Ihlal(
+                "G1",
+                f"{_m(irtifa_m)} m istendi, en az güvenli irtifa {_m(a.asgari_guvenli_irtifa_m)} m.",
+                "İnmek isteniyorsa 'in' komutu kullanılabilir.",
+            )
+        return None
+
+    def g2_ev_yaricapi(self, hedef: Nokta) -> Ihlal | None:
+        sinir = self.ayarlar.ev_yaricapi_m
+        mesafe = uzaklik(EV, hedef)
+        if mesafe <= sinir:
+            return None
+        oran = sinir / mesafe
+        en_uzak = Nokta(x=hedef.x * oran, y=hedef.y * oran)
+        return Ihlal(
+            "G2",
+            f"Hedef evden {mesafe:.0f} m uzakta, sınır {_m(sinir)} m.",
+            f"Aynı yönde en fazla ({en_uzak.x:.0f}, {en_uzak.y:.0f}) noktasına gidilebilir.",
+        )
+
+    def g3_hedef_yasak_bolgede(self, hedef: Nokta, ne: str = "Hedef") -> Ihlal | None:
+        for bolge in self.baglam.yasak_bolgeler:
+            if cokgen_icinde_mi(hedef, bolge.kose_noktalari):
+                return Ihlal("G3", f"{ne} {bolge.ad} yasak bölgesinin içinde.")
+        return None
+
+    def g4_rota_yasak_bolgeden(self, baslangic: Nokta, hedef: Nokta) -> Ihlal | None:
+        for bolge in self.baglam.yasak_bolgeler:
+            if cokgen_icinde_mi(hedef, bolge.kose_noktalari):
+                continue  # hedefin kendisi yasaksa bunu G3 söyler
+            if not rota_cokgenden_gecer_mi(baslangic, hedef, bolge.kose_noktalari):
+                continue
+            rota = self.dolasan_rota(baslangic, hedef, bolge)
+            if rota is None:
+                return Ihlal("G4", f"Rota {bolge.ad} bölgesinden geçiyor; güvenli bir dolaşma rotası bulunamadı.")
+            noktalar = ", sonra ".join(f"({n.x:.0f}, {n.y:.0f})" for n in rota)
+            orta = Nokta(x=sum(n.x for n in rota) / len(rota), y=sum(n.y for n in rota) / len(rota))
+            return Ihlal(
+                "G4",
+                f"Rota {bolge.ad} bölgesinden geçiyor.",
+                f"{yon_eki(bolge.merkez(), orta).capitalize()} dolaşan rota öneriyorum: "
+                f"önce {noktalar} noktasına, sonra hedefe.",
+            )
+        return None
+
+    def dolasan_rota(self, baslangic: Nokta, hedef: Nokta, bolge: YasakBolge) -> tuple[Nokta, ...] | None:
+        """Bölgeyi dolaşan en kısa rotanın ara noktaları (1 ya da 2 nokta); bulunamazsa None.
+
+        Adaylar, bölgeyi saran kutunun (pay kadar genişletilmiş) köşeleridir.
+        Bütün yasak bölgelerden ve ev yarıçapının dışından uzak durulur.
+        """
+        pay = self.ayarlar.dolasma_payi_m
+        xs = [k.x for k in bolge.kose_noktalari]
+        ys = [k.y for k in bolge.kose_noktalari]
+        koseler = [
+            Nokta(x=x, y=y)
+            for x in (min(xs) - pay, max(xs) + pay)
+            for y in (min(ys) - pay, max(ys) + pay)
+            if math.hypot(x, y) <= self.ayarlar.ev_yaricapi_m
+        ]
+
+        def temiz(a: Nokta, b: Nokta) -> bool:
+            return not any(
+                rota_cokgenden_gecer_mi(a, b, z.kose_noktalari) for z in self.baglam.yasak_bolgeler
+            )
+
+        adaylar: list[tuple[Nokta, ...]] = [(k,) for k in koseler]
+        adaylar += [(k1, k2) for k1 in koseler for k2 in koseler if k1 != k2]
+        uygun = []
+        for ara in adaylar:
+            duraklar = (baslangic, *ara, hedef)
+            if all(temiz(duraklar[i], duraklar[i + 1]) for i in range(len(duraklar) - 1)):
+                uzunluk = sum(uzaklik(duraklar[i], duraklar[i + 1]) for i in range(len(duraklar) - 1))
+                uygun.append((uzunluk, ara))
+        if not uygun:
+            return None
+        return min(uygun, key=lambda u: u[0])[1]
+
+    def gerekli_pil_yuzde(self, baslangic: Nokta, hedef: Nokta) -> float:
+        """G5 sade modeli: (gidiş + eve dönüş mesafesi) × metre başına pil + yedek.
+
+        A6'da rüzgâr etkisiyle genişletilecek.
+        """
+        a = self.ayarlar
+        yol = uzaklik(baslangic, hedef) + uzaklik(hedef, EV)
+        return yol * a.pil_yuzde_metre_basina + a.yedek_pil_yuzde
+
+    def g5_pil_yeterli(self, baslangic: Nokta, hedef: Nokta, pil_yuzde: float) -> Ihlal | None:
+        gerekli = self.gerekli_pil_yuzde(baslangic, hedef)
+        if pil_yuzde >= gerekli:
+            return None
+        return Ihlal(
+            "G5",
+            f"Gidip dönmek için %{gerekli:.0f} gerekli (%{_m(self.ayarlar.yedek_pil_yuzde)} yedek dahil), "
+            f"mevcut %{pil_yuzde:.0f}.",
+            "Daha yakın bir hedef seçilebilir ya da eve dönülebilir.",
+        )
+
+    def g6_kalkis(self, arac: AracDurumu) -> list[Ihlal | None]:
+        a, hava = self.ayarlar, self.baglam.hava
+        sonuc: list[Ihlal | None] = []
+        if arac.pil_yuzde < a.kalkis_asgari_pil_yuzde:
+            sonuc.append(Ihlal(
+                "G6",
+                f"Pil %{arac.pil_yuzde:.0f}, kalkış için en az %{_m(a.kalkis_asgari_pil_yuzde)} gerekli.",
+            ))
+        if hava.ruzgar_kt > a.kalkis_azami_ruzgar_kt:
+            sonuc.append(Ihlal(
+                "G6",
+                f"Rüzgâr {_m(hava.ruzgar_kt)} kt, kalkış sınırı {_m(a.kalkis_azami_ruzgar_kt)} kt.",
+            ))
+        return sonuc
+
+    def g7_gorus_yagis(self) -> list[Ihlal | None]:
+        a, hava = self.ayarlar, self.baglam.hava
+        sonuc: list[Ihlal | None] = []
+        if hava.gorus_m < a.asgari_gorus_m:
+            sonuc.append(Ihlal("G7", f"Görüş {_m(hava.gorus_m)} m, en az {_m(a.asgari_gorus_m)} m gerekli."))
+        if hava.yagis_mm_saat > a.azami_yagis_mm_saat:
+            sonuc.append(Ihlal(
+                "G7",
+                f"Yağış saatte {_m(hava.yagis_mm_saat)} mm, sınır {_m(a.azami_yagis_mm_saat)} mm.",
+            ))
+        return sonuc
+
+    def g8_yerde_olmali(self, arac: AracDurumu) -> Ihlal | None:
+        return Ihlal("G8", "Araç zaten havada.") if arac.havada else None
+
+    def g8_havada_olmali(self, arac: AracDurumu, yerdeyse: str = "Araç yerde; önce kalkmalı.") -> Ihlal | None:
+        return None if arac.havada else Ihlal("G8", yerdeyse)
+
+    def g9_bina(self, baslangic: Nokta, bitis: Nokta, irtifa_m: float) -> Ihlal | None:
+        bina = self.baglam.bina_kaynagi.rotadaki_en_yuksek_bina(baslangic, bitis)
+        if bina is None:
+            return None
+        gerekli = bina.yukseklik_m + self.ayarlar.bina_guvenlik_payi_m
+        if irtifa_m >= gerekli:
+            return None
+        alternatif = (
+            f"En az {_m(gerekli)} m irtifa öneriyorum."
+            if gerekli <= self.ayarlar.azami_irtifa_m
+            else "Bina yasal irtifa sınırından yüksek; başka bir rota seçilmeli."
+        )
+        return Ihlal(
+            "G9",
+            f"Rotada {_m(bina.yukseklik_m)} m bina var ({bina.ad}), {_m(irtifa_m)} m'de çarpma riski.",
+            alternatif,
+        )
+
+    def g10_irtifa_gecerli(self, irtifa_m: float) -> Ihlal | None:
+        if not _gecerli_sayi(irtifa_m):
+            return Ihlal("G10", "İrtifa anlaşılamadı.")
+        if irtifa_m <= 0:
+            return Ihlal("G10", f"İrtifa {_m(irtifa_m)} m olamaz; sıfırdan büyük olmalı.")
+        return None
+
+    def g10_miktar_gecerli(self, miktar_m: float) -> Ihlal | None:
+        if not _gecerli_sayi(miktar_m):
+            return Ihlal("G10", "Yükselme/alçalma miktarı anlaşılamadı.")
+        if miktar_m <= 0:
+            return Ihlal("G10", f"Miktar {_m(miktar_m)} m olamaz; sıfırdan büyük olmalı.")
+        return None
+
+    def g10_hedef_gecerli(self, komut: Git) -> tuple[Nokta | None, Ihlal | None]:
+        """Hedefi çözer: adlı noktaysa haritadan bulur. (hedef, ihlal) döner."""
+        if komut.nokta_adi is not None:
+            ad = komut.nokta_adi.strip()
+            if not ad:
+                return None, Ihlal("G10", "Hedef boş; nereye gidileceği anlaşılamadı.")
+            hedef = self.baglam.noktalar.get(ad)
+            if hedef is None:
+                return None, Ihlal("G10", f"'{ad}' adlı nokta haritada yok.")
+            return hedef, None
+        assert komut.hedef is not None
+        if not (_gecerli_sayi(komut.hedef.x) and _gecerli_sayi(komut.hedef.y)):
+            return None, Ihlal("G10", "Hedef koordinatı anlaşılamadı.")
+        return komut.hedef, None

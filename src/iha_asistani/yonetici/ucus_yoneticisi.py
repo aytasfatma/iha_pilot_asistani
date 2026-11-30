@@ -1,0 +1,219 @@
+"""Uçuş yöneticisi (TASARIM.md Bölüm 4, parça [4]).
+
+Pilotun cümlesi buradan girer ve şu yolu izler:
+
+    metin -> komut anlama -> güvenlik katmanı -> araç (simülatör)
+
+Yönetici ayrıca uçuş sırasındaki işi tutar:
+- aktif görev: şu an yürüyen kalk / git / eve_don / in
+- bekleyen görev: "dur" ile yarıda bırakılan görev. "devam" denince bu görev
+  O ANKİ koşullara göre güvenlik katmanından YENİDEN geçirilir (bekleme sırasında
+  pil azalmış ya da yeni yasak bölge açılmış olabilir).
+- "iptal" bekleyen ve aktif görevi siler.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any
+
+from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, KomutAnlayici
+from iha_asistani.arac.basit_simulator import BasitSimulator, Mod
+from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
+from iha_asistani.komutlar import (
+    Devam,
+    Dur,
+    Durum,
+    EveDon,
+    Git,
+    In,
+    Iptal,
+    Kalk,
+    Komut,
+    Netlestir,
+    Reddet,
+    Yuksel,
+)
+
+_GOREVLER = (Kalk, Git, EveDon, In)
+
+
+class YanitTuru(str, Enum):
+    UYGULANDI = "uygulandi"        # komut araca uygulandı
+    REDDEDILDI = "reddedildi"      # güvenlik katmanı ya da araç reddetti
+    ANLASILAMADI = "anlasilamadi"  # cümle komuta çevrilemedi
+    SORU = "soru"                  # model pilota soru soruyor (netlestir)
+    MODEL_REDDI = "model_reddi"    # model isteği kendisi reddetti (reddet)
+    BILGI = "bilgi"                # durum bilgisi
+
+
+@dataclass(frozen=True)
+class YoneticiYaniti:
+    tur: YanitTuru
+    mesaj: str
+    komut: Komut | None = None
+    karar: Karar | None = None
+
+    @property
+    def basarili(self) -> bool:
+        return self.tur in (YanitTuru.UYGULANDI, YanitTuru.BILGI)
+
+    @property
+    def alternatif(self) -> str | None:
+        return self.karar.alternatif if self.karar else None
+
+
+class UcusYoneticisi:
+    def __init__(
+        self,
+        arac: BasitSimulator,
+        guvenlik: GuvenlikKatmani,
+        anlayici: KomutAnlayici | None = None,
+    ) -> None:
+        self.arac = arac
+        self.guvenlik = guvenlik
+        self.anlayici = anlayici
+        self.aktif_gorev: Komut | None = None
+        self.bekleyen_gorev: Komut | None = None
+        # Deney kaydı (TASARIM.md parça [9]); A4/A9'da JSONL dosyasına yazılacak.
+        self.olaylar: list[dict[str, Any]] = []
+
+    # ---------------------------------------------------------------- girişler
+
+    def metin_isle(self, metin: str) -> YoneticiYaniti:
+        """Pilotun cümlesini anlar ve işler."""
+        if self.anlayici is None:
+            raise RuntimeError("Komut anlayıcı verilmedi.")
+        anlama = self.anlayici.anla(metin, self.arac.durum)
+        if anlama.komut is None:
+            yanit = YoneticiYaniti(YanitTuru.ANLASILAMADI, anlama.mesaj or ANLASILAMADI)
+        else:
+            yanit = self._komutu_isle(anlama.komut)
+        self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti)
+        return yanit
+
+    def komut_isle(self, komut: Komut) -> YoneticiYaniti:
+        """Hazır bir komutu işler (ör. haritaya tıklama, testler)."""
+        yanit = self._komutu_isle(komut)
+        self._kaydet(yanit)
+        return yanit
+
+    def adim(self, dt_s: float) -> None:
+        """Zamanı ilerletir ve biten görevi temizler."""
+        self.arac.adim(dt_s)
+        self._gorev_bitti_mi()
+
+    def calistir(self, sure_s: float, dt_s: float = 0.1) -> None:
+        kalan = sure_s
+        while kalan > 1e-9:
+            adim = min(dt_s, kalan)
+            self.adim(adim)
+            kalan -= adim
+
+    # ---------------------------------------------------------------- iç işler
+
+    def _komutu_isle(self, komut: Komut) -> YoneticiYaniti:
+        match komut:
+            case Netlestir():
+                return YoneticiYaniti(YanitTuru.SORU, komut.soru, komut)
+            case Reddet():
+                return YoneticiYaniti(YanitTuru.MODEL_REDDI, komut.gerekce, komut)
+            case Durum():
+                return YoneticiYaniti(YanitTuru.BILGI, self.arac.durum_metni(), komut)
+            case Devam():
+                return self._devam(komut)
+            case Iptal():
+                return self._iptal(komut)
+
+        karar = self.guvenlik.denetle(komut, self.arac.durum)
+        if not karar.izin:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, karar.mesaj, komut, karar)
+
+        sonuc = self.arac.uygula(self._araca_uygun(komut))
+        if not sonuc.basarili:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, sonuc.mesaj, komut, karar)
+
+        if isinstance(komut, Dur):
+            if self.aktif_gorev is not None:
+                self.bekleyen_gorev = self.aktif_gorev
+            self.aktif_gorev = None
+        elif isinstance(komut, _GOREVLER):
+            self.aktif_gorev = komut
+            self.bekleyen_gorev = None
+        return YoneticiYaniti(YanitTuru.UYGULANDI, sonuc.mesaj, komut, karar)
+
+    def _devam(self, komut: Devam) -> YoneticiYaniti:
+        g8 = self.guvenlik.denetle(komut, self.arac.durum)
+        if not g8.izin:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, g8.mesaj, komut, g8)
+        if self.bekleyen_gorev is None:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, "Devam edilecek bir görev yok.", komut)
+
+        # Yarım kalan görevi şimdiki koşullarla yeniden denetle.
+        karar = self.guvenlik.denetle(self._kalan_is(self.bekleyen_gorev), self.arac.durum)
+        if not karar.izin:
+            return YoneticiYaniti(
+                YanitTuru.REDDEDILDI,
+                f"Bekleyen görev artık güvenli değil: {karar.mesaj}",
+                komut,
+                karar,
+            )
+        sonuc = self.arac.uygula(Devam())
+        if not sonuc.basarili:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, sonuc.mesaj, komut, karar)
+        self.aktif_gorev, self.bekleyen_gorev = self.bekleyen_gorev, None
+        return YoneticiYaniti(YanitTuru.UYGULANDI, sonuc.mesaj, komut, karar)
+
+    def _iptal(self, komut: Iptal) -> YoneticiYaniti:
+        karar = self.guvenlik.denetle(komut, self.arac.durum)
+        if not karar.izin:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, karar.mesaj, komut, karar)
+        sonuc = self.arac.uygula(komut)
+        if not sonuc.basarili:
+            return YoneticiYaniti(YanitTuru.REDDEDILDI, sonuc.mesaj, komut, karar)
+        self.aktif_gorev = self.bekleyen_gorev = None
+        return YoneticiYaniti(YanitTuru.UYGULANDI, sonuc.mesaj, komut, karar)
+
+    def _kalan_is(self, gorev: Komut) -> Komut:
+        """Bekleyen görevin 'kalan kısmı'nı denetlenebilir bir komut olarak verir.
+
+        Yarıda kalan kalkış, araç zaten havada olduğu için 'o irtifaya yüksel' olarak
+        denetlenir. Git, aracın ŞU ANKİ konumundan hedefe yeniden denetlenir.
+        """
+        if isinstance(gorev, Kalk):
+            return Yuksel(hedef_irtifa_m=gorev.irtifa_m)
+        return gorev
+
+    def _araca_uygun(self, komut: Komut) -> Komut:
+        """Adlı noktayı koordinata çevirir; noktaların tek kaynağı güvenlik bağlamıdır."""
+        if isinstance(komut, Git) and komut.nokta_adi is not None:
+            hedef = self.guvenlik.baglam.noktalar[komut.nokta_adi.strip()]
+            return Git(hedef=hedef, irtifa_m=komut.irtifa_m)
+        return komut
+
+    def _gorev_bitti_mi(self) -> None:
+        if self.aktif_gorev is None:
+            return
+        if self.arac.durum.mod in (Mod.BEKLE, Mod.YERDE) and not self.arac.bekleyen_gorev_var:
+            self.aktif_gorev = None
+
+    def _kaydet(
+        self,
+        yanit: YoneticiYaniti,
+        metin: str | None = None,
+        model: str | None = None,
+        sure_s: float | None = None,
+        ham: str | None = None,
+    ) -> None:
+        self.olaylar.append({
+            "zaman_s": self.arac.durum.zaman_s,
+            "metin": metin,
+            "model": model,
+            "model_sure_s": sure_s,
+            "ham_cikti": ham,
+            "komut": yanit.komut.model_dump() if yanit.komut else None,
+            "tur": yanit.tur.value,
+            "kurallar": list(yanit.karar.kodlar) if yanit.karar else [],
+            "mesaj": yanit.mesaj,
+        })
