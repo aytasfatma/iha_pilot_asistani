@@ -25,6 +25,7 @@ from iha_asistani.arac.arayuz import Arac
 from iha_asistani.arac.basit_simulator import Mod
 from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
 from iha_asistani.komutlar import (
+    Alcal,
     Devam,
     Dur,
     Durum,
@@ -108,6 +109,11 @@ class UcusYoneticisi:
         self._bekleyen_oneri: Komut | None = None
         self._bekleyen_oneri_zamani_s = 0.0
         self._acik_soru_zamani_s = 0.0
+        # Görev olayları ("hedefe varıldı" gibi): aracın mod değişiminden çıkarılır.
+        self._onceki_mod: Mod = self.arac.durum.mod
+        self._son_gorev: Komut | None = None
+        self._irtifa_hedefi: float | None = None
+        self._gorev_olaylari: list[dict[str, Any]] = []
 
     # ---------------------------------------------------------------- girişler
 
@@ -213,9 +219,53 @@ class UcusYoneticisi:
         return yanit
 
     def adim(self, dt_s: float) -> None:
-        """Zamanı ilerletir ve biten görevi temizler."""
+        """Zamanı ilerletir, görev olaylarını çıkarır ve biten görevi temizler."""
         self.arac.adim(dt_s)
+        self._gorev_olaylarini_bul()
         self._gorev_bitti_mi()
+
+    def gorev_olaylarini_al(self) -> list[dict[str, Any]]:
+        """Son çağrıdan beri oluşan görev olayları (ör. "Hedefe varıldı"); listeyi boşaltır."""
+        olaylar, self._gorev_olaylari = self._gorev_olaylari, []
+        return olaylar
+
+    def _gorev_olaylarini_bul(self) -> None:
+        """Aracın kendi ilerleyişiyle oluşan mod değişimlerini pilota bildirilecek olaylara çevirir.
+
+        Komutla olan değişimler (ör. "dur" ile GIT -> BEKLE) varış sayılmaz: her komuttan
+        sonra önceki mod güncellenir (bkz. _kaydet).
+        """
+        d = self.arac.durum
+        onceki, simdi = self._onceki_mod, d.mod
+        self._onceki_mod = simdi
+        gorev = self.aktif_gorev or self._son_gorev
+        if onceki != simdi:
+            if onceki == Mod.KALKIS and simdi == Mod.BEKLE:
+                self._gorev_olayi("kalkis_tamam", f"Kalkış tamamlandı: {d.irtifa_m:.0f} m'de bekliyor.")
+            elif onceki == Mod.GIT and simdi == Mod.BEKLE and not self.arac.bekleyen_gorev_var:
+                yer = f": {gorev.nokta_adi}" if isinstance(gorev, Git) and gorev.nokta_adi else ""
+                self._gorev_olayi("hedefe_varildi",
+                                  f"Hedefe varıldı{yer} ({d.x_m:.0f}, {d.y_m:.0f}). Bekliyor.")
+            elif onceki == Mod.EVE_DON and simdi == Mod.INIS:
+                self._gorev_olayi("eve_varildi", "Eve varıldı, iniliyor.")
+            elif onceki in (Mod.INIS, Mod.EVE_DON) and simdi == Mod.YERDE:
+                ne = "Eve dönüş ve iniş" if (onceki == Mod.EVE_DON or isinstance(gorev, EveDon)) else "İniş"
+                self._gorev_olayi("inis_tamam", f"{ne} tamamlandı, araç yerde.")
+                self._irtifa_hedefi = None
+            elif simdi == Mod.EVE_DON and onceki in (Mod.BEKLE, Mod.GIT, Mod.KALKIS):
+                # Komut olmadan eve dönüşe geçti: otopilotun kendi kararı (ör. bağlantı koptu, O3).
+                self._gorev_olayi("kendi_eve_donuyor", "Araç kendi başına eve dönüşe geçti.")
+            elif simdi == Mod.INIS and onceki in (Mod.BEKLE, Mod.GIT, Mod.KALKIS):
+                # Komut olmadan inişe geçti (ör. evin üstündeyken bağlantı koptu: eve dönüş anında inişe döner).
+                self._gorev_olayi("kendi_iniyor", "Araç kendi başına inişe geçti.")
+        if self._irtifa_hedefi is not None and d.havada and abs(d.irtifa_m - self._irtifa_hedefi) < 0.5:
+            self._gorev_olayi("irtifaya_ulasildi", f"{self._irtifa_hedefi:.0f} metreye ulaşıldı.")
+            self._irtifa_hedefi = None
+        if self.aktif_gorev is not None:
+            self._son_gorev = self.aktif_gorev
+
+    def _gorev_olayi(self, olay: str, mesaj: str) -> None:
+        self._gorev_olaylari.append({"olay": olay, "mesaj": mesaj, "zaman_s": round(self.arac.durum.zaman_s, 2)})
 
     def calistir(self, sure_s: float, dt_s: float = 0.1) -> None:
         kalan = sure_s
@@ -329,6 +379,13 @@ class UcusYoneticisi:
         giris: dict[str, Any] | None = None,
         anlama_ek: dict[str, Any] | None = None,
     ) -> None:
+        # Komutla olan mod değişimi bir "varış" değildir; görev olayı çıkarılırken karışmasın.
+        self._onceki_mod = self.arac.durum.mod
+        if yanit.tur == YanitTuru.UYGULANDI and yanit.komut is not None:
+            if isinstance(yanit.komut, (Yuksel, Alcal)):
+                self._irtifa_hedefi = self.arac.durum.hedef_irtifa_m
+            elif isinstance(yanit.komut, (Kalk, Git, EveDon, In)):
+                self._irtifa_hedefi = None  # kendi olayını ayrıca verir
         self.olaylar.append({
             **(anlama_ek or {}),
             "zaman_s": self.arac.durum.zaman_s,

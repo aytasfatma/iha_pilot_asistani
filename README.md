@@ -62,6 +62,10 @@ yazılır. Ekranda:
   Haritaya tıklayıp "Seçili noktaya git" ile araç yönlendirilir.
 - **Düğmeler:** Kalk, Dur, Devam, İptal, Eve dön, İn (dil modelini atlar, güvenlikten geçer).
 - **Konsol:** Yazılı komut (dil modelinden geçer), asistanın cevabı, ret nedeni ve öneri.
+- **Görev mesajları:** Araç bir görevi bitirince konsolda "Araç:" diye yazar: kalkış
+  tamamlandı, hedefe varıldı (yer adıyla), istenen irtifaya ulaşıldı, eve varıldı, iniş
+  tamamlandı; araç kendi başına eve dönüşe ya da inişe geçerse (ör. bağlantı koptu) o da
+  bildirilir. "Dur" ile durmak varış sayılmaz. Bu mesajlar uçuş kaydına da yazılır.
 - **Sesli komut:** Komut kutusunun solundaki mikrofona basıp konuşun; sessizlik olunca
   kendiliğinden biter (erken bitirmek için tekrar basın). Tarayıcının Türkçe konuşma
   tanıması kullanılır: **Chrome ya da Edge** gerekir, ses tanıma için **internet** gerekir
@@ -135,6 +139,7 @@ bir olaydır:
 | `komut` | söylenen cümle, yazılı/sesli (sesliyse tanıma güveni), modelin çıktısı ve süresi, sonuç, kararı veren kurallar, uydurma notu, yerel modele geçiş, kaynak (pilot / izleyici) |
 | `uyari` | sürekli izleyicinin uyarıları (S1–S5) |
 | `senaryo` | deney panelindeki değişiklikler (hava, NOTAM, bağlantı, pil) |
+| `gorev` | görev olayları (kalkış tamamlandı, hedefe varıldı, iniş tamamlandı ...) |
 | `telemetri` | araç havadayken saniyede bir: konum, irtifa, pil, mod |
 | `oturum_sonu` | pilot ekranı düzgün kapatılınca (Ctrl + C) |
 

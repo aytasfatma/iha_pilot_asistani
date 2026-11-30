@@ -217,6 +217,12 @@ class Sunucu:
         self._bekleyen_yayinlar.append(mesaj)
         self._kayit("uyari", kod=u.kod, seviye=u.seviye, mesaj=u.mesaj, eylem=u.eylem)
 
+    def _gorev_olaylarini_yayinla(self) -> None:
+        """Kilit ALTINDA: "hedefe varıldı" gibi görev olaylarını tarayıcıya gönderir ve kaydeder."""
+        for o in self.yonetici.gorev_olaylarini_al():
+            self._bekleyen_yayinlar.append({"tur": "gorev", **o})
+            self._kayit("gorev", olay=o["olay"], mesaj=o["mesaj"])
+
     def _telemetri_kaydet(self) -> None:
         """Kilit ALTINDA: havadayken saniyede bir, yerdeyken yalnız mod değişince."""
         if self.kaydedici is None:
@@ -355,6 +361,7 @@ class Sunucu:
             await asyncio.sleep(self.adim_s)
             with self.kilit:
                 self.yonetici.adim(self.adim_s)
+                self._gorev_olaylarini_yayinla()
                 for u in self.izleyici.kontrol_et():
                     self._uyari_ekle(u)
                 sayac += 1

@@ -195,6 +195,7 @@ function telemetriBaglan() {
     const m = JSON.parse(e.data);
     if (m.tur === "telemetri") telemetriGoster(m);
     else if (m.tur === "uyari") uyariGoster(m);
+    else if (m.tur === "gorev") konsolaYaz("gorev", "Araç:", m.mesaj);
     else if (m.tur === "harita") haritayiYenile();
   };
   ws.onclose = () => {

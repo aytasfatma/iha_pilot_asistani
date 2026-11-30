@@ -64,6 +64,7 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
             "pil_baslangic": round(pil[0], 1) if pil else None,
             "pil_son": round(pil[-1], 1) if pil else None,
         },
+        "gorev_olaylari": dict(Counter(s.get("olay") for s in satirlar if s.get("tur") == "gorev")),
         "komutlar": {
             "pilot": len(pilot),
             "izleyici": sum(1 for k in komutlar if k.get("kaynak") == "izleyici"),
@@ -113,7 +114,7 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
                 "kod": s.get("kod"),
                 "seviye": s.get("seviye"),
             }
-            for s in satirlar if s.get("tur") in ("komut", "uyari", "senaryo")
+            for s in satirlar if s.get("tur") in ("komut", "uyari", "senaryo", "gorev")
         ],
     }
 

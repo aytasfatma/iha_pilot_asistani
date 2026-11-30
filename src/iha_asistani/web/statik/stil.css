@@ -216,3 +216,7 @@ button.ses.dinliyor {
 
 a.rozet.baglanti { color: var(--mavi); text-decoration: none; }
 a.rozet.baglanti:hover { border-color: var(--mavi); }
+
+/* Görev olayları: "Hedefe varıldı", "İniş tamamlandı" ... */
+.satir.gorev { color: var(--yazi); }
+.satir.gorev .kim { color: var(--yesil); }

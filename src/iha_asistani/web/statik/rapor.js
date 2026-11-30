@@ -275,6 +275,7 @@ function cizgiGrafik(alan, t, y, birim, uyarilar, ymin) {
 
 function kaynakAdi(o) {
   if (o.tur === "senaryo") return "Deney paneli";
+  if (o.tur === "gorev") return "Araç";
   if (o.tur === "uyari") return "İzleyici";
   if (o.kaynak === "izleyici") return "İzleyici";
   return o.giris === "ses" ? "Pilot (ses)" : o.metin ? "Pilot (yazı)" : "Pilot (düğme / harita)";
@@ -290,6 +291,8 @@ function olaylarYaz(r) {
       sonuc = el("span", { sinif: `rozet ${o.seviye}` }, `${s.simge} ${s.ad} ${o.kod}`);
     } else if (o.tur === "senaryo") {
       sonuc = el("span", { sinif: "rozet" }, "senaryo");
+    } else if (o.tur === "gorev") {
+      sonuc = el("span", { sinif: "rozet uygulandi" }, "✓ görev");
     } else {
       sonuc = el("span", { sinif: `rozet ${o.sonuc}` }, SONUC_ADLARI[o.sonuc] || o.sonuc);
     }
