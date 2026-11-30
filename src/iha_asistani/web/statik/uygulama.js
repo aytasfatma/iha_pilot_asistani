@@ -499,7 +499,8 @@ window.addEventListener("resize", boyutla);
   durum.harita = await (await fetch("/api/harita")).json();
   const servis = durum.harita.model_servisi ? ` (${durum.harita.model_servisi})` : "";
   $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}${servis}` : "Model yok")
-    + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`;
+    + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
+    + (durum.harita.kayit_dosyasi ? ` · Kayıt: ${durum.harita.kayit_dosyasi}` : "");
   boyutla();
   telemetriBaglan();
   konsolaYaz("bilgi", "Asistan:", "Hazırım. Komut yazabilir, düğmeleri kullanabilir ya da haritaya tıklayabilirsiniz.");

@@ -15,6 +15,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import dataclasses
+import platform
 import threading
 import time
 from pathlib import Path
@@ -29,7 +30,9 @@ from iha_asistani.anlama import KomutAnlayici, OllamaIstemcisi
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.arac.arayuz import Arac
 from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
+from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
+from iha_asistani.kayit import UcusKaydi, git_surumu
 from iha_asistani.komutlar import Nokta, komutu_coz
 from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
 
@@ -96,6 +99,7 @@ class Sunucu:
         self,
         yonetici: UcusYoneticisi,
         arac_turu: str = "basit",
+        kaydedici: UcusKaydi | None = None,
         adim_s: float = 0.1,
         yayin_her_adim: int = 2,
         zamani_otomatik_ilerlet: bool = True,
@@ -110,6 +114,11 @@ class Sunucu:
         self.izleyici = SurekliIzleyici(yonetici)
         self._senaryo_notamlari: list[YasakBolge] = []
         self._bekleyen_yayinlar: list[dict[str, Any]] = []
+        self.kaydedici = kaydedici
+        yonetici.kaydedici = kaydedici
+        self._son_kayitli_mod: str | None = None
+        if kaydedici is not None:
+            kaydedici.yaz("oturum", **self.oturum_bilgisi())
 
     # ----------------------------------------------------------- veri biçimleri
 
@@ -152,6 +161,7 @@ class Sunucu:
             "arac": self.arac_turu,
             "model": self.yonetici.anlayici.model if self.yonetici.anlayici else None,
             "model_servisi": self._model_servisi(),
+            "kayit_dosyasi": self.kaydedici.dosya.name if self.kaydedici else None,
         }
 
     def _model_servisi(self) -> str | None:
@@ -169,6 +179,47 @@ class Sunucu:
         if "11434" in adres or "localhost" in adres or "127.0.0.1" in adres:
             return "bilgisayar (Ollama)"
         return adres or None
+
+    def oturum_bilgisi(self) -> dict[str, Any]:
+        """Deneylerin tekrarlanabilmesi için: hangi model, hangi ayarlar, hangi kod sürümü."""
+        y = self.yonetici
+        anlayici = y.anlayici
+        baglam = y.guvenlik.baglam
+        return {
+            "model": anlayici.model if anlayici else None,
+            "model_servisi": self._model_servisi(),
+            "yedek_model": anlayici.yedek.model if anlayici and anlayici.yedek else None,
+            "kanit_denetimi": anlayici.kanit_denetimi if anlayici else None,
+            "talimat_surumu": TALIMAT_SURUMU,
+            "model_secenekleri": MODEL_SECENEKLERI,
+            "arac": self.arac_turu,
+            "guvenlik_ayarlari": dataclasses.asdict(y.guvenlik.ayarlar),
+            "yasak_bolgeler": [b.ad for b in baglam.yasak_bolgeler],
+            "noktalar": {ad: [n.x, n.y] for ad, n in baglam.noktalar.items()},
+            "kod_surumu": git_surumu(),
+            "python": platform.python_version(),
+        }
+
+    def _kayit(self, tur: str, **alanlar: Any) -> None:
+        if self.kaydedici is not None:
+            self.kaydedici.yaz(tur, sim_zaman_s=round(self.yonetici.arac.durum.zaman_s, 2), **alanlar)
+
+    def _uyari_ekle(self, u: Uyari) -> None:
+        """Kilit ALTINDA: uyarıyı tarayıcılara gönderilecekler arasına koyar ve kaydeder."""
+        mesaj = self.uyari_json(u)
+        self._bekleyen_yayinlar.append(mesaj)
+        self._kayit("uyari", kod=u.kod, seviye=u.seviye, mesaj=u.mesaj, eylem=u.eylem)
+
+    def _telemetri_kaydet(self) -> None:
+        """Kilit ALTINDA: havadayken saniyede bir, yerdeyken yalnız mod değişince."""
+        if self.kaydedici is None:
+            return
+        t = self.telemetri()
+        if not t["havada"] and t["mod"] == self._son_kayitli_mod:
+            return
+        self._son_kayitli_mod = t["mod"]
+        self._kayit("telemetri", **{k: t[k] for k in (
+            "x_m", "y_m", "irtifa_m", "pil_yuzde", "mod", "havada", "hedef", "evden_uzaklik_m", "baglanti_var")})
 
     @staticmethod
     def yanit_json(yanit: YoneticiYaniti) -> dict[str, Any]:
@@ -223,6 +274,7 @@ class Sunucu:
             ayarla = getattr(self.yonetici.arac, "hava_ayarla", None)
             if ayarla:
                 ayarla(hava)  # simülatörün / SITL'in fiziğine de ver
+            self._kayit("senaryo", olay="hava", **dataclasses.asdict(hava))
             self._izle()
         return {"hava": dataclasses.asdict(hava)}
 
@@ -237,6 +289,7 @@ class Sunucu:
             ))
             y.guvenlik.baglam.yasak_bolgeler.append(bolge)
             self._senaryo_notamlari.append(bolge)
+            self._kayit("senaryo", olay="notam_ac", ad=ad, merkez=[istek.x, istek.y], boyut_m=istek.boyut_m)
             self._izle()  # S4 hemen çalışsın
             self._bekleyen_yayinlar.append({"tur": "harita"})
         return {"ad": ad}
@@ -247,6 +300,7 @@ class Sunucu:
                 raise HTTPException(404, "Kapatılacak NOTAM yok.")
             bolge = self._senaryo_notamlari.pop()
             self.yonetici.guvenlik.baglam.yasak_bolgeler.remove(bolge)
+            self._kayit("senaryo", olay="notam_kapat", ad=bolge.ad)
             self._izle()
             self._bekleyen_yayinlar.append({"tur": "harita"})
         return {"ad": bolge.ad}
@@ -257,6 +311,7 @@ class Sunucu:
             if islem is None:
                 raise HTTPException(400, "Bu araçta bağlantı benzetimi yok.")
             islem()
+            self._kayit("senaryo", olay="baglanti", var=var)
             self._izle()
         return {"baglanti_var": var}
 
@@ -266,13 +321,14 @@ class Sunucu:
             if ayarla is None:
                 raise HTTPException(400, "Pil yalnızca basit simülatörde ayarlanabilir.")
             ayarla(yuzde)
+            self._kayit("senaryo", olay="pil", yuzde=yuzde)
             self._izle()
         return {"pil_yuzde": yuzde}
 
     def _izle(self) -> None:
         """Kilit ALTINDA: izleyiciyi hemen çalıştırır, yeni uyarıları yayın kuyruğuna koyar."""
         for u in self.izleyici.kontrol_et(zorla=True):
-            self._bekleyen_yayinlar.append(self.uyari_json(u))
+            self._uyari_ekle(u)
 
     @staticmethod
     def uyari_json(u: Uyari) -> dict[str, Any]:
@@ -293,8 +349,10 @@ class Sunucu:
             with self.kilit:
                 self.yonetici.adim(self.adim_s)
                 for u in self.izleyici.kontrol_et():
-                    self._bekleyen_yayinlar.append(self.uyari_json(u))
+                    self._uyari_ekle(u)
                 sayac += 1
+                if sayac % max(1, round(1.0 / self.adim_s)) == 0:
+                    self._telemetri_kaydet()
                 mesajlar, self._bekleyen_yayinlar = self._bekleyen_yayinlar, []
                 if sayac % self.yayin_her_adim == 0:
                     mesajlar.append(self.telemetri())
@@ -312,6 +370,10 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
             gorev.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await gorev
+        if sunucu.kaydedici is not None:
+            with sunucu.kilit:
+                sunucu._kayit("oturum_sonu", olay_sayisi=len(sunucu.yonetici.olaylar))
+            sunucu.kaydedici.kapat()
 
     app = FastAPI(title="İHA Pilot Asistanı", lifespan=omur)
     app.state.sunucu = sunucu
@@ -385,7 +447,8 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     return app
 
 
-def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "tcp:127.0.0.1:5760") -> Sunucu:
+def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "tcp:127.0.0.1:5760",
+                      kayit: bool = True) -> Sunucu:
     """arac_turu: 'basit' (kendi simülatörümüz) ya da 'sitl' (ArduPilot SITL)."""
     baglam = ornek_baglam()
     guvenlik = GuvenlikKatmani(baglam=baglam)
@@ -417,7 +480,8 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
         anlayici = KomutAnlayici(bulut_istemci, model=bulut_modeli, nokta_adlari=adlar, yedek=yerel)
     else:
         anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=adlar)
-    sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu)
+    sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu,
+                    kaydedici=UcusKaydi() if kayit else None)
     # Isındırma: bilgisayardaki model (doğrudan ya da internet modelinin yedeği) arka planda
     # önceden yüklenir; böylece ilk komut ya da internetsiz ilk komut 30-60 sn beklemez.
     yerel = anlayici if isinstance(anlayici.istemci, OllamaIstemcisi) else anlayici.yedek

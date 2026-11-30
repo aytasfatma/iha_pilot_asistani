@@ -96,8 +96,10 @@ class UcusYoneticisi:
         self.anlayici = anlayici
         self.aktif_gorev: Komut | None = None
         self.bekleyen_gorev: Komut | None = None
-        # Deney kaydı (TASARIM.md parça [9]); A4/A9'da JSONL dosyasına yazılacak.
+        # Deney kaydı (TASARIM.md parça [9]): bellekte tutulur; kaydedici verilirse
+        # her olay ayrıca dosyaya (JSONL) yazılır (iha_asistani.kayit).
         self.olaylar: list[dict[str, Any]] = []
+        self.kaydedici: Any = None
         # Pilota sorulan ve cevabı beklenen soru (ör. "kalk" -> "Kaç metreye kalkayım?").
         self._acik_soru: AcikSoru | None = None
         # "kalk" deyip yükseklik söylenmezse kullanılacak yükseklik (None: sorulur).
@@ -341,3 +343,8 @@ class UcusYoneticisi:
             "kurallar": list(yanit.karar.kodlar) if yanit.karar else [],
             "mesaj": yanit.mesaj,
         })
+        if self.kaydedici is not None:
+            satir = dict(self.olaylar[-1])
+            satir["sonuc"] = satir.pop("tur")  # "tur" satır türü için ayrılmış
+            satir["sim_zaman_s"] = round(satir.pop("zaman_s"), 2)
+            self.kaydedici.yaz("komut", **satir)

@@ -30,17 +30,21 @@ def main() -> None:
                              help="basit: kendi simülatörümüz, sitl: ArduPilot SITL")
     ayristirici.add_argument("--sitl-adresi", default="tcp:127.0.0.1:5760")
     ayristirici.add_argument("--port", type=int, default=8000)
+    ayristirici.add_argument("--kayit-yok", action="store_true",
+                             help="uçuş kaydını dosyaya yazma (varsayılan: kayitlar/ucuslar/ altına yazar)")
     secim = ayristirici.parse_args()
 
     model = "bulut" if secim.model == "bulut" else MODELLER[secim.model]
     try:
-        sunucu = varsayilan_sunucu(model, secim.arac, secim.sitl_adresi)
+        sunucu = varsayilan_sunucu(model, secim.arac, secim.sitl_adresi, kayit=not secim.kayit_yok)
     except BulutAyarHatasi as hata:
         print(f"İnternet modeli ayarlanmamış: {hata}. Bkz. README, 'İnternetteki büyük model'.")
         sys.exit(1)
     app = uygulama_olustur(sunucu)
     gercek_model = sunucu.yonetici.anlayici.model if sunucu.yonetici.anlayici else "-"
     print(f"Pilot ekranı: http://127.0.0.1:{secim.port}  (model: {gercek_model}, araç: {secim.arac})")
+    if sunucu.kaydedici is not None:
+        print(f"Uçuş kaydı: {sunucu.kaydedici.dosya}")
     # Yalnızca bu bilgisayardan erişilir (127.0.0.1).
     uvicorn.run(app, host="127.0.0.1", port=secim.port, log_level="warning")
 

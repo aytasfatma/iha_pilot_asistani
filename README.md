@@ -123,6 +123,25 @@ Bu yüzden drone'a gidecek komuttaki her sayı, yer ve yön pilotun cümlesinde 
 geçiyor mu, kod denetler (sayılar rakamla ya da yazıyla olabilir). Geçmiyorsa komut
 uygulanmaz, pilota sorulur ("Kaç metreye kalkayım?"). Kayıtta `kanit_notu` alanında görünür.
 
+## Uçuş kaydı (deneyler için)
+
+Pilot ekranı her açılışta `kayitlar/ucuslar/` klasörüne yeni bir kayıt dosyası açar
+(ör. `20261130_193000.jsonl`; adı pilot ekranının üst satırında da görünür). Her satır
+bir olaydır:
+
+| tur | İçerik |
+|---|---|
+| `oturum` | model, servis, yedek model, talimat sürümü, model ayarları (sıcaklık, tohum), güvenlik ayarları, kodun git sürümü |
+| `komut` | söylenen cümle, yazılı/sesli (sesliyse tanıma güveni), modelin çıktısı ve süresi, sonuç, kararı veren kurallar, uydurma notu, yerel modele geçiş, kaynak (pilot / izleyici) |
+| `uyari` | sürekli izleyicinin uyarıları (S1–S5) |
+| `senaryo` | deney panelindeki değişiklikler (hava, NOTAM, bağlantı, pil) |
+| `telemetri` | araç havadayken saniyede bir: konum, irtifa, pil, mod |
+| `oturum_sonu` | pilot ekranı düzgün kapatılınca (Ctrl + C) |
+
+Her satır yazıldığı anda diske gider; program çökse bile o ana kadarki kayıt kalır.
+`kayitlar/` klasörü git'e eklenmez (kişisel uçuş verisi). Kaydı kapatmak için
+`--kayit-yok` eklenir. Python'dan okumak için: `iha_asistani.kayit.kayit_oku(dosya)`.
+
 ## Gerçek Ollama ile deneme
 
 Ollama açık olmalı (http://localhost:11434). İlk komut, model ekran kartına

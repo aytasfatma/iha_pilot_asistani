@@ -266,7 +266,7 @@ def test_bulut_modeli_ayarsizsa_acik_hata(monkeypatch):
         monkeypatch.delenv(ad, raising=False)
     monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari", lambda ad: "")
     with pytest.raises(BulutAyarHatasi):
-        varsayilan_sunucu("bulut")
+        varsayilan_sunucu("bulut", kayit=False)
 
 
 def test_bulut_modeli_yerel_yedekle_kurulur(monkeypatch):
@@ -274,7 +274,7 @@ def test_bulut_modeli_yerel_yedekle_kurulur(monkeypatch):
     monkeypatch.setenv("IHA_BULUT_SERVIS", "openai")
     monkeypatch.setenv("IHA_BULUT_MODEL", "bir-model")
     monkeypatch.setenv("IHA_BULUT_ANAHTARI", "test")
-    anlayici = varsayilan_sunucu("bulut").yonetici.anlayici
+    anlayici = varsayilan_sunucu("bulut", kayit=False).yonetici.anlayici
     assert anlayici.model == "bir-model" and anlayici.yedek.model == "qwen2.5:7b"
 
 
