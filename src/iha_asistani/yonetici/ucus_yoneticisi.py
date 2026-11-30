@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
-from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, AnlamaSonucu, KomutAnlayici
+from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, AcikSoru, AnlamaSonucu, KomutAnlayici
 from iha_asistani.arac.arayuz import Arac
 from iha_asistani.arac.basit_simulator import Mod
 from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
@@ -38,6 +38,7 @@ from iha_asistani.komutlar import (
 )
 
 _GOREVLER = (Kalk, Git, EveDon, In)
+ACIK_SORU_OMRU_S = 60.0  # pilot bu süre içinde cevap vermezse soru unutulur
 
 
 class YanitTuru(str, Enum):
@@ -79,6 +80,9 @@ class UcusYoneticisi:
         self.bekleyen_gorev: Komut | None = None
         # Deney kaydı (TASARIM.md parça [9]); A4/A9'da JSONL dosyasına yazılacak.
         self.olaylar: list[dict[str, Any]] = []
+        # Pilota sorulan ve cevabı beklenen soru (ör. "kalk" -> "Kaç metreye kalkayım?").
+        self._acik_soru: AcikSoru | None = None
+        self._acik_soru_zamani_s = 0.0
 
     # ---------------------------------------------------------------- girişler
 
@@ -86,10 +90,20 @@ class UcusYoneticisi:
         """Pilotun cümlesini anlar ve işler."""
         if self.anlayici is None:
             raise RuntimeError("Komut anlayıcı verilmedi.")
-        return self.anlasilmis_metni_isle(metin, self.anlayici.anla(metin, self.arac.durum))
+        onceki = self.acik_soru()
+        return self.anlasilmis_metni_isle(metin, self.anlayici.anla(metin, self.arac.durum, onceki), onceki=onceki)
+
+    def acik_soru(self) -> AcikSoru | None:
+        """Cevabı beklenen soru; 60 saniyeden eskiyse unutulur."""
+        if self._acik_soru is None:
+            return None
+        if self.arac.durum.zaman_s - self._acik_soru_zamani_s > ACIK_SORU_OMRU_S:
+            self._acik_soru = None
+        return self._acik_soru
 
     def anlasilmis_metni_isle(
-        self, metin: str, anlama: AnlamaSonucu, giris: dict[str, Any] | None = None
+        self, metin: str, anlama: AnlamaSonucu, giris: dict[str, Any] | None = None,
+        onceki: AcikSoru | None = None,
     ) -> YoneticiYaniti:
         """Önceden anlaşılmış cümleyi işler.
 
@@ -103,6 +117,13 @@ class UcusYoneticisi:
             yanit = YoneticiYaniti(YanitTuru.ANLASILAMADI, anlama.mesaj or ANLASILAMADI)
         else:
             yanit = self._komutu_isle(anlama.komut)
+        if yanit.tur == YanitTuru.SORU:
+            # Soru üst üste sorulursa cümleler birikir: "kalk" + "hmm" -> "kalk hmm".
+            cumle = f"{onceki.cumle} {metin}" if onceki is not None else metin
+            self._acik_soru = AcikSoru(cumle=cumle, soru=yanit.mesaj)
+            self._acik_soru_zamani_s = self.arac.durum.zaman_s
+        else:
+            self._acik_soru = None
         self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti,
                      giris=giris or {"tur": "yazi"},
                      anlama_ek={"kanit_notu": anlama.kanit_notu, "yedege_gecildi": anlama.yedege_gecildi,

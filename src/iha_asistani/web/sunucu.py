@@ -148,7 +148,24 @@ class Sunucu:
             "guvenli_inis_noktalari": [[n.x, n.y] for n in baglam.guvenli_inis_noktalari],
             "arac": self.arac_turu,
             "model": self.yonetici.anlayici.model if self.yonetici.anlayici else None,
+            "model_servisi": self._model_servisi(),
         }
+
+    def _model_servisi(self) -> str | None:
+        """Modelin çalıştığı yer: 'Groq', 'OpenAI', ... ya da 'bilgisayar (Ollama)'."""
+        anlayici = self.yonetici.anlayici
+        if anlayici is None:
+            return None
+        adres = getattr(anlayici.istemci, "adres", "")
+        if "groq" in adres:
+            return "Groq"
+        if "openai.com" in adres:
+            return "OpenAI"
+        if "nvidia" in adres:
+            return "NVIDIA"
+        if "11434" in adres or "localhost" in adres or "127.0.0.1" in adres:
+            return "bilgisayar (Ollama)"
+        return adres or None
 
     @staticmethod
     def yanit_json(yanit: YoneticiYaniti) -> dict[str, Any]:
@@ -169,9 +186,10 @@ class Sunucu:
             raise HTTPException(503, "Dil modeli ayarlanmadı.")
         with self.kilit:
             durum = self.yonetici.arac.durum
-        anlama = anlayici.anla(metin, durum)  # yavaş olabilir: kilitsiz
+            onceki = self.yonetici.acik_soru()
+        anlama = anlayici.anla(metin, durum, onceki)  # yavaş olabilir: kilitsiz
         with self.kilit:
-            yanit = self.yonetici.anlasilmis_metni_isle(metin, anlama, giris)
+            yanit = self.yonetici.anlasilmis_metni_isle(metin, anlama, giris, onceki=onceki)
         sonuc = self.yanit_json(yanit)
         sonuc["model_sure_s"] = round(anlama.sure_s, 2)
         sonuc["model"] = anlama.model

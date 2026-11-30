@@ -479,7 +479,8 @@ window.addEventListener("resize", boyutla);
 
 (async function baslat() {
   durum.harita = await (await fetch("/api/harita")).json();
-  $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}` : "Model yok")
+  const servis = durum.harita.model_servisi ? ` (${durum.harita.model_servisi})` : "";
+  $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}${servis}` : "Model yok")
     + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`;
   boyutla();
   telemetriBaglan();

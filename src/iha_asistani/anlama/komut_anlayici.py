@@ -112,6 +112,14 @@ Sadece kalıba uyan JSON yaz."""
 
 
 @dataclass(frozen=True)
+class AcikSoru:
+    """Sistemin pilota sorduğu ve cevabını beklediği soru."""
+
+    cumle: str   # soruya yol açan pilot cümlesi (ör. "kalk")
+    soru: str    # sorulan soru (ör. "Kaç metreye kalkayım?")
+
+
+@dataclass(frozen=True)
 class AnlamaSonucu:
     komut: Komut | None
     mesaj: str            # pilota gösterilecek kısa açıklama
@@ -305,26 +313,42 @@ class KomutAnlayici:
         kalip["properties"]["nokta_adi"] = {"type": "string", "enum": list(self.nokta_adlari)}
         return kalip
 
-    def istem_olustur(self, metin: str, arac: AracDurumu) -> list[dict[str, str]]:
+    def istem_olustur(
+        self, metin: str, arac: AracDurumu, onceki: AcikSoru | None = None
+    ) -> list[dict[str, str]]:
         sistem = SISTEM_ISTEMI.format(
             biraz=f"{BIRAZ_M:.0f}",
             noktalar=", ".join(self.nokta_adlari) if self.nokta_adlari else "(yok)",
             durum=_durum_ozeti(arac),
         )
-        return [{"role": "system", "content": sistem}, {"role": "user", "content": metin}]
+        mesajlar = [{"role": "system", "content": sistem}]
+        if onceki is not None:
+            # Sistem az önce pilota soru sordu: yeni cümle büyük ihtimalle o sorunun cevabı.
+            mesajlar += [
+                {"role": "user", "content": onceki.cumle},
+                {"role": "assistant", "content": json.dumps({"eylem": "netlestir", "soru": onceki.soru},
+                                                            ensure_ascii=False)},
+                {"role": "user", "content": metin + "\n(Bu, sorduğun soruya cevap olabilir: öyleyse önceki "
+                                                    "cümleyle birlikte anla. Yeni bir komutsa yalnız onu uygula.)"},
+            ]
+        else:
+            mesajlar.append({"role": "user", "content": metin})
+        return mesajlar
 
-    def anla(self, metin: str, arac: AracDurumu) -> AnlamaSonucu:
+    def anla(self, metin: str, arac: AracDurumu, onceki: AcikSoru | None = None) -> AnlamaSonucu:
+        """onceki: sistemin az önce sorduğu soru ve sorulan cümle (soru-cevap akışı için)."""
         if not metin or not metin.strip():
             return AnlamaSonucu(None, ANLASILAMADI, self.model, 0.0, None)
 
         baslangic = time.perf_counter()
         try:
             ham = self.istemci.sohbet(
-                self.model, self.istem_olustur(metin.strip(), arac), self.kalip(), dict(MODEL_SECENEKLERI)
+                self.model, self.istem_olustur(metin.strip(), arac, onceki), self.kalip(),
+                dict(MODEL_SECENEKLERI),
             )
         except DilModeliHatasi as hata:
             if self.yedek is not None:
-                sonuc = self.yedek.anla(metin, arac)
+                sonuc = self.yedek.anla(metin, arac, onceki)
                 return replace(sonuc, yedege_gecildi=True, yedek_nedeni=str(hata),
                                mesaj=f"{hata} Yerel modele ({self.yedek.model}) geçildi. {sonuc.mesaj}")
             sure = time.perf_counter() - baslangic
@@ -338,7 +362,9 @@ class KomutAnlayici:
             return AnlamaSonucu(None, ANLASILAMADI, self.model, sure, ham)
 
         if self.kanit_denetimi:
-            neden = kanit_denetle(metin, komut, veri)
+            # Soru-cevapta kanıt iki cümlenin toplamında aranır: "kalk" + "40".
+            kaynak = f"{onceki.cumle} {metin}" if onceki is not None else metin
+            neden = kanit_denetle(kaynak, komut, veri)
             if (neden is not None and not arac.havada and komut.eylem in _HAVADA_GEREKEN
                     and not neden.startswith("cümlede yalnız sayı")):
                 # Araç yerdeyken eksik bir hareket komutu: önce "kaç metre / nereye" diye sormak

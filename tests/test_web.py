@@ -275,3 +275,19 @@ def test_bulut_modeli_yerel_yedekle_kurulur(monkeypatch):
     monkeypatch.setenv("IHA_BULUT_ANAHTARI", "test")
     anlayici = varsayilan_sunucu("bulut").yonetici.anlayici
     assert anlayici.model == "bir-model" and anlayici.yedek.model == "qwen2.5:7b"
+
+
+def test_harita_model_servisini_soyler(istemci_ve_sunucu):
+    istemci, sunucu = istemci_ve_sunucu
+    for adres, beklenen in (("https://api.groq.com/openai/v1", "Groq"),
+                            ("http://localhost:11434", "bilgisayar (Ollama)")):
+        sunucu.yonetici.anlayici.istemci.adres = adres
+        assert istemci.get("/api/harita").json()["model_servisi"] == beklenen
+
+
+def test_web_soru_cevap_akisi():
+    sunucu = sunucu_kur({"eylem": "netlestir", "soru": "Kaç metreye kalkayım?"}, {"eylem": "kalk", "irtifa_m": 40})
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        assert istemci.post("/api/komut", json={"metin": "kalk"}).json()["tur"] == "soru"
+        y = istemci.post("/api/komut", json={"metin": "40"}).json()
+    assert y["tur"] == "uygulandi" and y["mesaj"] == "40 metreye kalkılıyor."
