@@ -125,20 +125,21 @@ def test_kanit_denetle_dogrudan():
 # ------------------------------------------------- yerel modele geçiş
 
 def test_internet_modeline_ulasilamazsa_yerel_modele_gecer():
-    yerel = KomutAnlayici(SahteIstemci({"eylem": "dur"}), model="qwen2.5:7b")
+    # "dur" gibi acil sözler modele hiç gitmez (hızlı yol); bu yüzden "pil ne kadar".
+    yerel = KomutAnlayici(SahteIstemci({"eylem": "durum"}), model="qwen2.5:7b")
     bulut = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeline ulaşılamadı.")),
                           model="buyuk-model", yedek=yerel)
-    s = bulut.anla("dur", HAVADA)
-    assert s.komut is not None and s.komut.eylem == "dur"
+    s = bulut.anla("pil ne kadar", HAVADA)
+    assert s.komut is not None and s.komut.eylem == "durum"
     assert s.yedege_gecildi and s.model == "qwen2.5:7b"
     assert "Yerel modele (qwen2.5:7b) geçildi" in s.mesaj
 
 
 def test_yerel_modele_gecis_nedeni_saklanir():
-    yerel = KomutAnlayici(SahteIstemci({"eylem": "dur"}), model="qwen2.5:7b")
+    yerel = KomutAnlayici(SahteIstemci({"eylem": "durum"}), model="qwen2.5:7b")
     bulut = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeli isteği engelledi (HTTP 403).")),
                           model="buyuk", yedek=yerel)
-    assert bulut.anla("dur", HAVADA).yedek_nedeni == "İnternet modeli isteği engelledi (HTTP 403)."
+    assert bulut.anla("pil ne kadar", HAVADA).yedek_nedeni == "İnternet modeli isteği engelledi (HTTP 403)."
 
 
 def test_virgulle_iki_sayi_uydurma_sayilmaz():
@@ -147,15 +148,15 @@ def test_virgulle_iki_sayi_uydurma_sayilmaz():
 
 
 def test_yedek_yoksa_anlasilamadi():
-    s = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeline ulaşılamadı.")), model="m").anla("dur", HAVADA)
+    s = KomutAnlayici(SahteIstemci(DilModeliHatasi("İnternet modeline ulaşılamadı.")), model="m").anla("pil ne kadar", HAVADA)
     assert s.komut is None and s.baglanti_hatasi and not s.yedege_gecildi
 
 
 def test_internet_modeli_calisirken_yerel_model_cagrilmaz():
-    yerel_istemci = SahteIstemci({"eylem": "dur"})
-    bulut = KomutAnlayici(SahteIstemci({"eylem": "dur"}), model="buyuk",
+    yerel_istemci = SahteIstemci({"eylem": "durum"})
+    bulut = KomutAnlayici(SahteIstemci({"eylem": "durum"}), model="buyuk",
                           yedek=KomutAnlayici(yerel_istemci))
-    assert bulut.anla("dur", HAVADA).model == "buyuk" and yerel_istemci.cagri == 0
+    assert bulut.anla("pil ne kadar", HAVADA).model == "buyuk" and yerel_istemci.cagri == 0
 
 
 # ------------------------------------------- internet modeli istemcisi (HTTP)

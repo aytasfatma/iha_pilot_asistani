@@ -233,7 +233,7 @@ function yanitYaz(y, yerTutucu) {
     y.kurallar.length ? y.kurallar.join(", ") : null,
     y.kanit_notu ? `uydurma yakalandı: ${y.kanit_notu}` : null,
     y.yedege_gecildi ? `internet modeli kullanılamadı: ${y.yedek_nedeni || "?"} → yerel model (${y.model})` : null,
-    y.model_sure_s != null ? `${y.model_sure_s.toFixed(1)} sn` : null,
+    y.hizli_yol ? "acil komut: model beklenmedi" : (y.model_sure_s != null ? `${y.model_sure_s.toFixed(1)} sn` : null),
   ].filter(Boolean).join(" · ");
   const satir = satirOlustur(y.tur, "Asistan:", y.mesaj, ek, y.alternatif);
   if (y.oneri_var) {

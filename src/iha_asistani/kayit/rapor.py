@@ -35,7 +35,8 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
     oturum = next((s for s in satirlar if s.get("tur") == "oturum"), {})
     komutlar = [s for s in satirlar if s.get("tur") == "komut"]
     pilot = [k for k in komutlar if k.get("kaynak") == "pilot"]
-    metinli = [k for k in pilot if k.get("metin") and k.get("model_sure_s") is not None]
+    # Model süresi istatistiğine hızlı yoldan geçen acil komutlar katılmaz (model çağrılmadı).
+    metinli = [k for k in pilot if k.get("metin") and k.get("model_sure_s") is not None and not k.get("hizli_yol")]
     telemetri = [s for s in satirlar if s.get("tur") == "telemetri"]
     havada = [t for t in telemetri if t.get("havada")]
 
@@ -74,6 +75,7 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
             "dugme": sum(1 for k in pilot if not k.get("metin")),
             "uydurma_yakalanan": sum(1 for k in pilot if k.get("kanit_notu")),
             "yerel_modele_gecis": sum(1 for k in pilot if k.get("yedege_gecildi")),
+            "hizli_yol": sum(1 for k in pilot if k.get("hizli_yol")),
             "model_sure_ortanca_s": _ortanca([k["model_sure_s"] for k in metinli]),
             "model_sure_en_uzun_s": round(max((k["model_sure_s"] for k in metinli), default=0), 2) or None,
             "kurallar": dict(sorted(kurallar.items(), key=lambda x: int(x[0][1:]))),
@@ -111,6 +113,7 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
                 "model_sure_s": s.get("model_sure_s"),
                 "kanit_notu": s.get("kanit_notu"),
                 "yedege_gecildi": s.get("yedege_gecildi"),
+                "hizli_yol": s.get("hizli_yol"),
                 "kod": s.get("kod"),
                 "seviye": s.get("seviye"),
             }

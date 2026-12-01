@@ -39,3 +39,22 @@ iyimser olabilir; asıl başarı D1'de ölçülecek.
 
 Örnek eklemek jeton sayısını azaltmadı (Groq'un ücretsiz sınırı dakikada 8.000 jeton, yani
 dakikada yaklaşık 7 komut). Sınır dolarsa sistem yerel Qwen'e geçer.
+
+## Acil komutlar için hızlı yol (1 Aralık 2026)
+
+Cümle yalnız bir acil komuttan oluşuyorsa model çağrılmaz, komut doğrudan güvenlik
+katmanına gider. Örnekler: "dur", "hemen in!", "eve dön", "iptal et", "dur dur dur".
+Başka bir şey içeren her cümle ("dur sonra parka git", "10 metre in", "durum ne") yine
+modele gider. Kod: `acil_komut()` (`anlama/komut_anlayici.py`), testler: `tests/test_hizli_yol.py`.
+
+| | Anlama süresi | 5 m/s hızda bu sürede alınan yol |
+|---|---|---|
+| Qwen 2.5 7B (geliştirme setindeki acil cümleler, 30 Kasım) | 4,4–6,6 sn | 22–33 m |
+| Groq gpt-oss-120b (aynı cümleler) | 0,6–1,1 sn | 3–6 m |
+| Hızlı yol (1.000 deneme, bu bilgisayar) | ortanca 0,008 ms, en uzun 0,3 ms | ≈ 0 m |
+
+Not: Süreler yalnız anlama süresidir. Sesin yazıya çevrilmesi ve ağ gecikmesi dahil
+değildir. Hızlı yolun söz listesi geliştirme seti görülerek yazıldı. Bu yüzden ne kadar
+acil cümle yakaladığı D1 test setiyle ayrıca ölçülmelidir. Raporda hızlı yoldan geçen
+komutlar sayılır ve model süresi istatistiğine katılmaz.
+

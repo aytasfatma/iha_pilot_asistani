@@ -313,6 +313,7 @@ class Sunucu:
         sonuc["kanit_notu"] = anlama.kanit_notu
         sonuc["yedege_gecildi"] = anlama.yedege_gecildi
         sonuc["yedek_nedeni"] = anlama.yedek_nedeni
+        sonuc["hizli_yol"] = anlama.hizli_yol
         return sonuc
 
     def dogrudan_isle(self, veri: dict[str, Any]) -> dict[str, Any]:

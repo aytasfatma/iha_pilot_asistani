@@ -199,7 +199,8 @@ class UcusYoneticisi:
                      giris=giris or {"tur": "yazi"},
                      anlama_ek={"kanit_notu": anlama.kanit_notu, "yedege_gecildi": anlama.yedege_gecildi,
                                 "yedek_nedeni": anlama.yedek_nedeni,
-                                "varsayilan_kullanildi": anlama.varsayilan_kullanildi})
+                                "varsayilan_kullanildi": anlama.varsayilan_kullanildi,
+                                "hizli_yol": anlama.hizli_yol})
         return yanit
 
     def komut_isle(self, komut: Komut) -> YoneticiYaniti:

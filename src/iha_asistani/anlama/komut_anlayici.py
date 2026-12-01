@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.komutlar import EYLEMLER, Kalk, Komut, Netlestir, Yuksel, komutu_coz
+from iha_asistani.komutlar import EYLEMLER, Dur, EveDon, In, Iptal, Kalk, Komut, Netlestir, Yuksel, komutu_coz
 
 MODELLER: dict[str, str] = {
     "qwen": "qwen2.5:7b",   # varsayılan
@@ -140,6 +140,7 @@ class AnlamaSonucu:
     yedege_gecildi: bool = False    # internet modeli yerine yerel model kullanıldı
     yedek_nedeni: str | None = None  # internet modeline neden ulaşılamadı
     varsayilan_kullanildi: bool = False  # yükseklik söylenmedi, varsayılan kalkış yüksekliği kullanıldı
+    hizli_yol: bool = False         # acil komut: model çağrılmadı (bkz. acil_komut)
 
     @property
     def basarili(self) -> bool:
@@ -279,6 +280,36 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
     return None
 
 
+# Acil komutlar için hızlı yol: cümle YALNIZ bunlardan biriyse model çağrılmaz.
+# Sözler sadeleştirilmiş biçimdedir (_sade): Türkçe harfsiz, küçük harf.
+_ACIL_SOZLER: dict[str, type[Komut]] = {
+    **dict.fromkeys(("dur", "durdur", "stop", "oldugun yerde dur", "yerinde dur", "orada dur"), Dur),
+    **dict.fromkeys(("in", "inis yap", "oldugun yere in", "yere in", "inis"), In),
+    **dict.fromkeys(("eve don", "eve geri don", "eve gel", "eve geri gel"), EveDon),
+    **dict.fromkeys(("iptal", "iptal et", "gorevi iptal et", "vazgec"), Iptal),
+}
+# Acil sözün önüne ya da arkasına eklenebilen, anlamı değiştirmeyen sözler.
+_ACIL_DOLGU = frozenset(("hemen", "acil", "acilen", "simdi", "lutfen", "hadi", "derhal", "cabuk"))
+
+
+def acil_komut(metin: str) -> Komut | None:
+    """Cümle tek başına bir acil komutsa ("dur", "hemen in!", "dur dur dur") onu döner.
+
+    Model 1–7 saniye sürebilir; acil durumda bu çok uzun (5 m/s'de 5–35 m yol).
+    Yalnız kesin cümleler kısa yoldan geçer: "dur sonra parka git", "10 metre in" gibi
+    başka bir şey içeren her cümle None döner ve normal yoldan (modelle) anlaşılır.
+    Komut yine güvenlik katmanından geçer; hızlı yol yalnız anlamayı atlar.
+    """
+    sade = _sade(metin).replace(".", " ").replace(",", " ")  # "Dur!" / "dur." / "dur, dur"
+    kelimeler = [k for k in sade.split() if k not in _ACIL_DOLGU]
+    tekil: list[str] = []
+    for k in kelimeler:                 # "dur dur dur" -> "dur"
+        if not tekil or tekil[-1] != k:
+            tekil.append(k)
+    sinif = _ACIL_SOZLER.get(" ".join(tekil))
+    return sinif() if sinif is not None else None
+
+
 def kalkis_niyeti(metin: str) -> bool:
     """Cümlede açıkça kalkış isteniyor mu? ("kalk", "kalkış", "havalan")
 
@@ -376,6 +407,10 @@ class KomutAnlayici:
             return AnlamaSonucu(None, ANLASILAMADI, self.model, 0.0, None)
 
         baslangic = time.perf_counter()
+        acil = acil_komut(metin)
+        if acil is not None:
+            return AnlamaSonucu(acil, "Acil komut: model beklenmeden uygulandı.", "hızlı yol",
+                                time.perf_counter() - baslangic, None, hizli_yol=True)
         try:
             ham = self.istemci.sohbet(
                 self.model, self.istem_olustur(metin.strip(), arac, onceki, varsayilan_kalkis_m), self.kalip(),

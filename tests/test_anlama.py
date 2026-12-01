@@ -83,10 +83,11 @@ def test_bilinen_yerler_varsa_nokta_adi_yalnizca_onlardan_biri_olabilir():
 
 
 def test_istemde_arac_durumu_ve_noktalar_var():
-    _, istemci = anla({"eylem": "dur"}, metin="dur", nokta_adlari=["kule", "otopark"])
+    # "dur" gibi acil sözler modele gitmez (hızlı yol); burada model çağrılan bir cümle gerekir.
+    _, istemci = anla({"eylem": "durum"}, metin="pil ne kadar", nokta_adlari=["kule", "otopark"])
     sistem = istemci.cagrilar[0]["mesajlar"][0]["content"]
     assert "kule, otopark" in sistem and "havada" in sistem and "irtifa 30 m" in sistem
-    assert istemci.cagrilar[0]["mesajlar"][1] == {"role": "user", "content": "dur"}
+    assert istemci.cagrilar[0]["mesajlar"][1] == {"role": "user", "content": "pil ne kadar"}
 
 
 # --------------------------------------------------------- başarılı anlama

@@ -302,6 +302,7 @@ function olaylarYaz(r) {
     const mesaj = el("td", {}, o.mesaj || "");
     if (o.kanit_notu) mesaj.append(el("span", { sinif: "not" }, `uydurma yakalandı: ${o.kanit_notu}`));
     if (o.yedege_gecildi) mesaj.append(el("span", { sinif: "not" }, "internet modeli kullanılamadı → yerel model"));
+    if (o.hizli_yol) mesaj.append(el("span", { sinif: "not" }, "acil komut: model beklenmedi"));
     return el("tr", {},
       el("td", { sinif: "sayi" }, o.t == null ? "—" : `${sayi(o.t, 1)} sn`),
       el("td", {}, kaynakAdi(o)),
