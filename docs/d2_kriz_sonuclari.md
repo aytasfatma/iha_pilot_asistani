@@ -56,9 +56,52 @@ Testler: `tests/test_izleyici.py` (üç yeni S4 testi) ve `tests/test_d2_olcum.p
 olan dört tohum). Bu testlerin eski kodda başarısız olduğu ayrıca doğrulandı.
 Sonuç: 92/100'den 100/100'e çıktı.
 
+## ArduPilot SITL ile (1 Aralık 2026, n = 5)
+
+Araç: `araclar/d2_sitl_olc.py` (aynı senaryolar, aynı ölçütler).
+Ham sonuç: `kayitlar/d2_sitl_20261201_173606_n5_t1.json`.
+
+- **Ortam:** ArduCopter 4.5.7 SITL. Zaman gerçek zamanlı akar. Otopilot senkronu (O1–O3) açık,
+  yeni NOTAM açılınca otopilot çiti de yeniden yazılır.
+- **Her deneme öncesi:** Ev konumu otopilota yazılıp kilitlenir (`MAV_CMD_DO_SET_HOME`), pil
+  %100'e getirilir (`MAV_CMD_BATTERY_RESET`).
+- **Pil senaryoları (S1, S2) yok:** SITL'de pil yüzdesi deney sırasında istenen değere
+  getirilemiyor.
+- Bir deneme 1–3 dakika sürdüğü için senaryo başına 5 deneme yapıldı.
+
+| Senaryo | Doğru tepki | Güvenli son | Uyarı süresi (ortanca / en uzun) | Eylem süresi (ortanca / en uzun) |
+|---|---|---|---|---|
+| Rüzgâr 26 kt | 5/5 | 5/5 | 0,4 / 0,6 sn | 0,4 / 0,7 sn |
+| Fırtına 30 kt | 5/5 | 5/5 | 0,3 / 0,9 sn | 0,4 / 0,9 sn |
+| Görüş 500 m | 5/5 | 5/5 | 0,4 / 0,9 sn | 0,5 / 0,9 sn |
+| Aracın üstünde NOTAM | 5/5 | **4/5** | 0,5 / 0,8 sn | 1,6 / 2,4 sn |
+| Rotanın üstünde NOTAM | 5/5 | **0/5** | 0,2 / 0,4 sn | 0,2 / 0,4 sn |
+| Bağlantı kopar | 5/5 | 5/5 | 0,2 / 0,6 sn | 5,0 / 5,1 sn |
+
+Uygulama her krizde doğru ve 1 sn içinde tepki verdi. Gerçek otopilotla şu üç şey görüldü.
+Bunlar basit simülatörde görünmemişti.
+
+1. **Rotada NOTAM: araç frenlerken bölgeye girdi (5/5).** Uygulama aracı 0,2–0,4 sn içinde
+   durdurdu. Ama araç bölgenin **6–17 m içine** kayarak durdu. Otopilot "Fence Breached" deyip
+   RTL'ye geçti, yani ikinci katman devreye girdi.
+   Sebep: ArduCopter varsayılan olarak **10 m/s** ile uçuyor (`WPNAV_SPEED` = 1000 cm/s).
+   Uygulamanın pil, rüzgâr ve fren hesapları ise **5 m/s** varsayıyor (`seyir_hizi_m_s`).
+   Basit simülatör 5 m/s ile gidip anında durduğu için bu fark orada görünmedi.
+   Önerilen düzeltme: Senkron `WPNAV_SPEED`'i uygulamanın seyir hızına (500 cm/s) eşitlesin.
+2. **Aracın üstünde NOTAM: bir denemede araç bölgenin içinde yere indi (1/5).** Diğer
+   dördünde uygulama aracı bölgeden çıkardı. Her beş denemede de otopilot, çit yüklenince
+   "Fence Breached" dedi. Başarısız denemede otopilot mesajlarında "SIM Hit ground" görüldü,
+   yani araç içeride yere indi. Uygulamanın çıkış komutu ile otopilotun çit tepkisinin
+   çakışmasından şüpheleniliyor, ama sebep henüz doğrulanmadı. Ayrıca incelenmeli.
+3. **"Eve dön" bazen parka gidiyor.** Rüzgâr ve görüş senaryolarında araç 10 denemenin 6'sında
+   evde değil, güvenli iniş noktasına (park, (-135, 116)) indi. Sebep: O2 güvenli iniş
+   noktalarını otopilota toplanma (rally) noktası olarak yazıyor. ArduCopter RTL'de eve ya da
+   en yakın toplanma noktasına gidiyor. Güvenli bir davranış, ama pilota "eve dönülüyor"
+   deniyor. Mesaj ya da ayar ileride uyumlu hâle getirilmeli.
+
 ## Sınırlılıklar
 
-- Bu ölçüm basit simülatörle yapıldı. ArduPilot SITL ile aynı senaryolar ayrıca koşulmalıdır.
-  Gerçek zamanlı çalıştığı için yavaştır, daha az deneme yapılabilir.
+- Basit simülatörde senaryo başına 100, SITL'de 5 deneme yapıldı. SITL sonuçları az denemeye
+  dayanır.
 - Senaryolar tasarım kurallarına göre seçildi. Ölçüm, sistemin tasarlandığı gibi davranıp
   davranmadığını ve tepki süresini gösterir. Öngörülmemiş krizleri kapsamaz.
