@@ -82,6 +82,7 @@ main {
 .l-ev { background: var(--yesil); }
 .l-sinir { border: 1px dashed var(--soluk); }
 .l-yasak { background: rgba(248, 81, 73, 0.45); }
+.l-kalabalik { background: rgba(240, 136, 62, 0.5); }
 .l-nokta { background: var(--mor); border-radius: 50% !important; }
 .l-arac { background: var(--mavi); }
 .l-inis { border: 2px solid var(--yesil); border-radius: 50% !important; }
@@ -231,6 +232,8 @@ a.rozet.baglanti:hover { border-color: var(--mavi); }
 }
 .harita-etiket::before { display: none; }
 .harita-etiket.yasak { color: #ffb3ad; }
+.harita-etiket.kalabalik { color: #ffc58f; }
+.hava-sahasi-notu { margin: 0; font-size: 12px; color: var(--soluk, #8b9bab); }
 .harita-ev {
   background: #3fb950; color: #0b1219; font: bold 11px system-ui; text-align: center;
   line-height: 16px; border-radius: 3px;

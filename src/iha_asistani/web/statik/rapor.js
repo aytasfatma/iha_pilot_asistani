@@ -115,9 +115,10 @@ function rotaCiz(r) {
   alan.append(izgara);
   alan.append(svg("circle", { cx: px(0), cy: py(0), r: (H.ev_yaricapi_m || 500) * o, fill: "none", stroke: "var(--soluk)", "stroke-dasharray": "6 6" }));
 
-  const bolge = (koseler, ad, kesikli) => {
+  const bolge = (koseler, ad, kesikli, kalabalik) => {
     const nokta = koseler.map(([x, y]) => `${px(x)},${py(y)}`).join(" ");
-    const p = svg("polygon", { points: nokta, fill: "var(--yasak)", stroke: "var(--durum-kritik)", "stroke-width": 1.5 });
+    const p = svg("polygon", { points: nokta, fill: kalabalik ? "var(--kalabalik)" : "var(--yasak)",
+      stroke: kalabalik ? "var(--kalabalik-kenar)" : "var(--durum-kritik)", "stroke-width": 1.5 });
     if (kesikli) p.setAttribute("stroke-dasharray", "5 4");
     const mx = koseler.reduce((t, k) => t + k[0], 0) / koseler.length;
     const my = koseler.reduce((t, k) => t + k[1], 0) / koseler.length;
@@ -125,7 +126,7 @@ function rotaCiz(r) {
     t.textContent = ad;
     alan.append(p, t);
   };
-  for (const b of H.yasak_bolgeler) bolge(b.koseler, b.ad, false);
+  for (const b of H.yasak_bolgeler) bolge(b.koseler, b.ad, false, b.tur === "kalabalik");
   for (const n of H.senaryo_notamlari) {
     if (!n.merkez) continue;
     const [x, y] = n.merkez, h = (n.boyut_m || 150) / 2;
@@ -187,6 +188,7 @@ function rotaCiz(r) {
     lejantOgesi("var(--seri)", "Rota"),
     lejantOgesi("var(--durum-iyi)", "Ev (H) / güvenli iniş (halka)"),
     lejantOgesi("var(--yasak)", "Yasak bölge (kesikli: deneyde açılan NOTAM)", "var(--durum-kritik)"),
+    lejantOgesi("var(--kalabalik)", "Kalabalık alan (Madde 15)", "var(--kalabalik-kenar)"),
     lejantOgesi("var(--nokta)", "Bilinen yer"),
     ...uyariLejanti(),
   );

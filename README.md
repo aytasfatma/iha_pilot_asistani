@@ -24,6 +24,7 @@ src/iha_asistani/
     web/                     Pilot ekranı (FastAPI + WebSocket, statik/ içinde sayfa)
 araclar/sitl_baslat.sh       ArduPilot SITL'i WSL'de başlatır
 docs/otopilot_ayarlari.md    Otopilot ayarları, kaynakları ve SITL gözlemleri
+docs/mevzuat_uyumu.md        SHT-İHA 2026 ile sistemin karşılaştırması, İHATTYS bulgusu
 araclar/pilot_ekrani.py      Pilot ekranını başlatır
 araclar/canli_deneme.py      Gerçek Ollama ile küçük deneme
 tests/                       Birim testleri (gerçek Ollama'ya bağlanmaz)

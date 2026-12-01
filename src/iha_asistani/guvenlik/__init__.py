@@ -12,6 +12,7 @@ from iha_asistani.guvenlik.kurallar import (
     Karar,
     YasakBolge,
 )
+from iha_asistani.guvenlik.kurallar import KALABALIK, YASAK
 
 __all__ = [
     "Bina",
@@ -22,6 +23,8 @@ __all__ = [
     "GuvenlikKatmani",
     "HavaDurumu",
     "Ihlal",
+    "KALABALIK",
     "Karar",
+    "YASAK",
     "YasakBolge",
 ]

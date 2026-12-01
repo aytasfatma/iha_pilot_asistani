@@ -68,16 +68,43 @@ class GuvenlikAyarlari:
     s1_hatirlatma_araligi_s: float = 30.0  # S1: pilot eve dönüşü durdurursa hatırlatma sıklığı
 
 
+YASAK = "yasak"
+KALABALIK = "kalabalik"
+
+
 @dataclass(frozen=True)
 class YasakBolge:
-    """Uçulamaz alan (havaalanı, askeri bölge, NOTAM...). Köşeler sırayla verilir."""
+    """Uçulamaz alan (havaalanı, askeri bölge, NOTAM...). Köşeler sırayla verilir.
+
+    tur:
+      "yasak"     : uçuşa kapalı alan (G3/G4).
+      "kalabalik" : kalabalık insan grubunun bulunduğu alan. SHT-İHA 2026 Madde 15'e göre
+                    kalabalık ve insan üstü uçuş yalnız P2 lisansıyla yapılır; sistem P0
+                    (amatör) pilot varsayar, bu yüzden bu alanlar da girilmez sayılır.
+    kaynak: bölgenin nereden geldiği (ör. "örnek (deney)", "OpenStreetMap"). Haritada gösterilir.
+    """
 
     ad: str
     kose_noktalari: tuple[Nokta, ...]
+    tur: str = YASAK
+    kaynak: str = ""
 
     @classmethod
-    def daire(cls, ad: str, merkez: Nokta, yaricap_m: float) -> "YasakBolge":
-        return cls(ad=ad, kose_noktalari=daire_cokgeni(merkez, yaricap_m))
+    def daire(cls, ad: str, merkez: Nokta, yaricap_m: float, **ek) -> "YasakBolge":
+        return cls(ad=ad, kose_noktalari=daire_cokgeni(merkez, yaricap_m), **ek)
+
+    def tanim(self, ek: str = "") -> str:
+        """Mesajlardaki ad, Türkçe ekiyle: ek "in" -> "X yasak bölgesinin" / "X kalabalık alanının",
+        ek "den" -> "X yasak bölgesinden" / "X kalabalık alanından"."""
+        if self.tur == KALABALIK:
+            return f"{self.ad} kalabalık alanı" + {"": "", "in": "nın", "den": "ndan"}[ek]
+        return f"{self.ad} yasak bölgesi" + {"": "", "in": "nin", "den": "nden"}[ek]
+
+    def gerekce(self) -> str:
+        """Kalabalık alanlarda mesaja eklenen yasal dayanak."""
+        if self.tur == KALABALIK:
+            return " Kalabalık üstü uçuş P2 lisansı ister (SHT-İHA 2026, Madde 15)."
+        return ""
 
     def merkez(self) -> Nokta:
         n = len(self.kose_noktalari)
@@ -360,7 +387,7 @@ class GuvenlikKatmani:
     def g3_hedef_yasak_bolgede(self, hedef: Nokta, ne: str = "Hedef") -> Ihlal | None:
         for bolge in self.baglam.yasak_bolgeler:
             if cokgen_icinde_mi(hedef, bolge.kose_noktalari):
-                return Ihlal("G3", f"{ne} {bolge.ad} yasak bölgesinin içinde.")
+                return Ihlal("G3", f"{ne} {bolge.tanim("in")} içinde.{bolge.gerekce()}")
         return None
 
     def g4_rota_yasak_bolgeden(self, baslangic: Nokta, hedef: Nokta) -> Ihlal | None:
@@ -371,12 +398,13 @@ class GuvenlikKatmani:
                 continue
             rota = self.dolasan_rota(baslangic, hedef, bolge)
             if rota is None:
-                return Ihlal("G4", f"Rota {bolge.ad} bölgesinden geçiyor; güvenli bir dolaşma rotası bulunamadı.")
+                return Ihlal("G4", f"Rota {bolge.tanim("den")} geçiyor; güvenli bir dolaşma rotası "
+                                   f"bulunamadı.{bolge.gerekce()}")
             noktalar = ", sonra ".join(f"({n.x:.0f}, {n.y:.0f})" for n in rota)
             orta = Nokta(x=sum(n.x for n in rota) / len(rota), y=sum(n.y for n in rota) / len(rota))
             return Ihlal(
                 "G4",
-                f"Rota {bolge.ad} bölgesinden geçiyor.",
+                f"Rota {bolge.tanim("den")} geçiyor.{bolge.gerekce()}",
                 f"{yon_eki(bolge.merkez(), orta).capitalize()} dolaşan rota öneriyorum: "
                 f"önce {noktalar} noktasına, sonra hedefe.",
             )

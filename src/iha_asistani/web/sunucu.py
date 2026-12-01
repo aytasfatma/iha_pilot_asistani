@@ -31,7 +31,7 @@ from iha_asistani.anlama import KomutAnlayici, OllamaIstemcisi
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.arac.arayuz import Arac
 from iha_asistani.arac.konum import ev_bilgisi_yukle
-from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
+from iha_asistani.guvenlik import KALABALIK, GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
 from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
 from iha_asistani.kayit import UcusKaydi, git_surumu, kayit_oku
@@ -43,33 +43,56 @@ from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
 STATIK_KLASOR = Path(__file__).parent / "statik"
 
 
+# Pilot ekranında haritanın altında gösterilir (kaynak: SHGM İHATTYS, kullanıcı baktı).
+HAVA_SAHASI_NOTU = (
+    "Gerçek durum: Turgutlu'nun tamamı SHGM İHATTYS haritasında kırmızı bölge (1 Aralık 2026); "
+    "gerçek uçuş izne tabidir (SHT-İHA 2026, Madde 12). Haritadaki NOTAM ve akaryakıt bölgeleri örnektir; "
+    "turuncu alan kalabalık alandır (Madde 15)."
+)
+
+
 def ornek_baglam() -> GuvenlikBaglami:
     """Deneme haritası: ev konumunun (ev_konumu.json) çevresindeki GERÇEK yerler.
 
     Konumlar 1 Aralık 2026'da pilot ekranının gerçek haritasından (OpenStreetMap) okundu;
     evden metre olarak (x doğu, y kuzey). Ev: Hasan Ferdi Turgutlu Teknoloji Fakültesi'nin
     batısındaki açık alan. Ev konumu değişirse bunlar da yeniden okunmalı.
-    Yasak bölgeler deney içindir: akaryakıt istasyonu gerçek bir yer, "Örnek NOTAM" uydurmadır.
+    Gerçek hava sahası durumu (SHGM İHATTYS haritası, 1 Aralık 2026'da bakıldı): Turgutlu'nun
+    tamamı, fakülte çevresi dahil, kırmızı bölgededir; gerçek uçuş izne tabidir (SHT-İHA 2026,
+    Madde 12). Bu yüzden deneyler ArduPilot SITL'de yapılır ve aşağıdaki iki yasak bölge
+    ÖRNEKTİR (İHATTYS verisi değildir). Alphard Çarşı ise gerçek sınırlarıyla (OpenStreetMap)
+    kalabalık alan olarak girilir (Madde 15).
     """
     return GuvenlikBaglami(
         yasak_bolgeler=[
-            # Uydurma geçici yasak bölge: Acarlar mahallesinin üstü (G3 / G4 denemeleri).
+            # Örnek geçici yasak bölge: Acarlar mahallesinin üstü (G3 / G4 denemeleri).
             YasakBolge(
                 "Örnek NOTAM",
                 (Nokta(x=-50, y=150), Nokta(x=50, y=150), Nokta(x=50, y=250), Nokta(x=-50, y=250)),
+                kaynak="örnek (deney için, İHATTYS verisi değil)",
             ),
             # Fakültenin güney kenarındaki akaryakıt istasyonu, 60 m x 60 m. "kavşağa git"
             # rotası üstünden geçer: G4 (dolaşan rota) gerçek bir yerde gösterilebilir.
             YasakBolge(
                 "Akaryakıt istasyonu",
                 (Nokta(x=61, y=-13), Nokta(x=121, y=-13), Nokta(x=121, y=47), Nokta(x=61, y=47)),
+                kaynak="örnek (deney için, İHATTYS verisi değil)",
+            ),
+            # Alphard Çarşı (alışveriş merkezi), OpenStreetMap yolu 1214924439'un köşeleri.
+            YasakBolge(
+                "Alphard Çarşı",
+                (Nokta(x=229, y=-63), Nokta(x=162, y=-105), Nokta(x=151, y=-74), Nokta(x=154, y=-73),
+                 Nokta(x=152, y=-69), Nokta(x=185, y=-59), Nokta(x=205, y=-45), Nokta(x=212, y=-46),
+                 Nokta(x=223, y=-52)),
+                tur=KALABALIK,
+                kaynak="kalabalık alan, SHT-İHA 2026 Madde 15 (sınırlar: OpenStreetMap)",
             ),
         ],
         noktalar={
             "fakülte": Nokta(x=60, y=55),      # A Blok ile B Blok arası
             "park": Nokta(x=-135, y=116),      # kuzeybatıdaki yeşil alan
             "yurt": Nokta(x=238, y=252),       # öğrenci yurdu
-            "çarşı": Nokta(x=160, y=-61),      # Alphard Çarşı (D300'ün karşısı)
+            "çarşı": Nokta(x=190, y=-72),      # Alphard Çarşı binasının ortası (kalabalık alan)
             "kavşak": Nokta(x=236, y=-5),      # D300 göbek kavşağı
         },
         # Ev de güvenli iniş yeri sayılır (RALLY_INCL_HOME); ek olarak yeşil alan.
@@ -169,9 +192,10 @@ class Sunucu:
             "azami_irtifa_m": ayar.azami_irtifa_m,
             "asgari_guvenli_irtifa_m": ayar.asgari_guvenli_irtifa_m,
             "yasak_bolgeler": [
-                {"ad": b.ad, "koseler": [[k.x, k.y] for k in b.kose_noktalari]}
+                {"ad": b.ad, "koseler": [[k.x, k.y] for k in b.kose_noktalari], "tur": b.tur, "kaynak": b.kaynak}
                 for b in baglam.yasak_bolgeler
             ],
+            "hava_sahasi_notu": HAVA_SAHASI_NOTU,
             "noktalar": {ad: [n.x, n.y] for ad, n in baglam.noktalar.items()},
             "guvenli_inis_noktalari": [[n.x, n.y] for n in baglam.guvenli_inis_noktalari],
             "arac": self.arac_turu,
@@ -219,7 +243,8 @@ class Sunucu:
             "guvenlik_ayarlari": dataclasses.asdict(y.guvenlik.ayarlar),
             "yasak_bolgeler": [b.ad for b in baglam.yasak_bolgeler],
             # Uçuş raporunda haritayı çizebilmek için şekiller de kaydedilir.
-            "yasak_bolge_koseleri": [{"ad": b.ad, "koseler": [[k.x, k.y] for k in b.kose_noktalari]}
+            "yasak_bolge_koseleri": [{"ad": b.ad, "koseler": [[k.x, k.y] for k in b.kose_noktalari],
+                                      "tur": b.tur, "kaynak": b.kaynak}
                                      for b in baglam.yasak_bolgeler],
             "guvenli_inis_noktalari": [[n.x, n.y] for n in baglam.guvenli_inis_noktalari],
             "noktalar": {ad: [n.x, n.y] for ad, n in baglam.noktalar.items()},

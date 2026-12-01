@@ -151,7 +151,7 @@ def test_g4_yasak_bolgeden_gecen_rotayi_yakalar_ve_dolasma_onerir():
     katman = katman_ile(yasak_bolgeler=[ASKERI])
     karar = katman.denetle(Git(hedef=Nokta(x=0, y=350)), HAVADA)
     assert karar.kodlar == ("G4",)
-    assert karar.mesaj == "Rota Askeri bölgesinden geçiyor."
+    assert karar.mesaj == "Rota Askeri yasak bölgesinden geçiyor."
     assert karar.alternatif.startswith("Batısından dolaşan rota öneriyorum")
 
 

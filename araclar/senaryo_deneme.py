@@ -36,7 +36,8 @@ from iha_asistani.yonetici import UcusYoneticisi  # noqa: E402
 SENARYO = [
     ("100,100 git", "reddedildi", 0, "yerdeyken hareket: önce kalkmalı (G8)"),
     ("40 metreye kalk", "uygulandi", 22, "kalkış"),
-    ("çarşıya git", "uygulandi", 15, "bilinen yere git (Alphard Çarşı)"),
+    ("çarşıya git", "reddedildi", 0, "kalabalık alan: Alphard Çarşı (Madde 15)"),
+    ("parka git", "uygulandi", 15, "bilinen yere git"),
     ("dur", "uygulandi", 5, "yolda durma"),
     ("devam et", "uygulandi", 40, "kaldığı yerden sürdürme"),
     ("pil ne kadar?", "bilgi", 0, "durum sorusu"),

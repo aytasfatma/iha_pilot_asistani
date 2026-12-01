@@ -51,7 +51,10 @@ def test_harita_bilgisi(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     h = istemci.get("/api/harita").json()
     assert h["ev"] == [0.0, 0.0] and h["ev_yaricapi_m"] == 500
-    assert {b["ad"] for b in h["yasak_bolgeler"]} == {"Örnek NOTAM", "Akaryakıt istasyonu"}
+    assert {b["ad"]: b["tur"] for b in h["yasak_bolgeler"]} == {
+        "Örnek NOTAM": "yasak", "Akaryakıt istasyonu": "yasak", "Alphard Çarşı": "kalabalik"}
+    assert all(b["kaynak"] for b in h["yasak_bolgeler"])
+    assert "İHATTYS" in h["hava_sahasi_notu"] and "Madde 12" in h["hava_sahasi_notu"]
     assert "fakülte" in h["noktalar"] and h["model"] == "qwen2.5:7b"
 
 

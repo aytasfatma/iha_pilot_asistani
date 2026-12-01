@@ -91,9 +91,14 @@
       radius: H.ev_yaricapi_m || 500, color: "#1f2a37", weight: 2, dashArray: "8 6", fill: false, interactive: false,
     }).addTo(katman);
     for (const b of H.yasak_bolgeler) {
-      L.polygon(b.koseler.map(([x, y]) => kuresele(x, y)), {
-        color: "#f85149", weight: 1.5, fillColor: "#f85149", fillOpacity: 0.25, interactive: false,
-      }).addTo(katman).bindTooltip(b.ad, { permanent: true, direction: "center", className: "harita-etiket yasak" });
+      const kalabalik = b.tur === "kalabalik", renk = kalabalik ? "#f0883e" : "#f85149";
+      const p = L.polygon(b.koseler.map(([x, y]) => kuresele(x, y)), {
+        color: renk, weight: 1.5, fillColor: renk, fillOpacity: 0.25,
+      }).addTo(katman).bindTooltip(b.ad, { permanent: true, direction: "center",
+        className: "harita-etiket " + (kalabalik ? "kalabalik" : "yasak") });
+      // Tıklayınca bölgenin kaynağı görünür (örnek mi, gerçek mi). Tıklama haritaya da geçer
+      // (Leaflet'te çizimlerin tıklaması haritaya kabarır), yani nokta seçimi yine çalışır.
+      if (b.kaynak) p.bindPopup(`<b>${b.ad}</b><br>${b.kaynak}`);
     }
     for (const [x, y] of H.guvenli_inis_noktalari || []) {
       L.circleMarker(kuresele(x, y), { radius: 9, color: "#3fb950", weight: 2, fill: false, interactive: false }).addTo(katman);

@@ -84,12 +84,13 @@ function ciz() {
       i ? ctx.lineTo(px, py) : ctx.moveTo(px, py);
     });
     ctx.closePath();
-    ctx.fillStyle = "rgba(248, 81, 73, 0.22)"; ctx.fill();
-    ctx.strokeStyle = "#f85149"; ctx.lineWidth = 1.5; ctx.stroke();
+    const kalabalik = b.tur === "kalabalik";
+    ctx.fillStyle = kalabalik ? "rgba(240, 136, 62, 0.25)" : "rgba(248, 81, 73, 0.22)"; ctx.fill();
+    ctx.strokeStyle = kalabalik ? "#f0883e" : "#f85149"; ctx.lineWidth = 1.5; ctx.stroke();
     const mx = b.koseler.reduce((t, k) => t + k[0], 0) / b.koseler.length;
     const my = b.koseler.reduce((t, k) => t + k[1], 0) / b.koseler.length;
     const [px, py] = ekrana(mx, my);
-    ctx.fillStyle = "#ffb3ad"; ctx.font = "12px system-ui"; ctx.textAlign = "center";
+    ctx.fillStyle = kalabalik ? "#ffc58f" : "#ffb3ad"; ctx.font = "12px system-ui"; ctx.textAlign = "center";
     ctx.fillText(b.ad, px, py + 4); ctx.textAlign = "start";
   }
 
@@ -539,6 +540,10 @@ window.addEventListener("resize", boyutla);
     $("ev-notu").hidden = false;
     $("ev-notu").textContent = `Ev konumu yaklaşık (${ev.enlem}, ${ev.boylam}); doğrulanmadı. `
       + "Gerçek haritada okulun yanındaki açık alana tıklayıp koordinatını ev_konumu.json dosyasına yazın.";
+  }
+  if (durum.harita.hava_sahasi_notu) {
+    $("hava-sahasi-notu").hidden = false;
+    $("hava-sahasi-notu").textContent = durum.harita.hava_sahasi_notu;
   }
   boyutla();
   if (!window.gercekHarita.kullanilabilir()) {

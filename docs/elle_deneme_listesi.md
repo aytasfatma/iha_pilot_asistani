@@ -29,6 +29,8 @@ Beklenen olmadıysa ✗ koyup ekran görüntüsü alın.
 | 14 | Haritada NOTAM'ın içine tıklayıp "Seçili noktaya git" | Reddeder (G3) | |
 | 15 | NOTAM'ın arkasına tıklayıp git | Reddeder, dolaşan rota önerir (G4) | |
 | 15b | Evdeyken (kalktıktan sonra) "kavşağa git" | Rota akaryakıt istasyonunun üstünden geçer: reddeder, dolaşan rota önerir (G4) | |
+| 15c | "çarşıya git" | Reddeder: Alphard Çarşı kalabalık alan, P2 lisansı ister (Madde 15) | |
+| 15d | Gerçek haritada turuncu alana (çarşı) tıklayın | Kutuda "kalabalık alan, SHT-İHA 2026 Madde 15" yazar | |
 
 ## 3. Kriz senaryoları (Deney paneli)
 

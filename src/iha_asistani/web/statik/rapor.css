@@ -13,6 +13,7 @@
   --durum-uyari: #fab219;   /* status: warning */
   --durum-kritik: #d03b3b;  /* status: critical */
   --yasak: rgba(208, 59, 59, 0.22);
+  --kalabalik: rgba(240, 136, 62, 0.25); --kalabalik-kenar: #f0883e;
   --nokta: #9085e9;         /* categorical slot 7 (dark) */
 }
 
