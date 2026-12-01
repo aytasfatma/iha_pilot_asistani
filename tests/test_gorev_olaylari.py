@@ -90,14 +90,32 @@ def test_oldugu_yere_inis():
     assert o["mesaj"] == "İniş tamamlandı, araç yerde."
 
 
-def test_baglanti_kopunca_kendi_eve_donus_bildirilir():
+def test_baglanti_kopunca_kendi_inis_bildirilir_eve_donmez():
     y = kur()
     y.komut_isle(Kalk(irtifa_m=20))
     ucur(y, 15)
     y.komut_isle(Git(hedef=Nokta(x=0, y=-50)))
     ucur(y, 15)
     y.arac.baglanti_kes()
-    assert ucur(y, 6) == ["kendi_eve_donuyor"]
+    assert ucur(y, 6) == ["kendi_iniyor"]
+    olaylar = y.calistir(30) or y.gorev_olaylarini_al()
+    assert [o["mesaj"] for o in olaylar] == ["İniş tamamlandı, araç yerde."]
+    assert y.arac.evden_uzaklik_m() > 45      # eve dönmedi, olduğu yere indi
+
+
+def test_eve_donerken_baglanti_kopunca_da_olduğu_yere_iner():
+    y = kur()
+    y.komut_isle(Kalk(irtifa_m=20))
+    ucur(y, 15)
+    y.komut_isle(Git(hedef=Nokta(x=0, y=-100)))
+    ucur(y, 25)
+    y.komut_isle(EveDon())
+    ucur(y, 3)
+    y.arac.baglanti_kes()
+    assert ucur(y, 6) == ["kendi_iniyor"]   # "eve varıldı" denmez
+    y.calistir(30)
+    assert [o["olay"] for o in y.gorev_olaylarini_al()] == ["inis_tamam"]
+    assert y.arac.evden_uzaklik_m() > 40
 
 
 def test_evin_ustunde_baglanti_kopunca_kendi_inis_bildirilir():

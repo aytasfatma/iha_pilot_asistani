@@ -48,7 +48,7 @@ ekranında ve uçuş raporunda kalabalık alanlar turuncu çizilir.
 | Madde 12/1-3 | Hava sahası yeşil/kırmızı/turuncu bölgelerden oluşur; yeşil dışı her yer kısıtlıdır | Yasak bölgeler G3/G4 ile denetlenir. İHATTYS'ten otomatik veri alınmaz, bölgeler elle girilir. | Kısmen |
 | Madde 12/5 | Kullanıcı güncel kısıtlı bölge verisini aracın coğrafi farkındalık işlevine yüklemekle sorumludur | O1: yasak bölgeler bağlanınca ArduPilot'a girilmez çokgen olarak yüklenir. Uçuşta yeni NOTAM açılınca yeniden yüklenir. | Uyumlu |
 | Madde 6 | Pilot lisansının tanımladığı azami uçuş zarfı geofence ile fiilen uygulanır | O1: irtifa, daire ve çokgen çitler (FENCE_TYPE=7, FENCE_ACTION=RTL) | Uyumlu |
-| Madde 18/1 | Kontrol bağlantısı koparsa araç **meskûn mahallerin üzerinden geçmeden** önceden belirlenmiş kurtarma alanına gitmeli ya da uçuşu sonlandırmalı | O3: FS_GCS ile eve dönüş (RTL). O2: güvenli iniş noktaları toplanma noktası olarak yazılır. Dönüş rotasının yerleşim yerinden geçip geçmediği **denetlenmez**. | Eksik |
+| Madde 18/1 | Kontrol bağlantısı koparsa araç **meskûn mahallerin üzerinden geçmeden** önceden belirlenmiş kurtarma alanına gitmeli ya da uçuşu sonlandırmalı | O3: bağlantı koparsa ArduPilot **olduğu yere iner** (`FS_GCS_ENABLE=5`, Land), yani "uçuş sonlandırma" seçeneği kullanılır. Eve dönmediği için yerleşim yerinin üstünden geçmez. SITL'de doğrulandı. | Uyumlu (sınırlılıkla, bkz. 4) |
 | Madde 7/2 | Pilot, operasyonun her aşamasında çevre için emniyetli ortam sağlamaktan sorumludur | Kararı pilot verir. Asistan yalnız komutu anlar ve güvenlik denetiminden geçirir, kendi başına görev üretmez. S1–S5 tehlikede aracı eve döndürür ya da indirir ve pilota bildirir. | Uyumlu |
 | Madde 7/3-5 | Otonom ve yapay zekâ destekli otonom operasyonlar P2, izin ve geofence ister. Kontrollü sahada Ar-Ge ve test uçuşları saklıdır. | Sistem otonom değildir: pilotun sözlü komutu olmadan görev başlatmaz. Deneyler SITL'dedir. | Kapsam dışı / uyumlu |
 | Madde 23/7 | Kayda tabi araçlarda uzaktan tanımlama (Remote ID) zorunludur | Yazılım kapsamı dışında, araç donanımıyla ilgilidir. | Kapsam dışı |
@@ -56,9 +56,19 @@ ekranında ve uçuş raporunda kalabalık alanlar turuncu çizilir.
 
 ## 4. Açık kalanlar
 
-1. **Madde 18 – yerleşim yeri üstünden dönüş:** Bağlantı kopunca ArduPilot düz çizgide eve
-   döner. Ev, D300 ve konutlara yakındır. İleride G4 benzeri bir "meskûn mahal" bölgesi
-   tanımlanabilir ve toplanma noktası buna göre seçilebilir.
+1. **Madde 18, olduğu yere iniş:** Neden "kurtarma alanına git" seçeneği seçilmedi?
+   Dönüş yolunun yerleşim yerinin üstünden geçip geçmediğini denetlemek için yerleşim alanlarının
+   haritası gerekir. OpenStreetMap'te evin 650 m çevresinde yalnız 56 bina kayıtlıdır (1 Aralık
+   2026). Uydu görüntüsünde ise bölge sık yerleşimlidir, yani veri eksiktir. Eksik veriyle
+   denetim yapılırsa sistem yanlışlıkla "yol temiz" der. Bu yüzden talimatın izin verdiği
+   "uçuş sonlandırma" seçeneği kullanıldı.
+   **Sınırlılık:** Araç bağlantının koptuğu yere iner, bu yer bir yol ya da bina olabilir.
+   **İleride:** Yerleşim alanları elle ya da güvenilir bir veriden haritalanırsa, dönüş yolu
+   denetlenebilir ve güvenli toplanma noktasına gidiş (O2) seçilebilir.
+   Not: Çit aşımında (`FENCE_ACTION`), izleyicinin S1/S3 eve dönüşünde ve pilotun "eve dön"
+   komutunda araç hâlâ düz çizgide eve döner. Bunlar bağlantı kopması değildir: bağlantı vardır
+   ve pilot her an müdahale edebilir. Dönüş yolu yasak bölgelere göre denetlenir, yerleşim
+   alanına göre denetlenmez.
 2. **İHATTYS verisinin otomatik alınması:** Madde 12/4'e göre Genel Müdürlük kısıtlı bölge
    verisini dijital ve standart bir biçimde yayımlar. Bu veri erişilebilir olursa
    `yasak_bolgeler` bu veriden doldurulabilir.

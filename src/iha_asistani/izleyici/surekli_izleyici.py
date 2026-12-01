@@ -11,7 +11,7 @@ ya da kendisi güvenli bir eyleme geçer:
                                                          -> içindeyse en kısa yoldan çık;
                                                             rotası üstündeyse dur ve pilota sor
     S5  Bağlantı koptu                                   -> pilotu bilgilendir; otopilot kendi
-                                                            başına eve döner (O3)
+                                                            başına olduğu yere iner (O3, Madde 18)
 
 Otomatik komutlar uçuş yöneticisinin `otomatik_isle` girişinden geçer ve kayda
 "izleyici" kaynağıyla yazılır.
@@ -301,11 +301,11 @@ class SurekliIzleyici:
             if not d.havada:
                 return [self._uyari("S5", "uyari", "Araçla bağlantı koptu.", d)]
             return [self._uyari("S5", "kritik", "Araçla bağlantı koptu. Bağlantı birkaç saniye içinde gelmezse "
-                                                "otopilot kendi başına eve dönecek.", d)]
-        # Bağlantı geldi: otopilot bu arada kendi başına eve dönmüş olabilir.
+                                                "otopilot olduğu yere inecek (eve dönüş yolu evlerin üstünden geçebilir).", d)]
+        # Bağlantı geldi: otopilot bu arada kendi başına inişe geçmiş olabilir.
         y = self.yonetici
-        if d.mod == Mod.EVE_DON and not isinstance(y.aktif_gorev, EveDon):
-            y.aktif_gorev, y.bekleyen_gorev = EveDon(), None
-            return [self._uyari("S5", "bilgi", "Bağlantı geri geldi. Otopilot bağlantı kopukken eve dönüşe "
-                                               "geçmiş; eve dönüş sürüyor.", d)]
+        if d.mod == Mod.INIS and not isinstance(y.aktif_gorev, In):
+            y.aktif_gorev, y.bekleyen_gorev = In(), None
+            return [self._uyari("S5", "bilgi", "Bağlantı geri geldi. Otopilot bağlantı kopukken olduğu yere "
+                                               "inişe geçmiş; iniş sürüyor. Pilot isterse yeniden komut verebilir.", d)]
         return [self._uyari("S5", "bilgi", "Bağlantı geri geldi.", d)]

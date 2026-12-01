@@ -245,19 +245,19 @@ def test_en_yakin_cikis_noktasi():
 
 # ----------------------------------------------------------------------- S5
 
-def test_s5_baglanti_kopunca_bildirir_arac_kendi_doner():
+def test_s5_baglanti_kopunca_bildirir_arac_olduğu_yere_iner():
     sim, yon, izl = kur(konum=(0, 100))
     sim.baglanti_kes()
     (u,) = izl.kontrol_et(zorla=True)
-    assert u.kod == "S5" and u.seviye == "kritik"
+    assert u.kod == "S5" and u.seviye == "kritik" and "olduğu yere inecek" in u.mesaj
     assert not yon.komut_isle(Dur()).basarili  # komut iletilemez
     calistir(yon, izl, 6)
-    assert sim.durum.mod == Mod.EVE_DON       # otopilotun kendi kararı (O3 benzeri)
+    assert sim.durum.mod == Mod.INIS          # otopilotun kendi kararı (O3, Madde 18)
     sim.baglanti_kur()
     (u,) = izl.kontrol_et(zorla=True)
-    assert u.seviye == "bilgi" and "eve dönüş sürüyor" in u.mesaj
+    assert u.seviye == "bilgi" and "iniş sürüyor" in u.mesaj
     calistir(yon, izl, 60)
-    assert not sim.durum.havada and sim.evden_uzaklik_m() < 0.1
+    assert not sim.durum.havada and sim.evden_uzaklik_m() == pytest.approx(100, abs=0.5)
 
 
 def test_inince_bayraklar_sifirlanir():

@@ -20,7 +20,7 @@ doğrulanacak ve SITL'de denenerek gösterilecek" şartının kaydıdır.
 | O1 | Çit listesi | her yasak bölge | `MAV_CMD_NAV_FENCE_POLYGON_VERTEX_EXCLUSION` (5002), girilmez çokgen | `modules/mavlink/.../common.xml` |
 | O2 | Toplanma listesi | güvenli iniş noktaları | `MAV_CMD_NAV_RALLY_POINT` (5100); RTL en yakın toplanma noktasına ya da eve gider | `common.xml`, `ArduCopter/mode_rtl.cpp` |
 | O2 | `RALLY_INCL_HOME` | 1 | Ev de güvenli iniş yeri sayılır | `libraries/AP_Rally/AP_Rally.cpp` (@Param: INCL_HOME) |
-| O3 | `FS_GCS_ENABLE` | 1 | Yer istasyonu bağlantısı koparsa RTL | `ArduCopter/Parameters.cpp` (@Param: FS_GCS_ENABLE) |
+| O3 | `FS_GCS_ENABLE` | 5 | Yer istasyonu bağlantısı koparsa olduğu yere in (Land). Önceden 1 (RTL) idi; dönüş yolu yerleşim yerinin üstünden geçebileceği için değiştirildi (SHT-İHA 2026, Madde 18, bkz. `docs/mevzuat_uyumu.md`). RTL modundayken de inişe geçer. | `ArduCopter/Parameters.cpp` (@Param: FS_GCS_ENABLE), `defines.h` (FS_GCS_ENABLED_ALWAYS_LAND), `events.cpp` (failsafe_gcs_on_event) |
 | O3 | `FS_GCS_TIMEOUT` | 5 s | Kopma sayılması için süre (aralık 2–120 s) | `ArduCopter/Parameters.cpp` (@Param: FS_GCS_TIMEOUT) |
 
 Her parametre yazıldıktan sonra otopilotun geri bildirdiği değer (`PARAM_VALUE`) ile
@@ -47,7 +47,7 @@ araç 20 m irtifada. Uygulamanın güvenlik katmanı **bilerek atlandı** (yaln�
 |---|---|---|
 | Hedef yasak bölgenin içinde (0, 200) | Komutu reddetti (`MAV_RESULT_FAILED`), araç yerinden kıpırdamadı | G3 komutu baştan reddeder |
 | Hedef serbest (0, 350) ama rota bölgeden geçiyor | Rotayı önceden denetlemedi. Araç bölgeye girdi (≈20 m içeri, y ≈ 171 m), "Fence Breached" dedi ve RTL ile eve döndü | G4 komutu baştan reddeder ve dolaşan rota önerir |
-| Yer istasyonu kalp atışı kesildi (havada, evden 60 m) | "GCS Failsafe" → RTL → evde iniş, motorlar kapandı | Uygulama zaten bağlı değil; yalnız otopilot korur |
+| Yer istasyonu kalp atışı kesildi (havada, evden 60 m) | `FS_GCS_ENABLE=1` iken: "GCS Failsafe" → RTL → evde iniş. `FS_GCS_ENABLE=5` ile (1 Aralık 2026): "GCS Failsafe" → LAND → olduğu yere iniş (`test_sitl.py` test 6) | Uygulama zaten bağlı değil; yalnız otopilot korur |
 
 Bu ilk gözlem, iki katmanın birbirini tamamladığını gösteriyor: rota denetimini
 uygulama önceden yapıyor, bağlantı kopması gibi uygulamanın kendisinin devre dışı
@@ -65,5 +65,5 @@ Deney panelinden hava değiştirilince bu iki ayar SITL'e yazılır; SITL'de den
 (10 kt → `SIM_WIND_SPD` = 5.14 m/s, `SIM_WIND_DIR` = 90).
 
 Not: SITL her açılışta (`-w`) ayarları sıfırlar. FS_GCS (O3) gibi ayarlar pilot ekranı
-açılırken senkronla yeniden yazılır; senkron yapılmadan bağlantı kesilirse otopilot eve
-dönmez (SITL'de gözlendi).
+açılırken senkronla yeniden yazılır; senkron yapılmadan bağlantı kesilirse otopilot
+kendi başına bir şey yapmaz (SITL'de gözlendi).

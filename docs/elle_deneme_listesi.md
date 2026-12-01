@@ -41,7 +41,7 @@ Beklenen olmadıysa ✗ koyup ekran görüntüsü alın.
 | 18 | Uzaktayken pil %21 | Uyarı (S1), eve döner | |
 | 19 | Uzaktayken pil %6 | KRİTİK (S2), güvenli iniş noktasına gidip iner | |
 | 20 | Rotanın üstüne NOTAM aç | Uyarı (S4), durur ve sorar | |
-| 21 | Bağlantıyı kes, 6 sn bekle, geri getir | KRİTİK (S5); araç kendisi eve döner | |
+| 21 | Uzaktayken bağlantıyı kes, 6 sn bekle, geri getir | KRİTİK (S5); araç eve dönmez, olduğu yere iner (Madde 18) | |
 
 ## 4. İnternet kesilince
 

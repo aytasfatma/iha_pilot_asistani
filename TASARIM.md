@@ -130,7 +130,7 @@ Her kural numaralı, her biri için birim testi yazılacak. Mesajlar Türkçe ve
 | S2 | Pil, eve dönmeye bile yetmiyor | En yakın güvenli iniş noktasına in |
 | S3 | Rüzgâr / yağış sınırı aşıldı | Eve dön veya in |
 | S4 | Yeni NOTAM açıldı ve araç içinde / rotası üstünde | Dur, pilota sor, gerekirse çık |
-| S5 | Bağlantı koptu | Otopilot kendi başına eve döner (bkz. 7) |
+| S5 | Bağlantı koptu | Otopilot kendi başına olduğu yere iner (bkz. 7, O3) |
 
 ## 7. Otopilot güvenlik senkronu (ikinci savunma hattı)
 
@@ -142,7 +142,7 @@ güncellenir.
 |---|---|---|
 | O1 | Yasak bölgeler ve NOTAM'lar → otopilotta "girilmez alan" | Bağlanınca + NOTAM açılıp kapanınca (uçuş sırasında) |
 | O2 | Güvenli iniş noktaları → otopilotun acil durum noktaları | Bağlanınca |
-| O3 | Yer istasyonu bağlantısı koparsa eve dön | Bağlanınca |
+| O3 | Yer istasyonu bağlantısı koparsa olduğu yere in (SHT-İHA 2026 Madde 18: dönüş yolu yerleşim yerinin üstünden geçebilir; ilk sürümde eve dönüştü) | Bağlanınca |
 | O4 | (Zaman kalırsa) Otopilotun rüzgâr tahminini G/S kurallarına bağlamak | Uçuş sırasında |
 
 > Not: Her ayarın adı ve davranışı ArduPilot'un resmi dokümanından doğrulanacak ve

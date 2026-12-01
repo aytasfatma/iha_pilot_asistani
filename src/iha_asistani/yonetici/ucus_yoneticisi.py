@@ -15,6 +15,7 @@ Yönetici ayrıca uçuş sırasındaki işi tutar:
 from __future__ import annotations
 
 import dataclasses
+import math
 
 from dataclasses import dataclass
 from enum import Enum
@@ -59,6 +60,9 @@ def onay_cevabi(metin: str) -> bool | None:
     return None
 ACIK_SORU_OMRU_S = 60.0  # pilot bu süre içinde cevap vermezse soru unutulur
 
+
+# Görev olaylarında aracın "evde" sayılacağı uzaklık (eve varış ile yolda iniş ayrımı).
+_EVDE_SAYILAN_M = 5.0
 
 class YanitTuru(str, Enum):
     UYGULANDI = "uygulandi"        # komut araca uygulandı
@@ -239,6 +243,7 @@ class UcusYoneticisi:
         onceki, simdi = self._onceki_mod, d.mod
         self._onceki_mod = simdi
         gorev = self.aktif_gorev or self._son_gorev
+        evde = math.hypot(d.x_m, d.y_m) < _EVDE_SAYILAN_M
         if onceki != simdi:
             if onceki == Mod.KALKIS and simdi == Mod.BEKLE:
                 self._gorev_olayi("kalkis_tamam", f"Kalkış tamamlandı: {d.irtifa_m:.0f} m'de bekliyor.")
@@ -246,17 +251,17 @@ class UcusYoneticisi:
                 yer = f": {gorev.nokta_adi}" if isinstance(gorev, Git) and gorev.nokta_adi else ""
                 self._gorev_olayi("hedefe_varildi",
                                   f"Hedefe varıldı{yer} ({d.x_m:.0f}, {d.y_m:.0f}). Bekliyor.")
-            elif onceki == Mod.EVE_DON and simdi == Mod.INIS:
+            elif onceki == Mod.EVE_DON and simdi == Mod.INIS and evde:
                 self._gorev_olayi("eve_varildi", "Eve varıldı, iniliyor.")
             elif onceki in (Mod.INIS, Mod.EVE_DON) and simdi == Mod.YERDE:
-                ne = "Eve dönüş ve iniş" if (onceki == Mod.EVE_DON or isinstance(gorev, EveDon)) else "İniş"
+                ne = "Eve dönüş ve iniş" if evde and (onceki == Mod.EVE_DON or isinstance(gorev, EveDon)) else "İniş"
                 self._gorev_olayi("inis_tamam", f"{ne} tamamlandı, araç yerde.")
                 self._irtifa_hedefi = None
             elif simdi == Mod.EVE_DON and onceki in (Mod.BEKLE, Mod.GIT, Mod.KALKIS):
                 # Komut olmadan eve dönüşe geçti: otopilotun kendi kararı (ör. bağlantı koptu, O3).
                 self._gorev_olayi("kendi_eve_donuyor", "Araç kendi başına eve dönüşe geçti.")
-            elif simdi == Mod.INIS and onceki in (Mod.BEKLE, Mod.GIT, Mod.KALKIS):
-                # Komut olmadan inişe geçti (ör. evin üstündeyken bağlantı koptu: eve dönüş anında inişe döner).
+            elif simdi == Mod.INIS and onceki in (Mod.BEKLE, Mod.GIT, Mod.KALKIS, Mod.EVE_DON):
+                # Komut olmadan inişe geçti (ör. bağlantı koptu: otopilot olduğu yere iner, O3).
                 self._gorev_olayi("kendi_iniyor", "Araç kendi başına inişe geçti.")
         if self._irtifa_hedefi is not None and d.havada and abs(d.irtifa_m - self._irtifa_hedefi) < 0.5:
             self._gorev_olayi("irtifaya_ulasildi", f"{self._irtifa_hedefi:.0f} metreye ulaşıldı.")

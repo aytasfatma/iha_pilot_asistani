@@ -44,7 +44,7 @@ def test_parametreler_guvenlik_ayarlarindan_gelir():
     assert p["FENCE_ALT_MAX"] == 100 and p["FENCE_RADIUS"] == 300
     assert p["FENCE_TYPE"] == 7          # azami irtifa + daire + çokgen
     assert p["FENCE_ENABLE"] == 1 and p["FENCE_ACTION"] == 1
-    assert p["FS_GCS_ENABLE"] == 1       # O3: bağlantı koparsa RTL
+    assert p["FS_GCS_ENABLE"] == 5       # O3: bağlantı koparsa olduğu yere in (Madde 18)
     assert 2 <= p["FS_GCS_TIMEOUT"] <= 120
 
 

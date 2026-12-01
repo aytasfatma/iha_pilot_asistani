@@ -77,9 +77,10 @@ class SimulatorAyarlari:
     pil_harcama_yuzde_s: float = 0.05
     # Haritadaki adlı noktalar: "kule" -> Nokta(x=..., y=...)
     noktalar: dict[str, Nokta] = field(default_factory=dict)
-    # Yer istasyonu bağlantısı bu kadar süre koparsa araç kendi başına eve döner
-    # (ArduPilot'taki FS_GCS_ENABLE=1, FS_GCS_TIMEOUT=5 davranışının benzeri; O3).
-    baglanti_kopunca_eve_don_s: float = 5.0
+    # Yer istasyonu bağlantısı bu kadar süre koparsa araç olduğu yere iner
+    # (ArduPilot'taki FS_GCS_ENABLE=5 "Land", FS_GCS_TIMEOUT=5 davranışının benzeri; O3).
+    # Eve dönmez: dönüş yolu yerleşim yerinin üstünden geçebilir (SHT-İHA 2026, Madde 18).
+    baglanti_kopunca_in_s: float = 5.0
 
 
 @dataclass
@@ -380,9 +381,10 @@ class BasitSimulator:
             return
         self._baglanti_kopuk_s += dt_s
         d = self._durum
-        if (self._baglanti_kopuk_s >= self.ayarlar.baglanti_kopunca_eve_don_s
-                and d.mod not in (Mod.EVE_DON, Mod.INIS, Mod.YERDE)):
-            self._eve_don()  # otopilotun kendi kararı (O3 benzeri)
+        # ArduCopter'da olduğu gibi eve dönmekteyken de inişe geçer (events.cpp, failsafe_gcs_on_event).
+        if (self._baglanti_kopuk_s >= self.ayarlar.baglanti_kopunca_in_s
+                and d.havada and d.mod != Mod.INIS):
+            self._in()  # otopilotun kendi kararı (O3 benzeri)
 
     def _mod_gecisleri(self) -> None:
         d = self._durum

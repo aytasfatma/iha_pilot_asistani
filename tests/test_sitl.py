@@ -9,6 +9,7 @@ Testler SIRAYLA çalışır ve aynı uçuşu paylaşır (yaklaşık 3–4 dakika
 """
 
 import os
+import math
 import time
 
 import pytest
@@ -109,16 +110,17 @@ def test_5_o1_dinamik_yeni_notam(ortam):
     assert senkron.yasak_bolgeleri_guncelle().basarili
 
 
-def test_6_o3_baglanti_koparsa_eve_doner(ortam):
+def test_6_o3_baglanti_koparsa_olduğu_yere_iner(ortam):
     baglanti, arac, _, _ = ortam
+    uzaklik = arac.evden_uzaklik_m()
     baglanti.kalp_atisi_acik = False  # yer istasyonu "sustu"
     try:
-        assert bekle(arac, lambda d: baglanti.mod_adi() == "RTL", 20)
+        assert bekle(arac, lambda d: baglanti.mod_adi() == "LAND", 20)
         assert "GCS Failsafe" in list(baglanti.durum_mesajlari)
     finally:
         baglanti.kalp_atisi_acik = True
     assert bekle(arac, lambda d: not d.havada, 90)
-    assert arac.evden_uzaklik_m() < 3
+    assert abs(arac.evden_uzaklik_m() - uzaklik) < 10   # eve dönmedi (Madde 18)
 
 
 def test_7_eve_don_komutu(ortam):
@@ -129,8 +131,10 @@ def test_7_eve_don_komutu(ortam):
             break
         time.sleep(5)
     assert bekle(arac, lambda d: d.irtifa_m > 14, 30)
+    # Test 6'da araç olduğu yere indi; ArduCopter evi silahlanınca kalktığı yere taşır.
+    kalkis = (arac.durum.x_m, arac.durum.y_m)
     assert arac.uygula(Git(hedef=Nokta(x=-40, y=-30))).basarili
-    assert bekle(arac, lambda d: d.mod == Mod.BEKLE and arac.evden_uzaklik_m() > 45, 30)
+    assert bekle(arac, lambda d: d.mod == Mod.BEKLE and math.hypot(d.x_m + 40, d.y_m + 30) < 3, 40)
     assert arac.uygula(EveDon()).basarili
-    assert bekle(arac, lambda d: not d.havada, 90)
-    assert arac.evden_uzaklik_m() < 3
+    assert bekle(arac, lambda d: not d.havada, 120)
+    assert math.hypot(arac.durum.x_m - kalkis[0], arac.durum.y_m - kalkis[1]) < 3

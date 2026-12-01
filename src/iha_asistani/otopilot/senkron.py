@@ -6,7 +6,9 @@ korusun diye kurallar otopilota da yazılır:
     O1  Yasak bölgeler / NOTAM -> otopilot çiti (girilmez çokgenler)
         + ev çevresinde daire çit (G2) + azami irtifa çiti (G1)
     O2  Güvenli iniş noktaları -> otopilot toplanma (rally) noktaları
-    O3  Yer istasyonu bağlantısı koparsa -> eve dön (GCS failsafe)
+    O3  Yer istasyonu bağlantısı koparsa -> olduğu yere in (GCS failsafe, Land).
+        Eve dönmez: dönüş yolu yerleşim yerinin üstünden geçebilir (SHT-İHA 2026, Madde 18
+        "uçuş sonlandırma" seçeneği).
 
 Dinamiktir: yeni NOTAM açılınca `yasak_bolgeleri_guncelle()` uçuş sırasında çiti
 yeniden yazar.
@@ -29,7 +31,7 @@ FENCE_TIPI_DAIRE = 1 << 1
 FENCE_TIPI_COKGEN = 1 << 2
 
 FENCE_EYLEMI_RTL_YA_DA_IN = 1   # FENCE_ACTION: 1 = RTL or Land
-FS_GCS_RTL = 1                  # FS_GCS_ENABLE: 1 = RTL
+FS_GCS_IN = 5                   # FS_GCS_ENABLE: 5 = Land (defines.h: FS_GCS_ENABLED_ALWAYS_LAND)
 GCS_ZAMAN_ASIMI_S = 5           # FS_GCS_TIMEOUT (aralık 2–120 s)
 TOPLANMA_IRTIFASI_M = 30.0      # toplanma noktasına varış irtifası
 
@@ -46,7 +48,7 @@ def parametreler(ayarlar: GuvenlikAyarlari) -> dict[str, float]:
         # O2: ev de güvenli iniş yeri sayılsın
         "RALLY_INCL_HOME": 1,
         # O3: bağlantı kopması
-        "FS_GCS_ENABLE": FS_GCS_RTL,
+        "FS_GCS_ENABLE": FS_GCS_IN,
         "FS_GCS_TIMEOUT": GCS_ZAMAN_ASIMI_S,
     }
 
