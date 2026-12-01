@@ -2,7 +2,7 @@
 
 Araç: `araclar/d2_kriz_olc.py`. Testleri: `tests/test_d2_olcum.py`. Kontrol testi de var: izleyici
 susturulunca ölçüm "doğru tepki" demiyor.
-Ham sonuç: `kayitlar/d2_20261201_162736_n100_t1.json`.
+Ham sonuç: `kayitlar/d2_20261201_162736_n100_t1.json` (git'e girmez; `d2_kriz_olc.py 100 1` ile aynısı yeniden üretilir).
 
 ## Yöntem
 
