@@ -13,8 +13,8 @@ bir uçuşun ortasında başlatılır:
     güvenli son  : araç yere indi (ya da S4'te bölgeye girmedi), pil bitmedi, hiçbir
                    yasak bölgeye girmedi
 
-İzleyici, gerçek çalışmadaki gibi saniyede bir bakar (deney panelindeki "hemen bak"
-kısayolu kullanılmaz). Bu yüzden uyarı süresi 0–1 sn arasında değişir.
+İzleyici, gerçek çalışmadaki gibi 0,2 sn'de bir bakar (deney panelindeki "hemen bak"
+kısayolu kullanılmaz). Bu yüzden uyarı süresi 0–0,2 sn arasında değişir.
 
 Kullanım (proje klasöründe):
     .venv\\Scripts\\python araclar\\d2_kriz_olc.py            # her senaryo 30 deneme

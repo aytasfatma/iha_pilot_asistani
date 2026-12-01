@@ -1,6 +1,6 @@
 """Sürekli izleyici (TASARIM.md Bölüm 6.2, parça [7], aşama A6).
 
-Uçuş boyunca (varsayılan: saniyede bir) koşulları izler; gerekirse pilotu uyarır
+Uçuş boyunca (varsayılan: saniyede beş kez) koşulları izler; gerekirse pilotu uyarır
 ya da kendisi güvenli bir eyleme geçer:
 
     S1  Pil, eve dönüş eşiğine indi (mesafe + rüzgâr)   -> bildir, eve dön
@@ -114,7 +114,9 @@ class _UcusBayraklari:
 @dataclass
 class SurekliIzleyici:
     yonetici: UcusYoneticisi
-    kontrol_araligi_s: float = 1.0
+    # 0,2 sn: SITL D2 ölçümünde 1 sn'lik aralıkla, rotadaki yeni NOTAM'da araç frenlerken
+    # bölgeye girebildi (docs/d2_kriz_sonuclari.md).
+    kontrol_araligi_s: float = 0.2
     # Yasak bölgeler değişince çağrılır (ör. SITL'de otopilot çitini yeniden yazmak, dinamik O1).
     bolge_degisince: list[Callable[[], object]] = field(default_factory=list)
     uyarilar: list[Uyari] = field(default_factory=list)

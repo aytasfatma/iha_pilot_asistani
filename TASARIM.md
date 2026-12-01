@@ -67,7 +67,7 @@ izler ve gerektiğinde pilotu uyarır ya da kendisi güvenli bir eyleme geçer.
         │        (yasak bölgeler, güvenli iniş noktaları, bağlantı failsafe)
         │
         ▼
- [7] Sürekli izleyici (her saniye: pil, rüzgâr, bağlantı, yeni NOTAM)
+ [7] Sürekli izleyici (saniyede 5 kez: pil, rüzgâr, bağlantı, yeni NOTAM)
         │   gerekirse otomatik eylem: eve dön / güvenli noktaya in / bekle
         ▼
  [8] Arayüz: 2D/3D harita, telemetri, konsol, uyarılar

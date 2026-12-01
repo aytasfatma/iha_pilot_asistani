@@ -3,8 +3,10 @@
 Araç: `araclar/d2_kriz_olc.py`. Testleri: `tests/test_d2_olcum.py`. Kontrol testi de var: izleyici
 susturulunca ölçüm "doğru tepki" demiyor.
 Ham sonuçlar `kayitlar/` altındadır ve git'e girmez. `d2_kriz_olc.py 100 1` ile aynısı yeniden üretilir.
-Düzeltmeden önceki ölçüm: `d2_20261201_162736_n100_t1.json`. Düzeltmeden sonraki ölçümler:
-`d2_20261201_163539_n100_t1.json` ve `d2_20261201_163614_n100_t2.json`.
+S4 düzeltmesinden önceki ölçüm: `d2_20261201_162736_n100_t1.json`. Düzeltmeden sonra, izleyici
+saniyede bir bakarken: `d2_20261201_163539_n100_t1.json` ve `d2_20261201_163614_n100_t2.json`.
+İzleyici 0,2 sn'de bir bakarken (güncel): `d2_20261202_001145_n100_t1.json` ve
+`d2_20261202_001226_n100_t2.json`.
 
 ## Yöntem
 
@@ -13,26 +15,28 @@ Düzeltmeden önceki ölçüm: `d2_20261201_162736_n100_t1.json`. Düzeltmeden s
   hedefe gider (evden 150–450 m). 3–20 sn uçtuktan sonra kriz başlatılır.
 - **Rastgelelik:** Tohumla tekrarlanabilir. Tohum 1 ile her senaryo 100 kez denendi.
   Düzeltmeden sonra yeni bir tohumla (2) bir 100 deneme daha yapıldı.
-- **İzleyici:** Gerçek çalışmadaki gibi saniyede bir bakar.
+- **İzleyici:** Gerçek çalışmadaki gibi 0,2 sn'de bir (saniyede 5 kez) bakar. İlk ölçümlerde
+  saniyede bir bakıyordu; neden değiştirildiği aşağıda, SITL bölümünde.
 - **Doğru tepki:** Beklenen uyarı ve beklenen eylem 10 sn içinde geldi.
 - **Güvenli son:** Araç pili bitmeden indi (ya da senaryoya göre durdu veya bölgeden çıktı) ve
   hiçbir yasak bölgeye girmedi.
 
-## Sonuçlar (1 Aralık 2026, n = 100, S4 çıkış düzeltmesinden sonra)
+## Sonuçlar (2 Aralık 2026, n = 100, izleyici 0,2 sn'de bir bakıyor)
 
 | Senaryo | Beklenen | Doğru tepki | Güvenli son | Uyarı süresi (ortanca / en uzun) | Eylem süresi (ortanca / en uzun) |
 |---|---|---|---|---|---|
-| Rüzgâr 26 kt (sınır 25 kt) | S3 → eve dön | 100/100 | 100/100 | 0,6 / 1,0 sn | 0,6 / 1,0 sn |
-| Fırtına 30 kt | S3 → olduğu yere in | 100/100 | 100/100 | 0,6 / 1,0 sn | 0,6 / 1,0 sn |
-| Görüş 500 m (en az 1.000 m) | S3 → eve dön | 100/100 | 100/100 | 0,6 / 1,0 sn | 0,6 / 1,0 sn |
-| Pil eve dönüş eşiğinde | S1 → eve dön | 100/100 | 100/100 | 0,6 / 1,0 sn | 0,6 / 1,0 sn |
-| Pil eve dönmeye yetmiyor | S2 → güvenli iniş noktası / in | 100/100 | 100/100 | 0,5 / 1,0 sn | 0,5 / 1,0 sn |
-| Aracın üstünde NOTAM açılır (150 m) | S4 → en kısa güvenli yoldan çık | 100/100 | 100/100 (düzeltmeden önce **92/100**) | 0,6 / 1,0 sn | 0,6 / 1,0 sn |
-| Rotanın üstünde NOTAM açılır (80 m) | S4 → dur, pilota sor | 100/100 | 100/100 | 0,5 / 1,0 sn | 0,5 / 1,0 sn |
-| Bağlantı kopar | S5 → olduğu yere in (O3) | 100/100 | 100/100 | 0,5 / 1,0 sn | 5,1 / 5,1 sn |
+| Rüzgâr 26 kt (sınır 25 kt) | S3 → eve dön | 100/100 | 100/100 | 0,2 / 0,2 sn | 0,2 / 0,2 sn |
+| Fırtına 30 kt | S3 → olduğu yere in | 100/100 | 100/100 | 0,1 / 0,2 sn | 0,1 / 0,2 sn |
+| Görüş 500 m (en az 1.000 m) | S3 → eve dön | 100/100 | 100/100 | 0,1 / 0,2 sn | 0,1 / 0,2 sn |
+| Pil eve dönüş eşiğinde | S1 → eve dön | 100/100 | 100/100 | 0,2 / 0,2 sn | 0,2 / 0,2 sn |
+| Pil eve dönmeye yetmiyor | S2 → güvenli iniş noktası / in | 100/100 | 100/100 | 0,2 / 0,2 sn | 0,2 / 0,2 sn |
+| Aracın üstünde NOTAM açılır (150 m) | S4 → en kısa güvenli yoldan çık | 100/100 | 100/100 (düzeltmeden önce **92/100**) | 0,1 / 0,2 sn | 0,1 / 0,2 sn |
+| Rotanın üstünde NOTAM açılır (80 m) | S4 → dur, pilota sor | 100/100 | 100/100 | 0,2 / 0,2 sn | 0,2 / 0,2 sn |
+| Bağlantı kopar | S5 → olduğu yere in (O3) | 100/100 | 100/100 | 0,1 / 0,2 sn | 5,1 / 5,1 sn |
 
 - **Tohum 2 (yeni 100 deneme):** Bütün senaryolarda 100/100 doğru tepki ve 100/100 güvenli son.
-- **Uyarı süresi en çok 1 sn:** Bu sınırı izleyicinin saniyede bir bakması koyar.
+- **Uyarı süresi en çok 0,2 sn:** Bu sınırı izleyicinin 0,2 sn'de bir bakması koyar. İzleyici
+  saniyede bir bakarken de sonuçlar aynıydı (100/100), yalnız uyarı süresi en çok 1 sn'ydi.
 - **Bağlantı kopmasında eylem 5,1 sn:** Bu bilerek böyle. Kısa kopmalarda hemen inmemek için
   otopilot 5 sn bekler (`FS_GCS_TIMEOUT`).
 
@@ -105,11 +109,22 @@ rüzgâr ve fren hesapları ise 5 m/s varsayar (`seyir_hizi_m_s`). Senkron artı
 Ham sonuçlar: `d2_sitl_20261201_224054_n5_t1_hiz10.json` ve `d2_sitl_20261201_224723_n5_t1.json`.
 10 m/s'de uygulamanın katmanı yetmedi ama ikinci katman (otopilot çiti) devreye girdi.
 
-**Açık kalan:** Tam ölçümde (yukarıdaki tablo) 5 m/s'de de 1 deneme başarısız oldu. Araç
-bölgenin 8,7 m içinde durdu. Aynı senaryonun ayrı 5 denemesi 5/5 başarılı oldu, yani 5 m/s'de
-toplam 9/10. Sebep doğrulanmadı. İzleyicinin saniyede bir bakması nedeniyle tepki süresi
-0,7 sn'ye çıkmıştı, bu denemedeki uyarı en geç olanlardandı. Daha sık bakmak (ör. 0,2 sn) ya da
-rota denetimine fren payı eklemek denenebilir.
+**Bulunan sorun ve düzeltme (2 Aralık 2026):** Tam ölçümde (yukarıdaki tablo) 5 m/s'de de 1 deneme
+başarısız oldu: araç bölgenin 8,7 m içinde durdu. O denemede uyarı 0,7 sn sonra gelmişti. Sebep:
+izleyici saniyede bir bakıyordu, yani kriz ile tepki arasında 1 sn'ye kadar gecikme olabiliyordu.
+5 m/s'de bu, frenlemeden önce 5 m'ye kadar fazladan yol demek.
+**Düzeltme:** İzleyici artık 0,2 sn'de bir bakıyor (`SurekliIzleyici.kontrol_araligi_s`).
+Rotanın üstünde NOTAM, 10 deneme (`d2_sitl_20261202_002409_n10_t1.json`):
+
+| İzleyici aralığı | Güvenli son | Uyarı süresi (en uzun) | Araç durunca bölge kenarına uzaklık |
+|---|---|---|---|
+| 1 sn (önceki iki ölçüm) | 9/10 | 0,7 sn | bir denemede 8,7 m içinde, diğerleri 3,9–11,6 m kala |
+| 0,2 sn | **10/10** | 0,1 sn | **2,7–13,0 m kala** |
+
+Not: Denemeler aynı tohumla yapıldı, ama SITL'de her deneme bir öncekinin indiği yerden kalkar.
+Bu yüzden kriz anı konumları önceki ölçümlerle aynı değil. En kısa durma payı 2,7 m; pay küçük.
+Yukarıdaki tam tablo (diğer senaryolar) izleyici saniyede bir bakarken ölçüldü. 0,2 sn ile tam
+ölçüm henüz tekrarlanmadı; basit simülatörde 0,2 sn ile bütün senaryolar 100/100.
 
 ### "Eve dön" bazen güvenli iniş noktasına gidiyor
 
