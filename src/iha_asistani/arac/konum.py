@@ -7,8 +7,10 @@ etmek (eşdikdörtgensel yaklaşım) santimetre düzeyinde hata verir; yeterlidi
 
 from __future__ import annotations
 
+import json
 import math
 from dataclasses import dataclass
+from pathlib import Path
 
 DUNYA_YARICAPI_M = 6_378_137.0  # WGS-84 ekvator yarıçapı
 
@@ -32,6 +34,29 @@ class EvKonumu:
         return x_m, y_m
 
 
-# Manisa, Turgutlu civarı YAKLAŞIK nokta (araclar/sitl_baslat.sh ile aynı).
-# TASARIM.md karar 5: kesin koordinat haritadan seçilip doğrulanacak.
-VARSAYILAN_EV = EvKonumu(enlem=38.4955, boylam=27.7040, rakim_m=100.0)
+# Ev konumunun tek kaynağı: proje kökündeki ev_konumu.json (pilot ekranı, otopilot senkronu
+# ve araclar/sitl_baslat.sh aynı dosyayı okur). TASARIM.md karar 5: kesin koordinat
+# haritadan seçilip doğrulanacak; dosyadaki "dogrulandi" alanı bunu söyler.
+EV_KONUMU_DOSYASI = Path(__file__).resolve().parents[3] / "ev_konumu.json"
+_YEDEK_EV = EvKonumu(enlem=38.4955, boylam=27.7040, rakim_m=100.0)  # dosya yoksa (yaklaşık)
+
+
+@dataclass(frozen=True)
+class EvBilgisi:
+    konum: EvKonumu
+    aciklama: str
+    dogrulandi: bool
+
+
+def ev_bilgisi_yukle(dosya: Path = EV_KONUMU_DOSYASI) -> EvBilgisi:
+    """Ev konumunu dosyadan okur; dosya yoksa ya da bozuksa yaklaşık yedek konum."""
+    try:
+        veri = json.loads(dosya.read_text(encoding="utf-8"))
+        konum = EvKonumu(enlem=float(veri["enlem"]), boylam=float(veri["boylam"]),
+                         rakim_m=float(veri.get("rakim_m", 0.0)))
+        return EvBilgisi(konum, str(veri.get("aciklama", "")), bool(veri.get("dogrulandi", False)))
+    except (OSError, ValueError, KeyError, TypeError):
+        return EvBilgisi(_YEDEK_EV, "Ayar dosyası okunamadı; yaklaşık konum kullanılıyor.", False)
+
+
+VARSAYILAN_EV = ev_bilgisi_yukle().konum

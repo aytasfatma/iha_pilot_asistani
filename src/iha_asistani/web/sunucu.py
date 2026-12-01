@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field, ValidationError
 from iha_asistani.anlama import KomutAnlayici, OllamaIstemcisi
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.arac.arayuz import Arac
+from iha_asistani.arac.konum import ev_bilgisi_yukle
 from iha_asistani.guvenlik import GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
 from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
@@ -164,8 +165,15 @@ class Sunucu:
             "arac": self.arac_turu,
             "model": self.yonetici.anlayici.model if self.yonetici.anlayici else None,
             "model_servisi": self._model_servisi(),
+            "ev_konumu": self._ev_konumu(),
             "kayit_dosyasi": self.kaydedici.dosya.name if self.kaydedici else None,
         }
+
+    def _ev_konumu(self) -> dict[str, Any]:
+        """Gerçek haritada çizim için evin enlem/boylamı (ev_konumu.json)."""
+        bilgi = ev_bilgisi_yukle()
+        return {"enlem": bilgi.konum.enlem, "boylam": bilgi.konum.boylam,
+                "aciklama": bilgi.aciklama, "dogrulandi": bilgi.dogrulandi}
 
     def _model_servisi(self) -> str | None:
         """Modelin çalıştığı yer: 'Groq', 'OpenAI', ... ya da 'bilgisayar (Ollama)'."""

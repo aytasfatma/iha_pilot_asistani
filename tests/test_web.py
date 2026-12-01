@@ -292,3 +292,21 @@ def test_web_soru_cevap_akisi():
         assert istemci.post("/api/komut", json={"metin": "kalk"}).json()["tur"] == "soru"
         y = istemci.post("/api/komut", json={"metin": "40"}).json()
     assert y["tur"] == "uygulandi" and y["mesaj"] == "40 metreye kalkılıyor."
+
+
+# ------------------------------------------------------------ gerçek harita / ev konumu
+
+def test_harita_ev_konumunu_verir(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    ev = istemci.get("/api/harita").json()["ev_konumu"]
+    assert {"enlem", "boylam", "aciklama", "dogrulandi"} <= set(ev)
+    assert 35 < ev["enlem"] < 43 and 25 < ev["boylam"] < 45  # Türkiye
+
+
+def test_sayfada_gercek_harita_ve_yedegi_var(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    sayfa = istemci.get("/").text
+    assert 'id="gercek-harita"' in sayfa and 'id="harita"' in sayfa and "leaflet@1.9.4" in sayfa
+    assert 'integrity="sha256-' in sayfa  # internetten gelen dosyanın değiştirilmediği denetlenir
+    js = istemci.get("/statik/gercek_harita.js").text
+    assert "OpenStreetMap" in js and "kullanilabilir" in js

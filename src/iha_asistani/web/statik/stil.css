@@ -220,3 +220,24 @@ a.rozet.baglanti:hover { border-color: var(--mavi); }
 /* Görev olayları: "Hedefe varıldı", "İniş tamamlandı" ... */
 .satir.gorev { color: var(--yazi); }
 .satir.gorev .kim { color: var(--yesil); }
+
+/* Gerçek harita (Leaflet + OpenStreetMap) */
+.gercek-harita { flex: 1; min-height: 0; border: 1px solid var(--kenar); border-radius: 8px; }
+.harita-dugmeleri { display: flex; gap: 6px; }
+.ev-notu { margin: 0; font-size: 12px; color: var(--sari); }
+.harita-etiket {
+  background: rgba(11, 18, 25, 0.85); color: #e6edf3; border: none; box-shadow: none;
+  font-size: 12px; padding: 1px 5px;
+}
+.harita-etiket::before { display: none; }
+.harita-etiket.yasak { color: #ffb3ad; }
+.harita-ev {
+  background: #3fb950; color: #0b1219; font: bold 11px system-ui; text-align: center;
+  line-height: 16px; border-radius: 3px;
+}
+@media (max-width: 900px) { .gercek-harita { flex: none; height: 380px; } }
+
+.harita-ortala {
+  display: block; width: 30px; height: 30px; line-height: 30px; text-align: center;
+  background: #fff; color: #333; font-size: 18px; text-decoration: none;
+}

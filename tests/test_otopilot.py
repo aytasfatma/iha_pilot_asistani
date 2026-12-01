@@ -91,3 +91,29 @@ def test_guvenli_inis_noktalari_toplanma_noktasi_olur():
 )
 def test_mod_eslemesi(havada, silahli, ap_modu, ic_mod, beklenen):
     assert modu_belirle(havada, silahli, ap_modu, ic_mod) == beklenen
+
+
+# ------------------------------------------------------------ ev konumu dosyası
+
+def test_ev_konumu_dosyadan_okunur(tmp_path):
+    from iha_asistani.arac.konum import ev_bilgisi_yukle
+    dosya = tmp_path / "ev.json"
+    dosya.write_text('{"enlem": 38.5, "boylam": 27.7, "rakim_m": 90, "aciklama": "okul yanı", "dogrulandi": true}',
+                     encoding="utf-8")
+    b = ev_bilgisi_yukle(dosya)
+    assert (b.konum.enlem, b.konum.boylam, b.konum.rakim_m) == (38.5, 27.7, 90) and b.dogrulandi
+
+
+def test_ev_konumu_dosyasi_yoksa_ya_da_bozuksa_yedek(tmp_path):
+    from iha_asistani.arac.konum import ev_bilgisi_yukle
+    assert not ev_bilgisi_yukle(tmp_path / "yok.json").dogrulandi
+    bozuk = tmp_path / "bozuk.json"
+    bozuk.write_text("{enlem: ", encoding="utf-8")
+    b = ev_bilgisi_yukle(bozuk)
+    assert not b.dogrulandi and "okunamadı" in b.aciklama
+
+
+def test_projedeki_ev_konumu_dosyasi_gecerli():
+    from iha_asistani.arac.konum import EV_KONUMU_DOSYASI, ev_bilgisi_yukle
+    assert EV_KONUMU_DOSYASI.exists()
+    assert "okunamadı" not in ev_bilgisi_yukle().aciklama

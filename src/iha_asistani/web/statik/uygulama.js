@@ -165,6 +165,7 @@ function telemetriGoster(t) {
     if (!son || Math.hypot(son[0] - t.x_m, son[1] - t.y_m) > 1) durum.iz.push([t.x_m, t.y_m]);
   }
   durum.telemetri = t;
+  window.gercekHarita.telemetri(t, durum.iz);
 
   $("t-mod").textContent = MOD_ADLARI[t.mod] || t.mod;
   $("t-irtifa").textContent = `${t.irtifa_m.toFixed(1)} m`;
@@ -395,6 +396,7 @@ function uyariGoster(u) {
 async function haritayiYenile() {
   const yeni = await (await fetch("/api/harita")).json();
   durum.harita = yeni;
+  window.gercekHarita.bolgeleriCiz(yeni);
   ciz();
 }
 
@@ -470,15 +472,44 @@ document.querySelectorAll("[data-komut]").forEach((d) => {
   });
 });
 
+function noktaSec(x, y, enlemBoylam) {
+  durum.secili = [x, y];
+  const kure = enlemBoylam || window.gercekHarita.kuresele(x, y);
+  const ekKonum = kure ? ` (enlem ${kure[0].toFixed(6)}, boylam ${kure[1].toFixed(6)})` : "";
+  $("fare-konum").textContent = `Seçili nokta: doğu ${x} m, kuzey ${y} m${ekKonum}`;
+  $("secili-git").disabled = false;
+  $("d-notam").disabled = false;
+  window.gercekHarita.seciliGoster(x, y);
+  ciz();
+}
+
 tuval.addEventListener("click", (e) => {
   const r = tuval.getBoundingClientRect();
   const [x, y] = dunyaya(e.clientX - r.left, e.clientY - r.top);
-  durum.secili = [Math.round(x), Math.round(y)];
-  $("fare-konum").textContent = `Seçili nokta: doğu ${durum.secili[0]} m, kuzey ${durum.secili[1]} m`;
-  $("secili-git").disabled = false;
-  $("d-notam").disabled = false;
-  ciz();
+  noktaSec(Math.round(x), Math.round(y));
 });
+
+// --------------------------------------------------------- gerçek harita / basit harita
+
+function haritaTuruAyarla(gercek) {
+  let kurulu = durum.gercekKurulu;
+  if (gercek && !kurulu) {
+    // Kutu gizliyken boyutu sıfırdır; önce görünür yap, sonra kur.
+    $("gercek-harita").hidden = false;
+    kurulu = durum.gercekKurulu = window.gercekHarita.kur($("gercek-harita"), durum.harita, noktaSec);
+  }
+  const gercekGoster = Boolean(gercek && kurulu);
+  $("gercek-harita").hidden = !gercekGoster;
+  tuval.hidden = gercekGoster;
+  $("harita-turu").textContent = gercekGoster ? "Basit harita" : "Gerçek harita";
+  localStorage.setItem("haritaTuru", gercekGoster ? "gercek" : "basit");
+  if (gercekGoster) window.gercekHarita.sigdir(durum.harita); else boyutla();
+  if (gercek && !kurulu) {
+    konsolaYaz("anlasilamadi", "Harita:", "Gerçek harita yüklenemedi (internet bağlantısı gerekiyor); basit harita kullanılıyor.");
+  }
+}
+
+$("harita-turu").addEventListener("click", () => haritaTuruAyarla($("gercek-harita").hidden));
 
 $("secili-git").addEventListener("click", () => {
   if (!durum.secili) return;
@@ -502,7 +533,20 @@ window.addEventListener("resize", boyutla);
   $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}${servis}` : "Model yok")
     + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
     + (durum.harita.kayit_dosyasi ? ` · Kayıt: ${durum.harita.kayit_dosyasi}` : "");
+  const ev = durum.harita.ev_konumu;
+  window.gercekHarita.evAyarla(ev);
+  if (ev && !ev.dogrulandi) {
+    $("ev-notu").hidden = false;
+    $("ev-notu").textContent = `Ev konumu yaklaşık (${ev.enlem}, ${ev.boylam}); doğrulanmadı. `
+      + "Gerçek haritada okulun yanındaki açık alana tıklayıp koordinatını ev_konumu.json dosyasına yazın.";
+  }
   boyutla();
+  if (!window.gercekHarita.kullanilabilir()) {
+    $("harita-turu").disabled = true;
+    $("harita-turu").title = "Gerçek harita için internet gerekiyor (Leaflet yüklenemedi).";
+  } else if (localStorage.getItem("haritaTuru") === "gercek") {
+    haritaTuruAyarla(true);
+  }
   telemetriBaglan();
   konsolaYaz("bilgi", "Asistan:", "Hazırım. Komut yazabilir, düğmeleri kullanabilir ya da haritaya tıklayabilirsiniz.");
 })();

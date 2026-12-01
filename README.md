@@ -76,6 +76,21 @@ yazılır. Ekranda:
   açma, bağlantıyı kesme, pili ayarlama. Sürekli izleyicinin uyarıları (S1–S5) konsolda
   renkli görünür. D2 kriz senaryoları bu panelle çalıştırılabilir.
 
+- **Gerçek harita:** Haritanın altındaki **Gerçek harita** düğmesi OpenStreetMap haritasına
+  geçer (internet gerekir; yoksa basit harita kalır). "⌂" uçuş alanını ortalar. Haritaya
+  tıklayınca seçilen noktanın enlem/boylamı da yazılır.
+
+### Ev konumu
+
+Ev konumu proje kökündeki `ev_konumu.json` dosyasındadır; pilot ekranı, otopilot senkronu ve
+`araclar/sitl_baslat.sh` hepsi buradan okur. Şu anki değer **yaklaşıktır** (Turgutlu şehir
+merkezine düşüyor). Doğrusunu seçmek için: gerçek haritada okulun yanındaki açık alana
+tıklayın, altta yazan enlem ve boylamı dosyaya yazın ve `"dogrulandi": true` yapın:
+
+```json
+{"enlem": 38.xxxxxx, "boylam": 27.xxxxxx, "rakim_m": 100, "aciklama": "…", "dogrulandi": true}
+```
+
 Haritadaki yer adları ve yasak bölgeler ÖRNEKTİR; gerçek Manisa koordinatı doğrulanınca
 gerçek harita eklenecek.
 
