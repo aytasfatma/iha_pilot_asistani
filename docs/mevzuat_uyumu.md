@@ -10,7 +10,10 @@ Bu belgedeki kurallar talimatın metninden okunmuştur, hukuki görüş değildi
 
 ## 1. Deney alanının gerçek hava sahası durumu
 
-1 Aralık 2026'da SHGM İHA Kayıt Sistemi'nde (iha.shgm.gov.tr, İşlemler → Uçuş Bölgeleri
+**Son kontrol tarihi: 1 Aralık 2026.** İHATTYS bölgeleri süreli ya da süresiz belirlenir ve
+zamanla değişebilir (Madde 12); harita yeniden incelendiğinde bu tarih güncellenmelidir.
+
+SHGM İHA Kayıt Sistemi'nde (iha.shgm.gov.tr, İşlemler → Uçuş Bölgeleri
 Haritası) Turgutlu incelendi. Sonuç şöyle:
 
 - Turgutlu'nun tamamı, Hasan Ferdi Turgutlu Teknoloji Fakültesi çevresi de dahil, **kırmızı

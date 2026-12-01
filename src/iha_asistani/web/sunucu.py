@@ -45,7 +45,7 @@ STATIK_KLASOR = Path(__file__).parent / "statik"
 
 # Pilot ekranında haritanın altında gösterilir (kaynak: SHGM İHATTYS, kullanıcı baktı).
 HAVA_SAHASI_NOTU = (
-    "Gerçek durum: Turgutlu'nun tamamı SHGM İHATTYS haritasında kırmızı bölge (1 Aralık 2026); "
+    "Gerçek durum: Turgutlu'nun tamamı SHGM İHATTYS haritasında kırmızı bölge (son kontrol: 1 Aralık 2026); "
     "gerçek uçuş izne tabidir (SHT-İHA 2026, Madde 12). Haritadaki NOTAM ve akaryakıt bölgeleri örnektir; "
     "turuncu alan kalabalık alandır (Madde 15)."
 )
@@ -57,7 +57,7 @@ def ornek_baglam() -> GuvenlikBaglami:
     Konumlar 1 Aralık 2026'da pilot ekranının gerçek haritasından (OpenStreetMap) okundu;
     evden metre olarak (x doğu, y kuzey). Ev: Hasan Ferdi Turgutlu Teknoloji Fakültesi'nin
     batısındaki açık alan. Ev konumu değişirse bunlar da yeniden okunmalı.
-    Gerçek hava sahası durumu (SHGM İHATTYS haritası, 1 Aralık 2026'da bakıldı): Turgutlu'nun
+    Gerçek hava sahası durumu (SHGM İHATTYS haritası, son kontrol: 1 Aralık 2026): Turgutlu'nun
     tamamı, fakülte çevresi dahil, kırmızı bölgededir; gerçek uçuş izne tabidir (SHT-İHA 2026,
     Madde 12). Bu yüzden deneyler ArduPilot SITL'de yapılır ve aşağıdaki iki yasak bölge
     ÖRNEKTİR (İHATTYS verisi değildir). Alphard Çarşı ise gerçek sınırlarıyla (OpenStreetMap)
