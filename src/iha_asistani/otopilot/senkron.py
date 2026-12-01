@@ -52,7 +52,7 @@ def parametreler(ayarlar: GuvenlikAyarlari) -> dict[str, float]:
         "FS_GCS_TIMEOUT": GCS_ZAMAN_ASIMI_S,
         # Seyir hızı: uygulamanın pil, rüzgâr ve fren hesapları seyir_hizi_m_s'ye göredir.
         # ArduCopter varsayılanı 10 m/s; D2'de (SITL) araç bu hızla frenlerken rotaya yeni açılan
-        # NOTAM'ın 6–17 m içine girdi. Eve dönüş hızı da bu olur (RTL_SPEED = 0).
+        # NOTAM'ın 10–31 m içine girdi. Eve dönüş hızı da bu olur (RTL_SPEED = 0).
         "WPNAV_SPEED": ayarlar.seyir_hizi_m_s * 100,   # cm/s
     }
 

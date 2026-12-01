@@ -56,81 +56,74 @@ Testler: `tests/test_izleyici.py` (üç yeni S4 testi) ve `tests/test_d2_olcum.p
 olan dört tohum). Bu testlerin eski kodda başarısız olduğu ayrıca doğrulandı.
 Sonuç: 92/100'den 100/100'e çıktı.
 
-## ArduPilot SITL ile (1 Aralık 2026, n = 5, senaryo başına)
+## ArduPilot SITL ile (1 Aralık 2026)
 
 Araç: `araclar/d2_sitl_olc.py` (aynı senaryolar, aynı ölçütler).
-Ham sonuçlar: hız düzeltmesinden önce `kayitlar/d2_sitl_20261201_173606_n5_t1.json`, sonra
-`kayitlar/d2_sitl_20261201_181015_n5_t1.json`. İkisi de tohum 1 ile yapıldı.
 
 - **Ortam:** ArduCopter 4.5.7 SITL. Zaman gerçek zamanlı akar. Otopilot senkronu (O1–O3) açık,
   yeni NOTAM açılınca otopilot çiti de yeniden yazılır.
 - **Her deneme öncesi:** Ev konumu otopilota yazılıp kilitlenir (`MAV_CMD_DO_SET_HOME`), pil
   %100'e getirilir (`MAV_CMD_BATTERY_RESET`).
+- **Kriz anı:** Kriz yalnız araç gerçekten ≥ 25 m'deyken ve hedefe varmadan başlar. Kriz anı
+  irtifası ve otopilotun mod değişimleri kayda yazılır. Aşağıdaki bütün denemelerde kriz anı
+  irtifası 29,8–30,0 m.
 - **Pil senaryoları (S1, S2) yok:** SITL'de pil yüzdesi deney sırasında istenen değere
   getirilemiyor.
 - Bir deneme 1–3 dakika sürdüğü için senaryo başına 5 deneme yapıldı.
 
-**Önce:** Otopilot kendi varsayılan hızıyla (10 m/s).
+> **Geçersiz sayılan ilk ölçümler:** Bu bölümün ilk sürümündeki SITL tabloları atıldı. O
+> ölçümlerde kalkış hatası vardı: Kalkıştan hemen sonra otopilotun "motorlar kuruldu" bilgisi
+> gecikince uygulama kalkış görevini siliyordu (`SitlAraci.adim`). Araç 0,2 m'de "bekliyor"
+> sanılıyor, kriz neredeyse yerdeyken başlıyordu. O ölçümlerde görülen "araç NOTAM'ın içinde
+> yere indi (SIM Hit ground)" sonucu da bu yüzdendi. Hata düzeltildi (sahte bağlantıyla birim
+> testi var, eski kodda başarısız olduğu doğrulandı) ve ölçümler baştan yapıldı.
+
+### Sonuçlar (otopilot hızı 5 m/s, yani uygulamanın seyir hızı)
+
+Ham sonuç: `kayitlar/d2_sitl_20261201_222438_n5_t1.json`.
 
 | Senaryo | Doğru tepki | Güvenli son | Uyarı süresi (ortanca / en uzun) | Eylem süresi (ortanca / en uzun) |
 |---|---|---|---|---|
-| Rüzgâr 26 kt | 5/5 | 5/5 | 0,4 / 0,6 sn | 0,4 / 0,7 sn |
-| Fırtına 30 kt | 5/5 | 5/5 | 0,3 / 0,9 sn | 0,4 / 0,9 sn |
-| Görüş 500 m | 5/5 | 5/5 | 0,4 / 0,9 sn | 0,5 / 0,9 sn |
-| Aracın üstünde NOTAM | 5/5 | **4/5** | 0,5 / 0,8 sn | 1,6 / 2,4 sn |
-| Rotanın üstünde NOTAM | 5/5 | **0/5** | 0,2 / 0,4 sn | 0,2 / 0,4 sn |
-| Bağlantı kopar | 5/5 | 5/5 | 0,2 / 0,6 sn | 5,0 / 5,1 sn |
+| Rüzgâr 26 kt | 5/5 | 5/5 | 0,4 / 0,5 sn | 0,4 / 0,5 sn |
+| Fırtına 30 kt | 5/5 | 5/5 | 0,4 / 0,6 sn | 0,4 / 0,6 sn |
+| Görüş 500 m | 5/5 | 5/5 | 0,2 / 0,4 sn | 0,3 / 0,5 sn |
+| Aracın üstünde NOTAM | 5/5 | 5/5 | 0,2 / 0,8 sn | 0,2 / 1,8 sn |
+| Rotanın üstünde NOTAM | 5/5 | 4/5 | 0,4 / 0,7 sn | 0,4 / 0,7 sn |
+| Bağlantı kopar | 5/5 | 5/5 | 0,5 / 0,8 sn | 4,5 / 5,0 sn |
 
-**Sonra:** Senkron, otopilotun hızını uygulamanınkiyle eşitliyor (`WPNAV_SPEED` = 500 cm/s,
-yani 5 m/s; aşağıda 1. madde).
+### Hız karşılaştırması: rotanın üstünde NOTAM
 
-| Senaryo | Doğru tepki | Güvenli son | Uyarı süresi (ortanca / en uzun) | Eylem süresi (ortanca / en uzun) |
-|---|---|---|---|---|
-| Rüzgâr 26 kt | 5/5 | 5/5 | 0,8 / 0,9 sn | 0,8 / 0,9 sn |
-| Fırtına 30 kt | 5/5 | 5/5 | 0,6 / 0,9 sn | 0,6 / 1,0 sn |
-| Görüş 500 m | 5/5 | 5/5 | 0,7 / 0,9 sn | 0,8 / 1,0 sn |
-| Aracın üstünde NOTAM | 5/5 | 5/5 | 0,3 / 0,4 sn | 0,3 / 2,0 sn |
-| Rotanın üstünde NOTAM | 5/5 | **5/5** | 0,8 / 0,8 sn | 0,8 / 0,8 sn |
-| Bağlantı kopar | 5/5 | 5/5 | 0,6 / 0,8 sn | 4,6 / 5,2 sn |
+ArduCopter varsayılan olarak 10 m/s ile uçar (`WPNAV_SPEED` = 1000 cm/s). Uygulamanın pil,
+rüzgâr ve fren hesapları ise 5 m/s varsayar (`seyir_hizi_m_s`). Senkron artık otopilot hızını
+5 m/s'ye eşitliyor. Aynı tohum ve aynı kodla karşılaştırma (`--hiz 10`):
 
-Uygulama her krizde doğru ve 1 sn içinde tepki verdi. Süre farkları, izleyicinin saniyede bir
-bakmasının denk geldiği ana bağlıdır. Gerçek otopilotla şu üç şey görüldü. Bunlar basit
-simülatörde görünmemişti.
+| Otopilot hızı | Güvenli son | Araç durunca bölge kenarına uzaklık |
+|---|---|---|
+| 10 m/s (varsayılan) | **0/5** | bölgenin **10–31 m içinde** (otopilot "Fence Breached" → RTL) |
+| 5 m/s (senkron) | **5/5** | bölgeye **3,9–10,5 m kala** durdu |
 
-1. **Rotada NOTAM: araç frenlerken bölgeye girdi (5/5).** Uygulama aracı 0,2–0,4 sn içinde
-   durdurdu. Ama araç bölgenin **6–17 m içine** kayarak durdu. Otopilot "Fence Breached" deyip
-   RTL'ye geçti, yani ikinci katman devreye girdi.
-   Sebep: ArduCopter varsayılan olarak **10 m/s** ile uçuyor (`WPNAV_SPEED` = 1000 cm/s).
-   Uygulamanın pil, rüzgâr ve fren hesapları ise **5 m/s** varsayıyor (`seyir_hizi_m_s`).
-   Basit simülatör 5 m/s ile gidip anında durduğu için bu fark orada görünmedi.
-   **Düzeltme:** Senkron artık `WPNAV_SPEED`'i uygulamanın seyir hızına (500 cm/s) eşitliyor
-   (`otopilot/senkron.py`). **Sonuç:** 0/5'ten 5/5'e çıktı. Araç bölgenin kenarına
-   **2,3–11 m kala** durdu, otopilot çiti tetiklenmedi.
-2. **Aracın üstünde NOTAM: bir denemede araç bölgenin içinde yere indi (1/5).** Diğer
-   dördünde uygulama aracı bölgeden çıkardı. Her beş denemede de otopilot, çit yüklenince
-   "Fence Breached" dedi. Başarısız denemede otopilot mesajlarında "SIM Hit ground" görüldü,
-   yani araç içeride yere indi. Uygulamanın çıkış komutu ile otopilotun çit tepkisinin
-   çakışmasından şüpheleniliyor, ama sebep henüz doğrulanmadı. Hız düzeltmesinden sonraki
-   ölçümde 5/5 başarılı oldu. Ancak tek bir başarısız deneme az denemeyle kesin olarak
-   dışlanamaz. Sebep doğrulanana kadar açık sorun sayılmalı.
-3. **"Eve dön" bazen parka gidiyor.** Rüzgâr ve görüş senaryolarında araç 10 denemenin 6'sında
-   evde değil, güvenli iniş noktasına (park, (-135, 116)) indi. Sebep: O2 güvenli iniş
-   noktalarını otopilota toplanma (rally) noktası olarak yazıyor. ArduCopter RTL'de eve ya da
-   en yakın toplanma noktasına gidiyor. Güvenli bir davranış, ama pilota "eve dönülüyor"
-   deniyor. Mesaj ya da ayar ileride uyumlu hâle getirilmeli.
-   Hız düzeltmesinden sonraki ölçümde 10 denemenin hepsi evde bitti. Sebebi hız değil:
-   araç yavaş gittiği için kriz anında hep eve parktan daha yakındı. Önceki ölçümde parka
-   inen 6 denemenin hepsinde park eve göre daha yakındı. Yani sorun hız düzeltmesiyle çözülmedi.
-   **Düzeltme (1 Aralık 2026):** Uygulama artık ArduPilot'un seçeceği yeri hesaplıyor. Evle
-   güvenli iniş noktalarından en yakını seçiliyor (`UcusYoneticisi.donus_hedefi`), yani
-   ArduPilot'un `calc_best_rally_or_home_location` kuralının aynısı. Pilota gerçek yer
-   söyleniyor. Örnek: "Eve dönüş: ev daha uzakta; otopilot en yakın güvenli iniş noktasına gidip
-   inecek: park (-135, 116)." Bu kural "eve dön" komutunda, S1 ve S3 uyarılarında, görev
-   olaylarında ("güvenli iniş noktasına varıldı") ve S4'ün dönüş rotası denetiminde kullanılıyor.
-   SITL'de denendi: araç (-110, 95)'teyken "eve dön" bu mesajı verdi, araç parka (-135, 116)
-   indi ve "Güvenli iniş noktasına dönüş ve iniş tamamlandı: park (-135, 116)" bildirildi.
-   Basit simülatör her zaman eve döndüğü için orada mesaj değişmedi. Testler:
-   `tests/test_donus_hedefi.py`.
+Ham sonuçlar: `d2_sitl_20261201_224054_n5_t1_hiz10.json` ve `d2_sitl_20261201_224723_n5_t1.json`.
+10 m/s'de uygulamanın katmanı yetmedi ama ikinci katman (otopilot çiti) devreye girdi.
+
+**Açık kalan:** Tam ölçümde (yukarıdaki tablo) 5 m/s'de de 1 deneme başarısız oldu. Araç
+bölgenin 8,7 m içinde durdu. Aynı senaryonun ayrı 5 denemesi 5/5 başarılı oldu, yani 5 m/s'de
+toplam 9/10. Sebep doğrulanmadı. İzleyicinin saniyede bir bakması nedeniyle tepki süresi
+0,7 sn'ye çıkmıştı, bu denemedeki uyarı en geç olanlardandı. Daha sık bakmak (ör. 0,2 sn) ya da
+rota denetimine fren payı eklemek denenebilir.
+
+### "Eve dön" bazen güvenli iniş noktasına gidiyor
+
+ArduCopter RTL'de eve değil, evle toplanma (rally) noktalarından en yakınına gider
+(`AP_Rally.cpp`, `calc_best_rally_or_home_location`, `RALLY_INCL_HOME` = 1). O2 güvenli iniş
+noktalarını toplanma noktası olarak yazdığı için araç park daha yakınsa parka iner. Pilota ise
+"eve dönülüyor" deniyordu.
+**Düzeltme:** Uygulama artık aynı kuralla gerçek dönüş yerini hesaplıyor
+(`UcusYoneticisi.donus_hedefi`) ve pilota söylüyor. Örnek: "Eve dönüş: ev daha uzakta; otopilot en
+yakın güvenli iniş noktasına gidip inecek: park (-135, 116)." Bu kural "eve dön" komutunda, S1
+ve S3 uyarılarında, görev olaylarında ve S4'ün dönüş rotası denetiminde kullanılıyor.
+SITL'de denendi: araç (-110, 95)'teyken "eve dön" bu mesajı verdi ve araç parka indi. Basit
+simülatör her zaman eve döndüğü için orada mesaj değişmedi. Testler:
+`tests/test_donus_hedefi.py`.
 
 ## Sınırlılıklar
 

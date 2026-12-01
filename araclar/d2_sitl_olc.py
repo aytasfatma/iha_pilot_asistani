@@ -127,7 +127,14 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
         hedef = Nokta(x=round(r * math.cos(aci)), y=round(r * math.sin(aci)))
         if yonetici.komut_isle(Git(hedef=hedef)).tur.value == "uygulandi":
             break
-    bekle(lambda: False, rng.uniform(3, 20), yonetici, izleyici)
+    # Kriz yolculuğun ortasında başlasın: araç hedefe varmadan (hızlı otopilotta da) en az 3 sn önce.
+    ucus_s = rng.uniform(3, 20)
+    hiz = HIZ_M_S if HIZ_M_S is not None else GuvenlikKatmani().ayarlar.seyir_hizi_m_s
+    d = arac.durum
+    kalan_s = math.hypot(hedef.x - d.x_m, hedef.y - d.y_m) / hiz
+    bekle(lambda: False, max(1.0, min(ucus_s, kalan_s - 3)), yonetici, izleyici)
+    if arac.durum.hedef is None:
+        raise RuntimeError("araç kriz başlamadan hedefe vardı")
 
     d = arac.durum
     sonuc = Deneme(s.ad, tohum, (round(d.x_m), round(d.y_m)))
