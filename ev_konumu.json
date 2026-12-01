@@ -1,7 +1,7 @@
 {
-  "enlem": 38.4955,
-  "boylam": 27.704,
+  "enlem": 38.491284,
+  "boylam": 27.705181,
   "rakim_m": 100.0,
-  "aciklama": "Manisa, Turgutlu civarı YAKLAŞIK nokta. Hasan Ferdi Turgutlu Teknoloji Fakültesi çevresinde açık bir alan haritadan seçilip buraya yazılacak (TASARIM.md karar 5).",
-  "dogrulandi": false
+  "aciklama": "Hasan Ferdi Turgutlu Teknoloji Fakültesi'nin batısındaki açık alan (Manisa, Turgutlu). Kullanıcı gerçek haritadan seçti, 1 Aralık 2026.",
+  "dogrulandi": true
 }
