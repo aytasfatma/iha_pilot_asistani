@@ -34,10 +34,10 @@ def test_hedefe_varildi_yer_adiyla():
     y = kur()
     y.komut_isle(Kalk(irtifa_m=30))
     ucur(y, 20)
-    y.komut_isle(Git(nokta_adi="kule"))
+    y.komut_isle(Git(nokta_adi="park"))
     y.calistir(50)
     (o,) = y.gorev_olaylarini_al()
-    assert o["olay"] == "hedefe_varildi" and o["mesaj"] == "Hedefe varıldı: kule (-180, 120). Bekliyor."
+    assert o["olay"] == "hedefe_varildi" and o["mesaj"] == "Hedefe varıldı: park (-135, 116). Bekliyor."
 
 
 def test_dur_ve_iptal_varis_sayilmaz():

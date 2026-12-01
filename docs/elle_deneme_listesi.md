@@ -1,7 +1,7 @@
 # Elle deneme listesi (pilot ekranı)
 
 Başlatma: `.venv\Scripts\python araclar\pilot_ekrani.py --model bulut` → Chrome'da
-http://127.0.0.1:8000. Her adımı önce **sesle**, olmazsa yazarak deneyin.
+http://127.0.0.1:8000. Bilinen yerler: fakülte, park, yurt, çarşı, kavşak. Her adımı önce **sesle**, olmazsa yazarak deneyin.
 Beklenen olmadıysa ✗ koyup ekran görüntüsü alın.
 
 ## 1. Temel komutlar
@@ -10,9 +10,9 @@ Beklenen olmadıysa ✗ koyup ekran görüntüsü alın.
 |---|---|---|---|
 | 1 | "100,100 git" (araç yerdeyken) | "Araç yerde; önce kalkmalı." | |
 | 2 | "40 metreye kalk" | Araç kalkar, 40 m'de bekler | |
-| 3 | "kuleye git" | Araç kuleye gider | |
+| 3 | "fakülteye git" | Araç fakülte binalarının arasına gider | |
 | 4 | Yoldayken "dur" | Araç olduğu yerde durur | |
-| 5 | "devam et" | Kuleye gitmeye devam eder | |
+| 5 | "devam et" | Fakülteye gitmeye devam eder | |
 | 6 | "biraz yüksel" | 5 m yükselir | |
 | 7 | "pil ne kadar?" | Pil, irtifa, konum söylenir | |
 | 8 | "200 metre doğuya git" | 200 m doğuya gider | |
@@ -28,6 +28,7 @@ Beklenen olmadıysa ✗ koyup ekran görüntüsü alın.
 | 13 | "500 metreye çık" | Reddeder: sınır 120 m (G1) | |
 | 14 | Haritada NOTAM'ın içine tıklayıp "Seçili noktaya git" | Reddeder (G3) | |
 | 15 | NOTAM'ın arkasına tıklayıp git | Reddeder, dolaşan rota önerir (G4) | |
+| 15b | Evdeyken (kalktıktan sonra) "kavşağa git" | Rota akaryakıt istasyonunun üstünden geçer: reddeder, dolaşan rota önerir (G4) | |
 
 ## 3. Kriz senaryoları (Deney paneli)
 

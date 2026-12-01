@@ -44,24 +44,36 @@ STATIK_KLASOR = Path(__file__).parent / "statik"
 
 
 def ornek_baglam() -> GuvenlikBaglami:
-    """Deneme haritası. Adlar ve konumlar ÖRNEKTİR, gerçek yerler değildir.
+    """Deneme haritası: ev konumunun (ev_konumu.json) çevresindeki GERÇEK yerler.
 
-    Gerçek Manisa koordinatı ve gerçek yasak bölgeler doğrulandıktan sonra eklenecek.
+    Konumlar 1 Aralık 2026'da pilot ekranının gerçek haritasından (OpenStreetMap) okundu;
+    evden metre olarak (x doğu, y kuzey). Ev: Hasan Ferdi Turgutlu Teknoloji Fakültesi'nin
+    batısındaki açık alan. Ev konumu değişirse bunlar da yeniden okunmalı.
+    Yasak bölgeler deney içindir: akaryakıt istasyonu gerçek bir yer, "Örnek NOTAM" uydurmadır.
     """
     return GuvenlikBaglami(
         yasak_bolgeler=[
+            # Uydurma geçici yasak bölge: Acarlar mahallesinin üstü (G3 / G4 denemeleri).
             YasakBolge(
                 "Örnek NOTAM",
                 (Nokta(x=-50, y=150), Nokta(x=50, y=150), Nokta(x=50, y=250), Nokta(x=-50, y=250)),
             ),
-            YasakBolge.daire("Örnek havaalanı", Nokta(x=380, y=-280), 140),
+            # Fakültenin güney kenarındaki akaryakıt istasyonu, 60 m x 60 m. "kavşağa git"
+            # rotası üstünden geçer: G4 (dolaşan rota) gerçek bir yerde gösterilebilir.
+            YasakBolge(
+                "Akaryakıt istasyonu",
+                (Nokta(x=61, y=-13), Nokta(x=121, y=-13), Nokta(x=121, y=47), Nokta(x=61, y=47)),
+            ),
         ],
         noktalar={
-            "kule": Nokta(x=-180, y=120),
-            "otopark": Nokta(x=220, y=60),
-            "bahçe": Nokta(x=-120, y=-200),
+            "fakülte": Nokta(x=60, y=55),      # A Blok ile B Blok arası
+            "park": Nokta(x=-135, y=116),      # kuzeybatıdaki yeşil alan
+            "yurt": Nokta(x=238, y=252),       # öğrenci yurdu
+            "çarşı": Nokta(x=160, y=-61),      # Alphard Çarşı (D300'ün karşısı)
+            "kavşak": Nokta(x=236, y=-5),      # D300 göbek kavşağı
         },
-        guvenli_inis_noktalari=[Nokta(x=-120, y=-200), Nokta(x=220, y=60)],
+        # Ev de güvenli iniş yeri sayılır (RALLY_INCL_HOME); ek olarak yeşil alan.
+        guvenli_inis_noktalari=[Nokta(x=-135, y=116)],
     )
 
 

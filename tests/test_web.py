@@ -51,8 +51,8 @@ def test_harita_bilgisi(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     h = istemci.get("/api/harita").json()
     assert h["ev"] == [0.0, 0.0] and h["ev_yaricapi_m"] == 500
-    assert {b["ad"] for b in h["yasak_bolgeler"]} == {"Örnek NOTAM", "Örnek havaalanı"}
-    assert "kule" in h["noktalar"] and h["model"] == "qwen2.5:7b"
+    assert {b["ad"] for b in h["yasak_bolgeler"]} == {"Örnek NOTAM", "Akaryakıt istasyonu"}
+    assert "fakülte" in h["noktalar"] and h["model"] == "qwen2.5:7b"
 
 
 def test_durum_yerde_baslar(istemci_ve_sunucu):
@@ -310,3 +310,12 @@ def test_sayfada_gercek_harita_ve_yedegi_var(istemci_ve_sunucu):
     assert 'integrity="sha256-' in sayfa  # internetten gelen dosyanın değiştirilmediği denetlenir
     js = istemci.get("/statik/gercek_harita.js").text
     assert "OpenStreetMap" in js and "kullanilabilir" in js
+
+
+def test_ornek_haritada_gercek_yerler_ve_g4_ornegi(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+    # Fakülteye doğrudan gidilebilir; kavşağa giden rota akaryakıt istasyonunun üstünden geçer (G4).
+    assert istemci.post("/api/dogrudan", json={"eylem": "git", "nokta_adi": "fakülte"}).json()["tur"] == "uygulandi"
+    y = istemci.post("/api/dogrudan", json={"eylem": "git", "nokta_adi": "kavşak"}).json()
+    assert y["kurallar"] == ["G4"] and "Akaryakıt istasyonu" in y["mesaj"] and "dolaşan rota" in y["alternatif"]
