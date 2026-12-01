@@ -4,6 +4,7 @@ Kullanım (proje klasöründe):
     .venv\\Scripts\\python araclar\\anlama_olc.py bulut        # internetteki model (Groq)
     .venv\\Scripts\\python araclar\\anlama_olc.py qwen         # bilgisayardaki Qwen
     .venv\\Scripts\\python araclar\\anlama_olc.py qwen --kanitsiz   # uydurma yakalayıcı kapalı
+    .venv\\Scripts\\python araclar\\anlama_olc.py bulut --set deneyler\\d1_test_seti.json   # D1 test seti
 
 Ölçülen:
     doğru     : beklenen eylem ve değerler çıktı (ya da beklenen soru soruldu)
@@ -66,8 +67,10 @@ def karsilastir(beklenen, kabul: list[str], komut) -> str:
 def main() -> None:
     secim = sys.argv[1] if len(sys.argv) > 1 else "bulut"
     kanitsiz = "--kanitsiz" in sys.argv
-    veri = json.loads(SET.read_text(encoding="utf-8"))
-    adlar = ["kule", "otopark", "bahçe"]
+    set_dosyasi = Path(sys.argv[sys.argv.index("--set") + 1]) if "--set" in sys.argv else SET
+    veri = json.loads(set_dosyasi.read_text(encoding="utf-8"))
+    # Setin bilinen yerleri (D1: pilot ekranındaki gerçek yerler); yoksa geliştirme setininkiler.
+    adlar = veri.get("noktalar") or ["kule", "otopark", "bahçe"]
     if secim == "qwen":
         anlayici = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
         bekleme_s = 0.0
@@ -77,7 +80,7 @@ def main() -> None:
         bekleme_s = 9.0  # ücretsiz Groq'ta dakikada ~7 komut
     anlayici.kanit_denetimi = not kanitsiz
     print(f"Model: {anlayici.model}  |  kanıt denetimi: {'kapalı' if kanitsiz else 'açık'}  |  "
-          f"{len(veri['cumleler'])} cümle\n")
+          f"{set_dosyasi.name}: {len(veri['cumleler'])} cümle\n")
 
     sonuclar, sayac = [], {"dogru": 0, "uydurma": 0, "yanlis": 0}
     for i, oge in enumerate(veri["cumleler"]):
@@ -98,8 +101,9 @@ def main() -> None:
           f"yanlış: {sayac['yanlis']}  |  ortanca süre {sureler[n // 2]:.1f} sn")
     klasor = KOK / "kayitlar"
     klasor.mkdir(exist_ok=True)
-    dosya = klasor / f"olcum_{datetime.now():%Y%m%d_%H%M%S}_{secim}{'_kanitsiz' if kanitsiz else ''}.json"
-    dosya.write_text(json.dumps({"model": anlayici.model, "kanit": not kanitsiz, "sayac": sayac,
+    dosya = klasor / f"olcum_{set_dosyasi.stem}_{datetime.now():%Y%m%d_%H%M%S}_{secim}{'_kanitsiz' if kanitsiz else ''}.json"
+    dosya.write_text(json.dumps({"model": anlayici.model, "set": set_dosyasi.name, "kanit": not kanitsiz,
+                                 "sayac": sayac,
                                  "sonuclar": sonuclar}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Kayıt: {dosya}")
 
