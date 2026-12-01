@@ -120,7 +120,17 @@ simülatörde görünmemişti.
    deniyor. Mesaj ya da ayar ileride uyumlu hâle getirilmeli.
    Hız düzeltmesinden sonraki ölçümde 10 denemenin hepsi evde bitti. Sebebi hız değil:
    araç yavaş gittiği için kriz anında hep eve parktan daha yakındı. Önceki ölçümde parka
-   inen 6 denemenin hepsinde park eve göre daha yakındı. Yani sorun sürüyor.
+   inen 6 denemenin hepsinde park eve göre daha yakındı. Yani sorun hız düzeltmesiyle çözülmedi.
+   **Düzeltme (1 Aralık 2026):** Uygulama artık ArduPilot'un seçeceği yeri hesaplıyor. Evle
+   güvenli iniş noktalarından en yakını seçiliyor (`UcusYoneticisi.donus_hedefi`), yani
+   ArduPilot'un `calc_best_rally_or_home_location` kuralının aynısı. Pilota gerçek yer
+   söyleniyor. Örnek: "Eve dönüş: ev daha uzakta; otopilot en yakın güvenli iniş noktasına gidip
+   inecek: park (-135, 116)." Bu kural "eve dön" komutunda, S1 ve S3 uyarılarında, görev
+   olaylarında ("güvenli iniş noktasına varıldı") ve S4'ün dönüş rotası denetiminde kullanılıyor.
+   SITL'de denendi: araç (-110, 95)'teyken "eve dön" bu mesajı verdi, araç parka (-135, 116)
+   indi ve "Güvenli iniş noktasına dönüş ve iniş tamamlandı: park (-135, 116)" bildirildi.
+   Basit simülatör her zaman eve döndüğü için orada mesaj değişmedi. Testler:
+   `tests/test_donus_hedefi.py`.
 
 ## Sınırlılıklar
 

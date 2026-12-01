@@ -203,7 +203,8 @@ class SurekliIzleyici:
             self._otomatik(EveDon(), "S1: pil eve dönüş eşiğinde", kurallar=("G8",))
             return [self._uyari("S1", "uyari",
                                 f"Pil %{math.floor(d.pil_yuzde)}; eve dönüş için %{math.ceil(esik)} gerekiyor "
-                                f"(%{a.yedek_pil_yuzde:.0f} yedek dahil). Eve dönülüyor.", d, "eve_don")]
+                                f"(%{a.yedek_pil_yuzde:.0f} yedek dahil). {self.yonetici.donus_metni()}.",
+                                d, "eve_don")]
         # Pilot eve dönüşü durdurdu: zorlamadan hatırlat.
         if d.zaman_s - self._b.s1_son_hatirlatma_s >= a.s1_hatirlatma_araligi_s:
             self._b.s1_son_hatirlatma_s = d.zaman_s
@@ -260,7 +261,8 @@ class SurekliIzleyici:
                                 f"Fırtına: {neden}. Araç eve ilerleyemeyebilir; olduğu yere iniliyor.", d, "in")]
         if d.mod not in (Mod.EVE_DON, Mod.INIS):
             self._otomatik(EveDon(), "S3: hava sınırı aşıldı, eve dönüş", kurallar=("G8",))
-        return [self._uyari("S3", "uyari", f"Hava sınırı aşıldı: {neden}. Eve dönülüyor.", d, "eve_don")]
+        return [self._uyari("S3", "uyari", f"Hava sınırı aşıldı: {neden}. {self.yonetici.donus_metni()}.",
+                            d, "eve_don")]
 
     # --------------------------------------------------------------------- S4
 
@@ -326,7 +328,7 @@ class SurekliIzleyici:
 
     def _yol_hedefi(self, d: AracDurumu) -> Nokta | None:
         if d.mod == Mod.EVE_DON:
-            return EV
+            return self.yonetici.donus_hedefi()[0]   # SITL'de en yakın güvenli iniş noktası olabilir
         if d.mod == Mod.GIT and d.hedef is not None:
             return d.hedef
         return None

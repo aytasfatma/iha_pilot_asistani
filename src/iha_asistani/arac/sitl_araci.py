@@ -68,6 +68,11 @@ class _Bekleyen:
 
 
 class SitlAraci:
+    # "Eve dön" (RTL) eve DEĞİL, evle güvenli iniş (toplanma) noktalarının en yakınına gider:
+    # O2 bu noktaları otopilota yazar, RALLY_INCL_HOME = 1 (AP_Rally.cpp,
+    # calc_best_rally_or_home_location). D2'de (SITL) 10 RTL'nin 6'sı parka indi.
+    toplanma_noktalarina_doner = True
+
     def __init__(self, baglanti: MavlinkBaglantisi, ev: EvKonumu = VARSAYILAN_EV) -> None:
         self.baglanti = baglanti
         self.ev = ev

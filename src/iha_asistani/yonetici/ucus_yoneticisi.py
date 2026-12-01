@@ -24,6 +24,7 @@ from typing import Any
 from iha_asistani.anlama.komut_anlayici import ANLASILAMADI, AcikSoru, AnlamaSonucu, KomutAnlayici
 from iha_asistani.arac.arayuz import Arac
 from iha_asistani.arac.basit_simulator import Mod
+from iha_asistani.guvenlik.kurallar import EV as EV_NOKTASI
 from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
 from iha_asistani.komutlar import (
     Alcal,
@@ -37,6 +38,7 @@ from iha_asistani.komutlar import (
     Kalk,
     Komut,
     Netlestir,
+    Nokta,
     Reddet,
     Yuksel,
 )
@@ -160,6 +162,35 @@ class UcusYoneticisi:
                      anlama_ek={"oneri_cevabi": "evet" if cevap else "hayir"})
         return yanit
 
+    def donus_hedefi(self) -> tuple[Nokta, str | None]:
+        """"Eve dön" denince aracın şu an gerçekten gideceği yer ve adı (ev ise ad None).
+
+        ArduPilot (SITL) evle güvenli iniş noktalarından en yakınına döner; basit simülatör
+        her zaman eve döner. Pilota "eve dönülüyor" deyip aracın parka gitmesi yanıltıcıdır.
+        """
+        if not getattr(self.arac, "toplanma_noktalarina_doner", False):
+            return EV_NOKTASI, None
+        d = self.arac.durum
+        konum = Nokta(x=d.x_m, y=d.y_m)
+        adaylar = [EV_NOKTASI, *self.guvenlik.baglam.guvenli_inis_noktalari]
+        en_yakin = min(adaylar, key=lambda n: math.hypot(n.x - konum.x, n.y - konum.y))
+        if en_yakin == EV_NOKTASI:
+            return EV_NOKTASI, None
+        return en_yakin, self._nokta_adi(en_yakin)
+
+    def _nokta_adi(self, n: Nokta) -> str:
+        for ad, p in self.guvenlik.baglam.noktalar.items():
+            if math.hypot(p.x - n.x, p.y - n.y) < 1.0:
+                return f"{ad} ({n.x:.0f}, {n.y:.0f})"
+        return f"({n.x:.0f}, {n.y:.0f})"
+
+    def donus_metni(self) -> str:
+        """İzleyici mesajları için: "Eve dönülüyor" ya da gerçek dönüş yeri."""
+        _, ad = self.donus_hedefi()
+        if ad is None:
+            return "Eve dönülüyor"
+        return f"Eve dönüş: ev daha uzakta; otopilot en yakın güvenli iniş noktasına gidip inecek: {ad}"
+
     def acik_soru(self) -> AcikSoru | None:
         """Cevabı beklenen soru; 60 saniyeden eskiyse unutulur."""
         if self._acik_soru is None:
@@ -245,6 +276,12 @@ class UcusYoneticisi:
         self._onceki_mod = simdi
         gorev = self.aktif_gorev or self._son_gorev
         evde = math.hypot(d.x_m, d.y_m) < _EVDE_SAYILAN_M
+        # Ev değil de güvenli iniş noktasına dönüldüyse (ArduPilot RTL) onun adı.
+        donus_yeri = None
+        if not evde and getattr(self.arac, "toplanma_noktalarina_doner", False):
+            for n in self.guvenlik.baglam.guvenli_inis_noktalari:
+                if math.hypot(d.x_m - n.x, d.y_m - n.y) < _EVDE_SAYILAN_M:
+                    donus_yeri = self._nokta_adi(n)
         if onceki != simdi:
             if onceki == Mod.KALKIS and simdi == Mod.BEKLE:
                 self._gorev_olayi("kalkis_tamam", f"Kalkış tamamlandı: {d.irtifa_m:.0f} m'de bekliyor.")
@@ -254,9 +291,18 @@ class UcusYoneticisi:
                                   f"Hedefe varıldı{yer} ({d.x_m:.0f}, {d.y_m:.0f}). Bekliyor.")
             elif onceki == Mod.EVE_DON and simdi == Mod.INIS and evde:
                 self._gorev_olayi("eve_varildi", "Eve varıldı, iniliyor.")
+            elif onceki == Mod.EVE_DON and simdi == Mod.INIS and donus_yeri is not None:
+                self._gorev_olayi("inis_noktasina_varildi",
+                                  f"Eve dönüş: güvenli iniş noktasına varıldı: {donus_yeri}. İniliyor.")
             elif onceki in (Mod.INIS, Mod.EVE_DON) and simdi == Mod.YERDE:
-                ne = "Eve dönüş ve iniş" if evde and (onceki == Mod.EVE_DON or isinstance(gorev, EveDon)) else "İniş"
-                self._gorev_olayi("inis_tamam", f"{ne} tamamlandı, araç yerde.")
+                donuste = onceki == Mod.EVE_DON or isinstance(gorev, EveDon)
+                if donuste and evde:
+                    mesaj = "Eve dönüş ve iniş tamamlandı, araç yerde."
+                elif donuste and donus_yeri is not None:
+                    mesaj = f"Güvenli iniş noktasına dönüş ve iniş tamamlandı: {donus_yeri}. Araç yerde."
+                else:
+                    mesaj = "İniş tamamlandı, araç yerde."
+                self._gorev_olayi("inis_tamam", mesaj)
                 self._irtifa_hedefi = None
             elif simdi == Mod.EVE_DON and onceki in (Mod.BEKLE, Mod.GIT, Mod.KALKIS):
                 # Komut olmadan eve dönüşe geçti: otopilotun kendi kararı (ör. bağlantı koptu, O3).
@@ -312,7 +358,10 @@ class UcusYoneticisi:
         elif isinstance(komut, _GOREVLER):
             self.aktif_gorev = komut
             self.bekleyen_gorev = None
-        return YoneticiYaniti(YanitTuru.UYGULANDI, sonuc.mesaj, komut, karar)
+        mesaj = sonuc.mesaj
+        if isinstance(komut, EveDon) and self.donus_hedefi()[1] is not None:
+            mesaj = self.donus_metni() + "."
+        return YoneticiYaniti(YanitTuru.UYGULANDI, mesaj, komut, karar)
 
     def _oneri_sakla(self, yanit: YoneticiYaniti) -> None:
         oneri = yanit.karar.oneri_komutu if (yanit.tur == YanitTuru.REDDEDILDI and yanit.karar) else None
