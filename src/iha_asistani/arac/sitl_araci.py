@@ -44,6 +44,7 @@ from iha_asistani.komutlar import (
 _VARIS_PAYI_M = 1.5
 _IRTIFA_PAYI_M = 0.5
 _TELEMETRI_ZAMAN_ASIMI_S = 3.0
+_KALKIS_BASLAMA_SURESI_S = 10.0  # kalkış komutundan sonra motorların kurulup aracın yerden kesilmesi için
 _HAVADA_DURUMLARI = (M.MAV_LANDED_STATE_IN_AIR, M.MAV_LANDED_STATE_TAKEOFF, M.MAV_LANDED_STATE_LANDING)
 
 
@@ -77,6 +78,7 @@ class SitlAraci:
         self.baglanti = baglanti
         self.ev = ev
         self._baslangic = time.monotonic()
+        self._kalkis_komut_zamani = -math.inf
         self._ic_mod = Mod.YERDE
         self._hedef: Nokta | None = None
         self._hedef_irtifa_m: float | None = None
@@ -162,6 +164,13 @@ class SitlAraci:
         """Zaman ArduPilot'ta akar; burada yalnızca iç görev durumu güncellenir."""
         x, y, irtifa = self._konum()
         if not self._havada_mi() and not self.baglanti.silahli_mi():
+            # Kalkış komutundan hemen sonra otopilotun "motorlar kuruldu" bilgisi (HEARTBEAT)
+            # birkaç yüz ms gecikebilir. O arada kalkış görevini silersek araç havalanınca
+            # iç mod YERDE kalır ve 0,2 m'de "kalkış tamamlandı / bekliyor" sanılırdı
+            # (D2 SITL incelemesinde bulundu). Kalkış bu süre içinde başlamazsa görev silinir.
+            if (self._ic_mod == Mod.KALKIS
+                    and time.monotonic() - self._kalkis_komut_zamani < _KALKIS_BASLAMA_SURESI_S):
+                return
             if self._ic_mod != Mod.YERDE:
                 self._ic_mod, self._hedef, self._hedef_irtifa_m, self._bekleyen = Mod.YERDE, None, None, None
             return
@@ -238,6 +247,7 @@ class SitlAraci:
         if sonuc != M.MAV_RESULT_ACCEPTED:
             return self._otopilot_reddi("kalkışı")
         self._ic_mod, self._hedef, self._hedef_irtifa_m, self._bekleyen = Mod.KALKIS, None, komut.irtifa_m, None
+        self._kalkis_komut_zamani = time.monotonic()
         return UygulamaSonucu(True, f"{komut.irtifa_m:.0f} metreye kalkılıyor.")
 
     def _irtifa_degistir(self, komut: Yuksel | Alcal) -> UygulamaSonucu:

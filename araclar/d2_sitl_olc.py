@@ -45,6 +45,7 @@ from iha_asistani.web.sunucu import ornek_baglam  # noqa: E402
 from iha_asistani.yonetici import UcusYoneticisi  # noqa: E402
 
 DT_S = 0.1
+HIZ_M_S: float | None = None   # --hiz ile verilir; None: senkronun yazdığı hız (uygulamanın seyir hızı)
 SITL_SENARYOLARI = [s for s in d2.SENARYOLAR if not s.ad.startswith("pil")]
 
 
@@ -102,6 +103,8 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
     rapor = senkron.senkronla()
     if not rapor.basarili:
         raise RuntimeError(rapor.metin())
+    if HIZ_M_S is not None:   # karşılaştırma için otopilot hızını elle değiştir (ör. varsayılan 10 m/s)
+        baglanti.parametre_ayarla("WPNAV_SPEED", HIZ_M_S * 100)
     yonetici = UcusYoneticisi(arac, GuvenlikKatmani(baglam=baglam))
     izleyici = SurekliIzleyici(yonetici)
     izleyici.bolge_degisince.append(senkron.yasak_bolgeleri_guncelle)   # dinamik O1
@@ -116,6 +119,9 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
     if not bekle(lambda: arac.durum.mod == Mod.BEKLE, 60, yonetici, izleyici):
         raise RuntimeError(f"kalkış bitmedi (otopilot modu {baglanti.mod_adi()}, irtifa "
                            f"{arac.durum.irtifa_m:.1f} m; mesajlar: {list(baglanti.durum_mesajlari)[-6:]})")
+    if arac.durum.irtifa_m < 25:
+        # Kalkış gerçekten bitmeden kriz başlatılmasın (eski bir hatada araç 0,2 m'de "bekliyor" sanıldı).
+        raise RuntimeError(f"kalkış bitti sanıldı ama irtifa {arac.durum.irtifa_m:.1f} m")
     for _ in range(100):
         aci, r = rng.uniform(0, 2 * math.pi), rng.uniform(150, 450)
         hedef = Nokta(x=round(r * math.cos(aci)), y=round(r * math.sin(aci)))
@@ -125,12 +131,14 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
 
     d = arac.durum
     sonuc = Deneme(s.ad, tohum, (round(d.x_m), round(d.y_m)))
+    sonuc.uyarilar.append(f"kriz anı: irtifa {d.irtifa_m:.1f} m, otopilot modu {baglanti.mod_adi()}")
     onceki = (d.mod, d.hedef)
     baglanti.durum_mesajlari.clear()   # yalnız kriz sırasındaki otopilot mesajları kalsın
     krizi_baslat(s, yonetici, arac, rng)
     bolgeler = baglam.yasak_bolgeler
     baslangicta_icinde = {b.ad for b in bolgeler if cokgen_icinde_mi(Nokta(x=d.x_m, y=d.y_m), b.kose_noktalari)}
     en_yakin = math.inf
+    son_mod = baglanti.mod_adi()
     t0 = time.monotonic()
     sinir = {"inis": 300.0, "bekle": d2.TEPKI_SINIRI_S, "cikis": 120.0}[s.bitis]
     while (gecen := time.monotonic() - t0) < sinir:
@@ -140,6 +148,10 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
             if u.kod == s.uyari_kodu and sonuc.uyari_s is None:
                 sonuc.uyari_s = round(gecen, 1)
         d = arac.durum
+        if baglanti.mod_adi() != son_mod:   # otopilot mod değişimleri (inceleme için)
+            son_mod = baglanti.mod_adi()
+            sonuc.uyarilar.append(f"{gecen:.1f} sn otopilot modu -> {son_mod} (konum {d.x_m:.0f}, {d.y_m:.0f}, "
+                                  f"irtifa {d.irtifa_m:.1f} m)")
         if sonuc.eylem_s is None and (d.mod, d.hedef) != onceki and d.mod in s.beklenen_modlar:
             sonuc.eylem_s = round(gecen, 1)
         konum = Nokta(x=d.x_m, y=d.y_m)
@@ -182,6 +194,11 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
 def main() -> None:
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 5
     ana_tohum = int(sys.argv[2]) if len(sys.argv) > 2 else 1
+    global HIZ_M_S
+    if "--hiz" in sys.argv:   # ör. --hiz 10: otopilotun varsayılan hızıyla karşılaştırma
+        i = sys.argv.index("--hiz")
+        HIZ_M_S = float(sys.argv[i + 1])
+        del sys.argv[i:i + 2]
     secili = sys.argv[3].split(",") if len(sys.argv) > 3 else None   # ör. "notam_rotada"
     baglanti = MavlinkBaglantisi()
     baglanti.baglan()
@@ -216,8 +233,10 @@ def main() -> None:
     finally:
         klasor = KOK / "kayitlar"
         klasor.mkdir(exist_ok=True)
-        dosya = klasor / f"d2_sitl_{datetime.now():%Y%m%d_%H%M%S}_n{n}_t{ana_tohum}.json"
-        dosya.write_text(json.dumps({"n": n, "tohum": ana_tohum, "arac": "ArduPilot SITL", "senaryolar": tum},
+        ek = f"_hiz{HIZ_M_S:g}" if HIZ_M_S is not None else ""
+        dosya = klasor / f"d2_sitl_{datetime.now():%Y%m%d_%H%M%S}_n{n}_t{ana_tohum}{ek}.json"
+        dosya.write_text(json.dumps({"n": n, "tohum": ana_tohum, "arac": "ArduPilot SITL", "hiz_m_s": HIZ_M_S,
+                                     "senaryolar": tum},
                                     ensure_ascii=False, indent=1, default=str), encoding="utf-8")
         print(f"Kayıt: {dosya}", flush=True)
         baglanti.kapat()

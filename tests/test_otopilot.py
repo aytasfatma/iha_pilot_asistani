@@ -118,3 +118,71 @@ def test_projedeki_ev_konumu_dosyasi_gecerli():
     from iha_asistani.arac.konum import EV_KONUMU_DOSYASI, ev_bilgisi_yukle
     assert EV_KONUMU_DOSYASI.exists()
     assert "okunamadı" not in ev_bilgisi_yukle().aciklama
+
+
+# ------------------------------------------- SITL aracı: kalkış anı (sahte bağlantı)
+
+class _SahteBaglanti:
+    """MavlinkBaglantisi'nin SitlAraci'nın kullandığı kadarı; durum testte elle değiştirilir."""
+
+    def __init__(self):
+        from collections import deque
+        from types import SimpleNamespace
+        self._ns = SimpleNamespace
+        self.durum_mesajlari = deque(maxlen=30)
+        self.silahli = False
+        self.irtifa_m = 0.0
+        self.havada = False
+        self.mod = "STABILIZE"
+
+    def son(self, tur):
+        if tur == "GLOBAL_POSITION_INT":
+            return self._ns(lat=int(EV.enlem * 1e7), lon=int(EV.boylam * 1e7), relative_alt=int(self.irtifa_m * 1000))
+        if tur == "EXTENDED_SYS_STATE":
+            durum = M.MAV_LANDED_STATE_IN_AIR if self.havada else M.MAV_LANDED_STATE_ON_GROUND
+            return self._ns(landed_state=durum)
+        return None
+
+    def silahli_mi(self):
+        return self.silahli
+
+    def mod_adi(self):
+        return self.mod
+
+    def mod_ayarla(self, ad, zaman_asimi_s=3.0):
+        self.mod = ad
+        return True
+
+    def komut_gonder(self, *a, **k):
+        return M.MAV_RESULT_ACCEPTED   # motorlar "kuruldu" ama HEARTBEAT henüz gelmedi
+
+
+def test_kalkis_aninda_gec_gelen_silahli_bilgisi_kalkisi_silmez():
+    """D2 SITL incelemesinde bulundu: ARM onayı ile HEARTBEAT arasındaki kısa sürede adim()
+    kalkış görevini siliyordu; araç havalanınca 0,2 m'de "kalkış tamamlandı" sanılıyordu."""
+    from iha_asistani.arac.sitl_araci import SitlAraci
+    from iha_asistani.komutlar import Kalk
+
+    b = _SahteBaglanti()
+    a = SitlAraci(b, EV)
+    assert a.uygula(Kalk(irtifa_m=30)).basarili
+    a.adim(0.1)                         # HEARTBEAT henüz "silahlı" demiyor
+    b.silahli, b.havada, b.irtifa_m = True, True, 0.2
+    a.adim(0.1)
+    assert a.durum.mod == Mod.KALKIS    # eskiden BEKLE'ydi
+    b.irtifa_m = 29.8
+    a.adim(0.1)
+    assert a.durum.mod == Mod.BEKLE
+
+
+def test_kalkis_hic_baslamazsa_gorev_silinir(monkeypatch):
+    import iha_asistani.arac.sitl_araci as s
+    from iha_asistani.komutlar import Kalk
+
+    b = _SahteBaglanti()
+    a = s.SitlAraci(b, EV)
+    a.uygula(Kalk(irtifa_m=30))
+    simdi = s.time.monotonic()
+    monkeypatch.setattr(s.time, "monotonic", lambda: simdi + s._KALKIS_BASLAMA_SURESI_S + 1)
+    a.adim(0.1)
+    assert a.durum.mod == Mod.YERDE and a.durum.hedef_irtifa_m is None
