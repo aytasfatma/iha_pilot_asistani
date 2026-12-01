@@ -9,6 +9,9 @@ Basit simülatördeki ölçümün (araclar/d2_kriz_olc.py) aynısıdır. Farklar
 Her deneme başında evin konumu otopilota yeniden yazılır ve kilitlenir (MAV_CMD_DO_SET_HOME).
 Böylece bir önceki deneme başka yere indiyse bile çit merkezi ve eve dönüş noktası değişmez.
 
+Not: Ölçüm bittiğinde ev konumu otopilotta kilitli kalır. Ardından tests/test_sitl.py
+çalıştırılacaksa SITL yeniden başlatılmalıdır (testler yeni açılmış bir SITL bekler).
+
 Önce SITL'i başlatın:  wsl -e bash araclar/sitl_baslat.sh
 Sonra:                 .venv\\Scripts\\python araclar\\d2_sitl_olc.py 5      # senaryo başına 5 deneme
 """

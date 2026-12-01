@@ -22,6 +22,7 @@ doğrulanacak ve SITL'de denenerek gösterilecek" şartının kaydıdır.
 | O2 | `RALLY_INCL_HOME` | 1 | Ev de güvenli iniş yeri sayılır | `libraries/AP_Rally/AP_Rally.cpp` (@Param: INCL_HOME) |
 | O3 | `FS_GCS_ENABLE` | 5 | Yer istasyonu bağlantısı koparsa olduğu yere in (Land). Önceden 1 (RTL) idi; dönüş yolu yerleşim yerinin üstünden geçebileceği için değiştirildi (SHT-İHA 2026, Madde 18, bkz. `docs/mevzuat_uyumu.md`). RTL modundayken de inişe geçer. | `ArduCopter/Parameters.cpp` (@Param: FS_GCS_ENABLE), `defines.h` (FS_GCS_ENABLED_ALWAYS_LAND), `events.cpp` (failsafe_gcs_on_event) |
 | O3 | `FS_GCS_TIMEOUT` | 5 s | Kopma sayılması için süre (aralık 2–120 s) | `ArduCopter/Parameters.cpp` (@Param: FS_GCS_TIMEOUT) |
+| Hız | `WPNAV_SPEED` | 500 cm/s (`seyir_hizi_m_s` × 100) | Otopilotun seyir hızı uygulamanın hesaplarındaki hızla aynı olsun. Varsayılan 1000 cm/s ile D2'de (SITL) araç, rotaya açılan NOTAM'ın 6–17 m içine kaydı. Eve dönüş de bu hızla olur (`RTL_SPEED` = 0). | `libraries/AC_WPNav/AC_WPNav.cpp` (@Param: SPEED), `ArduCopter/Parameters.cpp` (@Param: RTL_SPEED) |
 
 Her parametre yazıldıktan sonra otopilotun geri bildirdiği değer (`PARAM_VALUE`) ile
 karşılaştırılır; çit ve toplanma listeleri yüklendikten sonra otopilottaki öğe sayısı

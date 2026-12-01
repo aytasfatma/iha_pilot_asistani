@@ -37,7 +37,7 @@ TOPLANMA_IRTIFASI_M = 30.0      # toplanma noktasına varış irtifası
 
 
 def parametreler(ayarlar: GuvenlikAyarlari) -> dict[str, float]:
-    """Otopilota yazılacak parametreler (O1 ve O3)."""
+    """Otopilota yazılacak parametreler (O1, O3 ve seyir hızı)."""
     return {
         # O1: çit
         "FENCE_TYPE": FENCE_TIPI_AZAMI_IRTIFA | FENCE_TIPI_DAIRE | FENCE_TIPI_COKGEN,
@@ -50,6 +50,10 @@ def parametreler(ayarlar: GuvenlikAyarlari) -> dict[str, float]:
         # O3: bağlantı kopması
         "FS_GCS_ENABLE": FS_GCS_IN,
         "FS_GCS_TIMEOUT": GCS_ZAMAN_ASIMI_S,
+        # Seyir hızı: uygulamanın pil, rüzgâr ve fren hesapları seyir_hizi_m_s'ye göredir.
+        # ArduCopter varsayılanı 10 m/s; D2'de (SITL) araç bu hızla frenlerken rotaya yeni açılan
+        # NOTAM'ın 6–17 m içine girdi. Eve dönüş hızı da bu olur (RTL_SPEED = 0).
+        "WPNAV_SPEED": ayarlar.seyir_hizi_m_s * 100,   # cm/s
     }
 
 

@@ -46,6 +46,7 @@ def test_parametreler_guvenlik_ayarlarindan_gelir():
     assert p["FENCE_ENABLE"] == 1 and p["FENCE_ACTION"] == 1
     assert p["FS_GCS_ENABLE"] == 5       # O3: bağlantı koparsa olduğu yere in (Madde 18)
     assert 2 <= p["FS_GCS_TIMEOUT"] <= 120
+    assert p["WPNAV_SPEED"] == 500       # uygulamanın seyir hızı (5 m/s), cm/s
 
 
 # ----------------------------------------------------------------- O1 çit
