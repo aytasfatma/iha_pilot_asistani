@@ -34,3 +34,11 @@ def test_izleyici_calismazsa_olcum_hatayi_gosterir(monkeypatch, ad):
     s = next(s for s in d2.SENARYOLAR if s.ad == ad)
     x = d2.deneme_yap(s, tohum=1)
     assert not x.dogru_tepki and x.uyari_s is None
+
+
+@pytest.mark.parametrize("tohum", [105014, 105017, 105037, 105046])
+def test_d2de_bulunan_notam_cikis_hatalari_duzeldi(tohum):
+    """Düzeltmeden önce bu tohumlarda araç başka bölgeye girdi ya da bölgeden çıkamadı."""
+    s = next(s for s in d2.SENARYOLAR if s.ad == "notam_icinde")
+    x = d2.deneme_yap(s, tohum)
+    assert x.dogru_tepki and x.guvenli_son and not x.yasak_bolgeye_girdi, x.uyarilar

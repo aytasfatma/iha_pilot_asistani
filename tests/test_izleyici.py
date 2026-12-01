@@ -204,6 +204,50 @@ def test_s4_icinde_kalinca_en_kisa_yoldan_cikar():
     assert sim.durum.y_m == pytest.approx(70, abs=0.5)  # kenar 90 - 20 m pay
 
 
+def _icinde(sim, b):
+    from iha_asistani.guvenlik.geometri import cokgen_icinde_mi
+    return cokgen_icinde_mi(Nokta(x=sim.durum.x_m, y=sim.durum.y_m), b.kose_noktalari)
+
+
+def test_s4_en_yakin_cikis_baska_bolgedeyse_baska_kenardan_cikar():
+    # D2'de bulundu: en yakın kenarın ötesi başka bir yasak bölgeydi, araç içeride durup kalıyordu.
+    sim, yon, izl = kur(konum=(0, 100))
+    engel = kare("ENGEL", -150, 30, 150, 85)          # güney kenarın hemen ötesi
+    yeni = kare("NOTAM-9", -100, 90, 100, 200)
+    yon.guvenlik.baglam.yasak_bolgeler += [engel, yeni]
+    uyarilar = izl.kontrol_et(zorla=True)
+    assert uyarilar[-1].eylem == "git", uyarilar[-1].mesaj
+    for _ in range(400):
+        yon.adim(0.1)
+        izl.kontrol_et()
+        assert not _icinde(sim, engel)
+    assert not _icinde(sim, yeni) and sim.durum.mod == Mod.BEKLE
+
+
+def test_s4_cikis_yolu_baska_bolgeden_gecmez():
+    # D2'de bulundu (tohum 105014): çıkış yolu akaryakıt bölgesinin içinden geçiyordu.
+    sim, yon, izl = kur(konum=(0, 100))
+    arada = kare("ARADA", -10, 75, 10, 85)            # en kısa çıkış yolunun tam üstünde
+    yeni = kare("NOTAM-9", -100, 90, 100, 200)
+    yon.guvenlik.baglam.yasak_bolgeler += [arada, yeni]
+    izl.kontrol_et(zorla=True)
+    for _ in range(400):
+        yon.adim(0.1)
+        izl.kontrol_et()
+        assert not _icinde(sim, arada)
+    assert not _icinde(sim, yeni) and sim.durum.mod == Mod.BEKLE
+
+
+def test_s4_hicbir_cikis_guvenli_degilse_durur_ve_sorar():
+    sim, yon, izl = kur(konum=(0, 100))
+    yeni = kare("NOTAM-9", -100, 90, 100, 200)
+    halka = [kare("G", -200, 30, 200, 85), kare("K", -200, 205, 200, 260),
+             kare("B", -200, 30, -105, 260), kare("D", 105, 30, 200, 260)]
+    yon.guvenlik.baglam.yasak_bolgeler += [*halka, yeni]
+    u = izl.kontrol_et(zorla=True)[-1]
+    assert u.kod == "S4" and u.eylem == "dur" and "güvenli çıkış bulunamadı" in u.mesaj
+
+
 def test_s4_rota_ustundeyse_durdurup_sorar():
     sim, yon, izl = kur()
     yon.komut_isle(Git(hedef=Nokta(x=0, y=300)))

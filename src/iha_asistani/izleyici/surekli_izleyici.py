@@ -49,6 +49,33 @@ def _p(yuzde: float) -> str:
     return "∞" if math.isinf(yuzde) else f"%{yuzde:.0f}"
 
 
+def cikis_adaylari(p: Nokta, bolge: YasakBolge, pay_m: float = _CIKIS_PAYI_M) -> list[Nokta]:
+    """Bölgenin içindeki p'den dışarı çıkış noktaları, yakından uzağa.
+
+    Her kenar için: p'nin kenara dik izdüşümü ve kenar boyunca birkaç nokta; hepsi kenardan
+    dışarı doğru pay kadar ötede. En yakın çıkış başka bir yasak bölgeye düşerse ya da yolu
+    başka bir bölgeden geçerse izleyici sıradaki adayı dener (D2'de bulunan sorun).
+    """
+    k = bolge.kose_noktalari
+    m = bolge.merkez()
+    adaylar: list[tuple[float, Nokta]] = []
+    for i in range(len(k)):
+        a, b = k[i], k[(i + 1) % len(k)]
+        ex, ey = b.x - a.x, b.y - a.y
+        boy = math.hypot(ex, ey) or 1e-9
+        nx, ny = ey / boy, -ex / boy                       # kenara dik birim yön
+        orta = Nokta(x=(a.x + b.x) / 2, y=(a.y + b.y) / 2)
+        if (orta.x - m.x) * nx + (orta.y - m.y) * ny < 0:  # dışarıyı göstersin
+            nx, ny = -nx, -ny
+        t_dik = max(0.0, min(1.0, ((p.x - a.x) * ex + (p.y - a.y) * ey) / (boy * boy)))
+        for t in (t_dik, 0.1, 0.3, 0.5, 0.7, 0.9):
+            kenar = Nokta(x=a.x + t * ex, y=a.y + t * ey)
+            nokta = Nokta(x=kenar.x + nx * pay_m, y=kenar.y + ny * pay_m)
+            adaylar.append((uzaklik(p, nokta), nokta))
+    adaylar.sort(key=lambda x: x[0])
+    return [n for _, n in adaylar]
+
+
 def en_yakin_cikis_noktasi(p: Nokta, bolge: YasakBolge, pay_m: float = _CIKIS_PAYI_M) -> Nokta:
     """Çokgenin içindeki p noktasından bölgenin dışına en kısa yol (kenara dik), + pay."""
     en_iyi: tuple[float, Nokta] | None = None
@@ -262,9 +289,8 @@ class SurekliIzleyici:
             if not d.havada:
                 return self._uyari("S4", "uyari", f"Yeni yasak bölge açıldı: {b.ad}. Araç bölgenin içinde, "
                                                   "kalkış yapılamaz.", d)
-            cikis = en_yakin_cikis_noktasi(konum, b)
-            baska = [z for z in self._guvenlik.baglam.yasak_bolgeler if z is not b]
-            if any(cokgen_icinde_mi(cikis, z.kose_noktalari) for z in baska) or not self._otomatik(
+            cikis = self._guvenli_cikis(konum, b)
+            if cikis is None or not self._otomatik(
                 Git(hedef=cikis), f"S4: {b.ad} içinden çıkış", kurallar=("G8", "G10")
             ):
                 self._otomatik(Dur(), f"S4: {b.ad} içinde, çıkış yolu yok", kurallar=("G8",))
@@ -282,6 +308,21 @@ class SurekliIzleyici:
             return self._uyari("S4", "uyari", f"Yeni yasak bölge {b.ad} rotanın üstünde; araç durduruldu. "
                                               f"Yeni hedef verin ya da 'iptal' deyin.{ek}", d, "dur")
         return self._uyari("S4", "bilgi", f"Yeni yasak bölge açıldı: {b.ad}. Araç ve rotası etkilenmiyor.", d)
+
+    def _guvenli_cikis(self, konum: Nokta, b: YasakBolge) -> Nokta | None:
+        """En yakın güvenli çıkış: nokta ve yol başka hiçbir yasak bölgeye değmez, ev
+        yarıçapının içindedir. Çıkış komutu G3/G4'ü atladığı için (araç zaten bir bölgenin
+        içinde) bu denetim burada yapılır. Hiçbiri uygun değilse None (araç durup sorar)."""
+        baska = [z for z in self._guvenlik.baglam.yasak_bolgeler if z is not b]
+        sinir = self._guvenlik.ayarlar.ev_yaricapi_m
+        for c in cikis_adaylari(konum, b):
+            if math.hypot(c.x, c.y) > sinir:
+                continue
+            if any(cokgen_icinde_mi(c, z.kose_noktalari) or rota_cokgenden_gecer_mi(konum, c, z.kose_noktalari)
+                   for z in baska):
+                continue
+            return c
+        return None
 
     def _yol_hedefi(self, d: AracDurumu) -> Nokta | None:
         if d.mod == Mod.EVE_DON:
