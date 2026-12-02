@@ -84,17 +84,18 @@ Araç: `araclar/d2_sitl_olc.py` (aynı senaryolar, aynı ölçütler).
 
 ### Sonuçlar (otopilot hızı 5 m/s, güncel kod; 2 Aralık 2026)
 
-Ham sonuçlar: hava ve bağlantı senaryoları `kayitlar/d2_sitl_20261202_153425_n5_t1.json`, NOTAM
-senaryoları `kayitlar/d2_sitl_20261202_154905_n5_t1.json` (çit sırası düzeltmesinden sonra).
+Ham sonuç: `kayitlar/d2_sitl_20261202_170028_n5_t1.json` (kod incelemesindeki 8 düzeltmenin
+hepsinden sonra, bütün senaryolar tek ölçümde). Kriz anı irtifası 29,8–30,0 m. Rotadaki NOTAM'da
+araç bölgeye 4,0–19,8 m kala durdu.
 
 | Senaryo | Doğru tepki | Güvenli son | Uyarı süresi (ortanca / en uzun) | İlk otomatik komut |
 |---|---|---|---|---|
-| Rüzgâr 26 kt | 5/5 | 5/5 | 0,1 / 0,1 sn | — |
-| Fırtına 30 kt | 5/5 | 5/5 | 0,1 / 0,1 sn | — |
-| Görüş 500 m | 5/5 | 5/5 | 0,1 / 0,1 sn | — |
-| Aracın üstünde NOTAM | 5/5 | 5/5 | 1,6 / 1,6 sn | 1,4–1,5 sn |
-| Rotanın üstünde NOTAM | 5/5 | 5/5 | 1,5 / 1,5 sn | **0,0–0,1 sn** |
-| Bağlantı kopar | 5/5 | 5/5 | 0,1 / 0,1 sn | eylem: 4,4–5,3 sn (otopilot) |
+| Rüzgâr 26 kt | 5/5 | 5/5 | 0,0 / 0,1 sn | 0,0–0,1 sn |
+| Fırtına 30 kt | 5/5 | 5/5 | 0,0 / 0,1 sn | 0,0–0,1 sn |
+| Görüş 500 m | 5/5 | 5/5 | 0,1 / 0,1 sn | 0,0–0,1 sn |
+| Aracın üstünde NOTAM | 5/5 | 5/5 | 1,6 / 1,6 sn | 1,4–1,6 sn |
+| Rotanın üstünde NOTAM | 5/5 | 5/5 | 1,5 / 1,6 sn | **0,0–0,1 sn** |
+| Bağlantı kopar | 5/5 | 5/5 | 0,1 / 0,1 sn | eylem: 4,2–5,3 sn (otopilot) |
 
 - **Uyarı süresi NOTAM'larda neden 1,5 sn?** Yeni bölge otopilot çitine de yazılır (dinamik O1).
   Bu yükleme SITL'de 1,4–1,6 sn sürer ve uyarı yükleme bitince döner. Rotadaki NOTAM'da fren
