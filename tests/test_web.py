@@ -322,3 +322,29 @@ def test_ornek_haritada_gercek_yerler_ve_g4_ornegi(istemci_ve_sunucu):
     assert istemci.post("/api/dogrudan", json={"eylem": "git", "nokta_adi": "fakülte"}).json()["tur"] == "uygulandi"
     y = istemci.post("/api/dogrudan", json={"eylem": "git", "nokta_adi": "kavşak"}).json()
     assert y["kurallar"] == ["G4"] and "Akaryakıt istasyonu" in y["mesaj"] and "dolaşan rota" in y["alternatif"]
+
+
+def test_kilit_tutulurken_sunucu_donmaz():
+    """Bir komut kilidi uzun tutsa da (SITL'de otopilot cevabı 3 sn sürebilir) zaman döngüsü
+    olay döngüsünü kilitlememeli: kilitsiz istekler hemen cevaplanmalı."""
+    import threading
+    import time
+    sunucu = sunucu_kur(zamani_otomatik_ilerlet=True)
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        istemci.get("/api/harita")
+        tutuldu = threading.Event()
+
+        def tut():
+            with sunucu.kilit:
+                tutuldu.set()
+                time.sleep(1.5)
+
+        t = threading.Thread(target=tut)
+        t.start()
+        tutuldu.wait()
+        time.sleep(0.3)  # zaman döngüsü kilidi beklemeye başlasın
+        bas = time.monotonic()
+        assert istemci.get("/api/harita").status_code == 200
+        gecen = time.monotonic() - bas
+        t.join()
+    assert gecen < 0.5

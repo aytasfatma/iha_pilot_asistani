@@ -375,3 +375,33 @@ def test_s4_icindeyken_cit_kancasi_cikistan_once_calisir():
     yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-10", -40, 80, 40, 120))
     (u,) = izl.kontrol_et(zorla=True)
     assert u.eylem == "git" and kancada_mod == [Mod.BEKLE] and sim.durum.mod == Mod.GIT
+
+
+def test_s4_girintili_bolgede_cikis_noktasi_bolgenin_disindadir():
+    """U biçimli bölge: iç kenarın 'dışarı' yönü köşe ortalamasıyla yanlış bulunur."""
+    from iha_asistani.guvenlik.geometri import cokgen_icinde_mi
+    sim, yon, izl = kur()
+    u = YasakBolge("U", tuple(Nokta(x=x, y=y) for x, y in
+                              [(0, 0), (100, 0), (100, 100), (70, 100), (70, 30), (30, 30), (30, 100), (0, 100)]))
+    cikis = izl._guvenli_cikis(Nokta(x=75, y=65), u)
+    assert cikis is not None and not cokgen_icinde_mi(cikis, u.kose_noktalari)
+
+
+def test_s4_cit_yazilamazsa_pilot_uyarilir():
+    sim, yon, izl = kur()
+
+    def bozuk():
+        raise TimeoutError("çit yüklenemedi")
+
+    izl.bolge_degisince.append(bozuk)
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-11", 300, 300, 350, 350))
+    uyarilar = izl.kontrol_et(zorla=True)
+    assert any(u.kod == "S4" and "çit" in u.mesaj and u.seviye == "uyari" for u in uyarilar)
+
+
+def test_s4_cit_raporu_basarisizsa_pilot_uyarilir():
+    from types import SimpleNamespace
+    sim, yon, izl = kur()
+    izl.bolge_degisince.append(lambda: SimpleNamespace(basarili=False))
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-12", 300, 300, 350, 350))
+    assert any("çit" in u.mesaj for u in izl.kontrol_et(zorla=True))

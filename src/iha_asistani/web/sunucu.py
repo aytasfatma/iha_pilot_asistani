@@ -401,21 +401,28 @@ class Sunucu:
             except Exception:  # kopmuş tarayıcı
                 self.baglantilar.discard(ws)
 
+    def _dongu_adimi(self, sayac: int) -> list[dict[str, Any]]:
+        """Zaman döngüsünün bir adımı (kilit altında); yayınlanacak mesajları döner."""
+        with self.kilit:
+            self.yonetici.adim(self.adim_s)
+            self._gorev_olaylarini_yayinla()
+            for u in self.izleyici.kontrol_et():
+                self._uyari_ekle(u)
+            if sayac % max(1, round(1.0 / self.adim_s)) == 0:
+                self._telemetri_kaydet()
+            mesajlar, self._bekleyen_yayinlar = self._bekleyen_yayinlar, []
+            if sayac % self.yayin_her_adim == 0:
+                mesajlar.append(self.telemetri())
+        return mesajlar
+
     async def zaman_dongusu(self) -> None:
         sayac = 0
         while True:
             await asyncio.sleep(self.adim_s)
-            with self.kilit:
-                self.yonetici.adim(self.adim_s)
-                self._gorev_olaylarini_yayinla()
-                for u in self.izleyici.kontrol_et():
-                    self._uyari_ekle(u)
-                sayac += 1
-                if sayac % max(1, round(1.0 / self.adim_s)) == 0:
-                    self._telemetri_kaydet()
-                mesajlar, self._bekleyen_yayinlar = self._bekleyen_yayinlar, []
-                if sayac % self.yayin_her_adim == 0:
-                    mesajlar.append(self.telemetri())
+            sayac += 1
+            # Kilit ayrı iş parçacığında beklenir: bir komut kilidi uzun tutarsa (SITL'de otopilot
+            # cevabı 3 sn, çit yüklemesi ~1,5 sn sürebilir) olay döngüsü, yani bütün sunucu donmasın.
+            mesajlar = await asyncio.to_thread(self._dongu_adimi, sayac)
             if self.baglantilar:
                 for mesaj in mesajlar:
                     await self.yayinla(mesaj)

@@ -378,3 +378,30 @@ def test_simulatorle_birlikte_kullanim():
             sim.uygula(komut)
     sim.calistir(20)
     assert sim.durum.irtifa_m == pytest.approx(30)
+
+
+# --------------------------------------------------- bölgenin içinde kalan araç (hata taraması)
+
+def test_g4_arac_bolgenin_icindeyse_disari_giden_rota_engellenmez():
+    """S4 çıkış bulamayıp durduysa pilot aracı dışarı yönlendirebilmeli."""
+    katman = katman_ile(yasak_bolgeler=[kare("NOTAM", -50, 50, 50, 150)])
+    karar = katman.denetle(Git(hedef=Nokta(x=0, y=300)), havada(x_m=0, y_m=100))
+    assert "G4" not in karar.kodlar
+
+
+def test_g4_icindeyken_de_baska_bolgeden_gecen_rota_engellenir():
+    katman = katman_ile(yasak_bolgeler=[kare("NOTAM", -50, 50, 50, 150), ASKERI])
+    karar = katman.denetle(Git(hedef=Nokta(x=0, y=300)), havada(x_m=0, y_m=100))
+    assert "G4" in karar.kodlar
+
+
+def test_g4_dolasan_rota_pile_bakar():
+    """Önerilen dolaşan rota daha uzundur; pil yetmiyorsa önerilmemeli."""
+    bolge = kare("NOTAM", -40, 100, 40, 200)
+    katman = katman_ile(yasak_bolgeler=[bolge])
+    hedef = Nokta(x=0, y=300)
+    assert katman.dolasan_rota(Nokta(x=0, y=0), hedef, bolge, pil_yuzde=100) is not None
+    # Düz yol (gidiş + dönüş 600 m) %26 ister; iki köşeli dolaşma ~%26,4.
+    assert katman.dolasan_rota(Nokta(x=0, y=0), hedef, bolge, pil_yuzde=26.1) is None
+    karar = katman.denetle(Git(hedef=hedef), havada(pil_yuzde=26.1))
+    assert "G4" in karar.kodlar and "bulunamadı" in karar.mesaj

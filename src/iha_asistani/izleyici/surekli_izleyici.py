@@ -283,22 +283,31 @@ class SurekliIzleyici:
         # - Değilse önce araç durdurulur, SONRA çit yazılır: araç o 1,5 sn'de ilerlemesin.
         konum = Nokta(x=d.x_m, y=d.y_m)
         icinde = d.havada and any(cokgen_icinde_mi(konum, b.kose_noktalari) for b in yeni_bolgeler)
-        if icinde:
-            self._kancalari_cagir()
+        cit_uyarilari = self._kancalari_cagir(d) if icinde else []
         uyarilar = [self._uyari("S4", "bilgi", f"{b.ad} yasak bölgesi kaldırıldı.", d) for b in kalkan]
         for b in yeni_bolgeler:
             uyarilar.append(self._yeni_bolge(b, d))
             d = self.yonetici.arac.durum
         if not icinde:
-            self._kancalari_cagir()
-        return uyarilar
+            cit_uyarilari = self._kancalari_cagir(d)
+        return uyarilar + cit_uyarilari
 
-    def _kancalari_cagir(self) -> None:
+    def _kancalari_cagir(self, d: AracDurumu) -> list[Uyari]:
+        """Kancaları çağırır. Biri başarısız olursa (hata ya da `basarili=False` rapor) pilot uyarılır:
+        otopilot çiti (ikinci katman) yeni bölgeyi bilmiyor olabilir."""
+        basarisiz = False
         for kanca in self.bolge_degisince:
             try:
-                kanca()
+                sonuc = kanca()
             except Exception:  # otopilot senkronu başarısız olsa da izleme sürmeli
-                pass
+                basarisiz = True
+                continue
+            if getattr(sonuc, "basarili", True) is False:
+                basarisiz = True
+        if not basarisiz:
+            return []
+        return [self._uyari("S4", "uyari", "Otopilot çiti güncellenemedi; otopilotun kendi çiti yeni yasak "
+                                           "bölgeyi bilmiyor olabilir. Bölgeden uzak durun.", d)]
 
     def _yeni_bolge(self, b: YasakBolge, d: AracDurumu) -> Uyari:
         konum = Nokta(x=d.x_m, y=d.y_m)
@@ -323,7 +332,7 @@ class SurekliIzleyici:
             if otomatik is not None:
                 return otomatik
             self._otomatik(Dur(), f"S4: {b.ad} rota üstünde", kurallar=("G8",))
-            oneri = self._guvenlik.g4_rota_yasak_bolgeden(konum, hedef)
+            oneri = self._guvenlik.g4_rota_yasak_bolgeden(konum, hedef, d.pil_yuzde)
             ek = f" {oneri.alternatif}" if oneri and oneri.alternatif else ""
             return self._uyari("S4", "uyari", f"Yeni yasak bölge {b.ad} rotanın üstünde; araç durduruldu. "
                                               f"Yeni hedef verin ya da 'iptal' deyin.{ek}", d, "dur")
@@ -367,6 +376,8 @@ class SurekliIzleyici:
         for c in cikis_adaylari(konum, b):
             if math.hypot(c.x, c.y) > sinir:
                 continue
+            if cokgen_icinde_mi(c, b.kose_noktalari):
+                continue  # girintili bölgede "dışarı" yönü yanlış bulunabilir; aday yine içeride
             if any(cokgen_icinde_mi(c, z.kose_noktalari) or rota_cokgenden_gecer_mi(konum, c, z.kose_noktalari)
                    for z in baska):
                 continue

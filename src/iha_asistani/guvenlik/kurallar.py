@@ -347,7 +347,7 @@ class GuvenlikKatmani:
             self.g1_irtifa(komut.irtifa_m) if komut.irtifa_m is not None else None,
             self.g2_ev_yaricapi(hedef),
             self.g3_hedef_yasak_bolgede(hedef),
-            self.g4_rota_yasak_bolgeden(baslangic, hedef),
+            self.g4_rota_yasak_bolgeden(baslangic, hedef, arac.pil_yuzde),
             self.g5_pil_yeterli(baslangic, hedef, arac.pil_yuzde),
             *self.g7_gorus_yagis(),
             self.g9_bina(baslangic, hedef, ucus_irtifasi),
@@ -390,13 +390,19 @@ class GuvenlikKatmani:
                 return Ihlal("G3", f"{ne} {bolge.tanim("in")} içinde.{bolge.gerekce()}")
         return None
 
-    def g4_rota_yasak_bolgeden(self, baslangic: Nokta, hedef: Nokta) -> Ihlal | None:
+    def g4_rota_yasak_bolgeden(self, baslangic: Nokta, hedef: Nokta,
+                               pil_yuzde: float | None = None) -> Ihlal | None:
         for bolge in self.baglam.yasak_bolgeler:
             if cokgen_icinde_mi(hedef, bolge.kose_noktalari):
                 continue  # hedefin kendisi yasaksa bunu G3 söyler
+            if cokgen_icinde_mi(baslangic, bolge.kose_noktalari):
+                # Araç zaten bu bölgenin içinde (ör. yeni NOTAM üstünde açıldı ve S4 güvenli çıkış
+                # bulamadı). Bu bölge için rotayı engellemek pilotun aracı dışarı çıkarmasını da
+                # engellerdi. Diğer bölgeler yine denetlenir.
+                continue
             if not rota_cokgenden_gecer_mi(baslangic, hedef, bolge.kose_noktalari):
                 continue
-            rota = self.dolasan_rota(baslangic, hedef, bolge)
+            rota = self.dolasan_rota(baslangic, hedef, bolge, pil_yuzde)
             if rota is None:
                 return Ihlal("G4", f"Rota {bolge.tanim("den")} geçiyor; güvenli bir dolaşma rotası "
                                    f"bulunamadı.{bolge.gerekce()}")
@@ -410,11 +416,13 @@ class GuvenlikKatmani:
             )
         return None
 
-    def dolasan_rota(self, baslangic: Nokta, hedef: Nokta, bolge: YasakBolge) -> tuple[Nokta, ...] | None:
+    def dolasan_rota(self, baslangic: Nokta, hedef: Nokta, bolge: YasakBolge,
+                     pil_yuzde: float | None = None) -> tuple[Nokta, ...] | None:
         """Bölgeyi dolaşan en kısa rotanın ara noktaları (1 ya da 2 nokta); bulunamazsa None.
 
         Adaylar, bölgeyi saran kutunun (pay kadar genişletilmiş) köşeleridir.
-        Bütün yasak bölgelerden ve ev yarıçapının dışından uzak durulur.
+        Bütün yasak bölgelerden ve ev yarıçapının dışından uzak durulur. Pil verilirse
+        dolaşan rota + eve dönüş için pil yetmeyen adaylar elenir (G5 ile aynı hesap).
         """
         pay = self.ayarlar.dolasma_payi_m
         xs = [k.x for k in bolge.kose_noktalari]
@@ -426,10 +434,11 @@ class GuvenlikKatmani:
             if math.hypot(x, y) <= self.ayarlar.ev_yaricapi_m
         ]
 
+        # Aracın zaten içinde olduğu bölgeler engel sayılmaz (G4 ile aynı kural).
+        engeller = [z for z in self.baglam.yasak_bolgeler if not cokgen_icinde_mi(baslangic, z.kose_noktalari)]
+
         def temiz(a: Nokta, b: Nokta) -> bool:
-            return not any(
-                rota_cokgenden_gecer_mi(a, b, z.kose_noktalari) for z in self.baglam.yasak_bolgeler
-            )
+            return not any(rota_cokgenden_gecer_mi(a, b, z.kose_noktalari) for z in engeller)
 
         adaylar: list[tuple[Nokta, ...]] = [(k,) for k in koseler]
         adaylar += [(k1, k2) for k1 in koseler for k2 in koseler if k1 != k2]
@@ -438,6 +447,10 @@ class GuvenlikKatmani:
             duraklar = (baslangic, *ara, hedef)
             if all(temiz(duraklar[i], duraklar[i + 1]) for i in range(len(duraklar) - 1)):
                 uzunluk = sum(uzaklik(duraklar[i], duraklar[i + 1]) for i in range(len(duraklar) - 1))
+                if pil_yuzde is not None:
+                    gerekli = self.yol_pil_yuzde(uzunluk + uzaklik(hedef, EV)) + self.ayarlar.yedek_pil_yuzde
+                    if gerekli > pil_yuzde:
+                        continue
                 uygun.append((uzunluk, ara))
         if not uygun:
             return None
