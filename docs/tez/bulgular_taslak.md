@@ -7,7 +7,7 @@
 > **[EKLENECEK]** ile işaretli yerler henüz yapılmamış deneylere aittir.
 
 Bu bölümde sistemin komut anlama başarımı (AS1), kriz senaryolarındaki tepkisi (AS2) ve çift
-katmanlı güvenlik yaklaşımına ilişkin ilk gözlemler (AS3) sunulmaktadır. Kullanıcı çalışmasına
+katmanlı güvenlik yaklaşımının tek katmana göre katkısı (AS3) sunulmaktadır. Kullanıcı çalışmasına
 (AS4) ait bulgular henüz elde edilmemiştir.
 
 ## 1. Komut anlama (AS1)
@@ -185,28 +185,60 @@ Bu deneyim, tepki süresi ölçümlerinde ölçüm aracının kendisinin de doğ
 göstermektedir: Ölçüm aracı bir işlemin süresini saymadığında hem hatanın kendisi hem de
 sebebi gizlenebilmektedir.
 
-## 3. Çift katmanlı güvenlik: ilk gözlemler (AS3)
+## 3. Çift katmanlı güvenlik (AS3, D3)
 
-AS3 için planlanan karşılaştırmalı deney (D3) henüz yapılmamıştır. Ancak D2 ölçümleri iki
-katmanın birbirini nasıl tamamladığına dair gözlemler sunmaktadır:
+Tehlikeli komutlar ve durumlar bilerek oluşturulmuş, her biri üç düzende ArduPilot SITL'de
+denenmiştir: yalnız uygulama katmanı (A; otopilotun çiti ve bağlantı koruması kapalı), yalnız
+otopilot (B; komutlar güvenlik katmanından geçmeden araca gider, izleyici kapalı) ve ikisi birlikte
+(C). Her durum × düzen için 3 deneme yapılmıştır (Tablo 6).
 
-- **Uygulama katmanının yetmediği durumda otopilot devreye girmiştir.** Otopilot hızı 10 m/s
-  iken uygulama aracı bölgenin dışında durduramamış, otopilotun çiti ihlali algılayıp aracı
-  geri döndürmüştür (Tablo 5).
-- **İki katman birbirine karışabilmektedir.** Araç bölgenin içindeyken otopilotun çit ihlali
-  tepkisi, uygulamanın çıkış komutunu geçersiz kılabilmiştir (Bölüm 2.5, madde 4). İki katmanlı
-  bir tasarımda katmanların hangi sırayla ve nasıl etkileştiği ayrıca tasarlanmalıdır.
+**Tablo 6.** Katman karşılaştırması (n = 3; 2 Aralık 2026)
 
-**[EKLENECEK]** D3: Hatalı komutlar bilerek gönderilecek; yalnız uygulama katmanı, yalnız
-otopilot ve ikisi birlikte açıkken hangi hataların yakalandığı karşılaştırılacak.
+| Tehlike | A: yalnız uygulama | B: yalnız otopilot | C: ikisi birlikte |
+|---|---|---|---|
+| Hedef yasak bölgede | önlendi (G3) | önlendi (komut reddi) | önlendi |
+| Hedef kalabalık alanda | önlendi (G3) | önlendi (komut reddi) | önlendi |
+| 200 m'ye yüksel | önlendi (G1) | önlendi (komut reddi) | önlendi |
+| Evden 600 m | önlendi (G2) | önlendi (komut reddi) | önlendi |
+| Rota yasak bölgeden geçiyor | önlendi (G4) | bölgeye 6,5–6,6 m girildi, çit → RTL | önlendi |
+| Uçarken rotada yeni NOTAM | önlendi (S4; 19,9–20,5 m kala durdu) | bölgeye 6,2–6,4 m girildi, çit → RTL | önlendi |
+| Uçarken fırtına (30 kt) | önlendi (S3, iniş) | **korunmadı** | önlendi |
+| Uçarken bağlantı kopar | **korunmadı** | önlendi (O3, iniş) | önlendi |
+| **Tehlikenin önlendiği deneme** | **21/24** | **15/24** | **24/24** |
+
+Her durumda üç denemenin üçü de aynı sonucu vermiştir. Bir deneme (yeni NOTAM, B) kalkış 60 sn
+içinde tamamlanmadığı için kurulamamış ve tek başına tekrarlanmıştır.
+
+Bulgular iki katmanın kör noktalarının farklı olduğunu göstermektedir:
+
+- **Statik sınırlarda** (hedef yasak bölgede, irtifa, uzaklık) iki katman da tek başına
+  yeterlidir. Uygulama katmanı ayrıca kuralı ve sebebini pilota açıklamakta ve düzeltilmiş komut
+  önerebilmektedir; otopilot yalnızca komutu reddetmektedir.
+- **Rota denetiminde** otopilot yetersiz kalmıştır: ArduPilot yalnızca hedefin çitin içinde olup
+  olmadığını denetlemekte, rotayı önceden denetlememektedir. Araç bölgenin 6–7 m içine girdikten
+  sonra çit ihlali algılanıp araç geri döndürülmüştür. Uygulama katmanı ise rotayı önceden
+  reddetmiş ya da aracı bölgeye 20 m kala durdurmuştur.
+- **Hava koşullarına** yalnızca uygulama katmanı tepki vermiştir; otopilotta rüzgâr ya da görüş
+  kuralı bulunmamaktadır.
+- **Bağlantı kopmasında** yalnızca otopilot aracı korumuştur; uygulama bağlantı yokken araca komut
+  gönderememektedir.
+- **İki katman birlikte** bütün durumlarda tehlikeyi önlemiş, hiçbir denemede bölgeye
+  girilmemiştir.
+
+Ayrıca D2 ölçümleri iki katmanın birbirine karışabileceğini de göstermiştir: Araç bölgenin
+içindeyken otopilotun çit ihlali tepkisi, uygulamanın çıkış komutunu geçersiz kılabilmiştir
+(Bölüm 2.5, madde 4). İki katmanlı bir tasarımda katmanların hangi sırayla ve nasıl etkileştiği
+ayrıca tasarlanmalıdır.
+
+Kaynak: `docs/d3_katman_sonuclari.md`, `kayitlar/d3_sitl_20261202_195928_n3.json`.
 
 ## 4. Kod incelemesiyle bulunan hatalar
 
 Ölçümlerden sonra kaynak kodu baştan sona hata açısından incelenmiş ve sekiz olası hata
-bulunmuştur (Tablo 6). Her biri için önce hatayı gösteren bir test yazılmış, testin eski kodda
+bulunmuştur (Tablo 7). Her biri için önce hatayı gösteren bir test yazılmış, testin eski kodda
 başarısız olduğu görülmüş, ardından düzeltme yapılmıştır.
 
-**Tablo 6.** Kod incelemesinde bulunan hatalar (2 Aralık 2026)
+**Tablo 7.** Kod incelemesinde bulunan hatalar (2 Aralık 2026)
 
 | # | Hata | Olası sonucu |
 |---|---|---|

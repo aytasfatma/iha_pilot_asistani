@@ -278,7 +278,7 @@ bir telemetri. Kayıtlardan uçuş raporu (harita, grafikler, olay tablosu) üre
 |---|---|---|---|
 | D1 | Komut anlama doğruluğu; yazılı ve sesli; iki model | AS1 | **[EKLENECEK]** |
 | D2 | Kriz senaryolarında doğru tepki oranı ve tepki süresi | AS2 | Yapıldı |
-| D3 | Uygulama katmanı, otopilot ve ikisi birlikte hangi hataları yakalıyor | AS3 | **[KARAR]** |
+| D3 | Uygulama katmanı, otopilot ve ikisi birlikte hangi tehlikeleri önlüyor | AS3 | Yapıldı |
 | D4 | Kullanıcı çalışması: konuşarak ve tıklayarak yönetim karşılaştırması | AS4 | **[KARAR]** |
 
 ### 9.1 D1: Komut anlama
@@ -324,10 +324,26 @@ pil %100'e getirilmiştir; kriz yalnızca araç gerçekten en az 25 m irtifadayk
 Ölçüm aracının hatayı gerçekten yakalayabildiği bir kontrol testiyle doğrulanmıştır: İzleyici
 susturulduğunda ölçüm "doğru tepki" sonucu vermemektedir.
 
-### 9.3 D3 ve D4
+### 9.3 D3: Katman karşılaştırması
 
-**[KARAR]** D3: Hatalı komutlar bilerek gönderilecek; yalnız uygulama katmanı, yalnız otopilot
-ve ikisi birlikte açıkken hangi hataların yakalandığı karşılaştırılacak.
+Sekiz tehlikeli durum bilerek oluşturulmuştur: hedefin yasak bölgede olması, hedefin kalabalık
+alanda olması, 200 m'ye yükselme, evden 600 m uzağa gitme, rotanın yasak bölgeden geçmesi, uçarken
+rotada yeni NOTAM açılması, uçarken fırtına (30 kt) ve uçarken bağlantı kopması. Her durum üç
+düzende ArduPilot SITL'de denenmiştir:
+
+- **A, yalnız uygulama:** Güvenlik katmanı ve sürekli izleyici açık; otopilotun çiti ve bağlantı
+  koruması kapalı (`FENCE_ENABLE` = 0, `FS_GCS_ENABLE` = 0).
+- **B, yalnız otopilot:** Komutlar güvenlik katmanından geçmeden doğrudan araca gönderilir,
+  izleyici çalışmaz; otopilotun çiti (uçuşta yeni NOTAM'da güncellenerek), toplanma noktaları ve
+  bağlantı koruması açık.
+- **C, ikisi birlikte:** Normal sistem.
+
+Her deneme evin üstünde 30 m'de başlar. Her durum × düzen için 3 deneme yapılmıştır. Sonuç üç
+türden biridir: **önlendi** (tehlike hiç gerçekleşmedi), **düzeltildi** (sınır aşıldı, sonra bir
+katman aracı geri çevirdi), **korunmadı** (hiçbir koruma devreye girmedi). Fırtına ve bağlantı
+kopmasında koruyucu eylem 15 sn içinde beklenmiştir.
+
+### 9.4 D4
 
 **[KARAR]** D4: 8–10 katılımcı aynı görevleri konuşarak ve haritaya tıklayarak yapacak; süre,
 hata sayısı ve SUS (Sistem Kullanılabilirlik Ölçeği) anketi.

@@ -158,14 +158,18 @@ deneyler ArduPilot SITL'de.</li>
 <tr><td>5 m/s (programla eşit)</td><td class="ok">5/5</td></tr>
 </table>
 
-<h3>D3: İki katman karşılaştırması (ilk deneme, her hücre 1 deneme; tam ölçüm sürüyor)</h3>
+<h3>D3: İki katman karşılaştırması (her hücre 3 deneme, 3'ü de aynı sonuç)</h3>
 <table>
 <tr><th>Tehlike</th><th>Sadece program</th><th>Sadece ArduPilot</th><th>İkisi birlikte</th></tr>
 <tr><td>Hedef yasak bölgede</td><td class="ok">engelledi (G3)</td><td class="ok">engelledi</td><td class="ok">engelledi</td></tr>
-<tr><td>Rota yasak bölgeden geçiyor</td><td class="ok">baştan engelledi (G4)</td><td class="yarim">6,7 m girdi, geri döndü</td><td class="ok">engelledi</td></tr>
-<tr><td>Yolda yeni NOTAM</td><td class="ok">20 m kala durdu (S4)</td><td class="yarim">6,4 m girdi, geri döndü</td><td class="ok">durdu</td></tr>
+<tr><td>Hedef kalabalık alanda</td><td class="ok">engelledi (G3)</td><td class="ok">engelledi</td><td class="ok">engelledi</td></tr>
+<tr><td>200 m'ye yüksel</td><td class="ok">engelledi (G1)</td><td class="ok">engelledi</td><td class="ok">engelledi</td></tr>
+<tr><td>Evden 600 m</td><td class="ok">engelledi (G2)</td><td class="ok">engelledi</td><td class="ok">engelledi</td></tr>
+<tr><td>Rota yasak bölgeden geçiyor</td><td class="ok">baştan engelledi (G4)</td><td class="yarim">6,5 m girdi, geri döndü</td><td class="ok">engelledi</td></tr>
+<tr><td>Yolda yeni NOTAM</td><td class="ok">20 m kala durdu (S4)</td><td class="yarim">6,3 m girdi, geri döndü</td><td class="ok">durdu</td></tr>
 <tr><td>Fırtına</td><td class="ok">indi (S3)</td><td class="no">uçmaya devam etti</td><td class="ok">indi</td></tr>
 <tr><td>Bağlantı koptu</td><td class="no">uçmaya devam etti</td><td class="ok">indi (O3)</td><td class="ok">indi</td></tr>
+<tr><th>Önlenen</th><th>21/24</th><th>15/24</th><th>24/24</th></tr>
 </table>
 <div class="kutu"><b>Ana mesaj:</b> Her katmanın kör noktası var. Program rotayı önceden görür ve havayı bilir, ama bağlantı koparsa
 çaresizdir. ArduPilot bağlantı kopunca iner, ama havayı bilmez ve bölgeye ancak girdikten sonra tepki verir.
