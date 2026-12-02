@@ -150,7 +150,11 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
     sinir = {"inis": 300.0, "bekle": d2.TEPKI_SINIRI_S, "cikis": 120.0}[s.bitis]
     while (gecen := time.monotonic() - t0) < sinir:
         yonetici.adim(DT_S)
-        for u in izleyici.kontrol_et():
+        yeni_uyarilar = izleyici.kontrol_et()
+        # Süre kontrolden SONRA ölçülür: izleyicinin içinde geçen süre (ör. otopilot çitini yazmak)
+        # da tepki süresine dahil olsun. Önceki sürüm bunu saymıyordu.
+        gecen = time.monotonic() - t0
+        for u in yeni_uyarilar:
             sonuc.uyarilar.append(f"{gecen:.1f} sn {u.kod}/{u.seviye}: {u.mesaj}")
             if u.kod == s.uyari_kodu and sonuc.uyari_s is None:
                 sonuc.uyari_s = round(gecen, 1)

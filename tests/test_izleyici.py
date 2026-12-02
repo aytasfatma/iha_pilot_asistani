@@ -317,3 +317,51 @@ def test_inince_bayraklar_sifirlanir():
     calistir(yon, izl, 62)
     sim.pil_ayarla(22.5)
     assert kodlar(izl.kontrol_et(zorla=True)) == ["S1"]  # yeni uçuşta yeniden çalışır
+
+
+# ------------------------------------------------- S4 ile kesilen otomatik dönüşler
+
+def test_s4_cit_kancasi_frenden_sonra_calisir():
+    """Otopilot çitini yazmak (SITL'de saniyeler sürebilir) aracı durdurmayı geciktirmemeli."""
+    sim, yon, izl = kur()
+    yon.komut_isle(Git(hedef=Nokta(x=0, y=300)))
+    yon.calistir(4)
+    kancada_mod = []
+    izl.bolge_degisince.append(lambda: kancada_mod.append(sim.durum.mod))
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-6", -40, 150, 40, 200))
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.eylem == "dur" and kancada_mod == [Mod.BEKLE]
+
+
+def test_s2_inis_noktasi_yolu_kapaninca_baska_noktaya_gider():
+    sim, yon, izl = kur(konum=(0, 300), guvenli_inis_noktalari=[Nokta(x=0, y=200), Nokta(x=150, y=300)])
+    sim.pil_ayarla(7)
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.kod == "S2" and "(0, 200)" in u.mesaj
+    calistir(yon, izl, 1)
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-7", -40, 220, 40, 260))
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.kod == "S4" and u.seviye == "kritik" and u.eylem == "git" and "(150, 300)" in u.mesaj
+    calistir(yon, izl, 80)
+    d = sim.durum
+    assert not d.havada and (d.x_m, d.y_m) == pytest.approx((150, 300), abs=0.5)
+
+
+def test_s2_inis_noktasi_yolu_kapaninca_baska_nokta_yoksa_iner():
+    sim, yon, izl = kur(konum=(0, 300), guvenli_inis_noktalari=[Nokta(x=0, y=200)])
+    sim.pil_ayarla(7)
+    izl.kontrol_et(zorla=True)
+    calistir(yon, izl, 1)
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-8", -40, 220, 40, 260))
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.kod == "S4" and u.eylem == "in" and sim.durum.mod == Mod.INIS
+
+
+def test_s3_eve_donus_yolu_kapaninca_oldugu_yere_iner():
+    sim, yon, izl = kur(konum=(0, 300))
+    yon.guvenlik.baglam.hava = HavaDurumu(ruzgar_kt=26)
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.kod == "S3" and sim.durum.mod == Mod.EVE_DON
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-9", -40, 100, 40, 150))
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.kod == "S4" and u.eylem == "in" and sim.durum.mod == Mod.INIS

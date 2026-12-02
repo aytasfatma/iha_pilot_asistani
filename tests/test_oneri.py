@@ -72,7 +72,9 @@ def test_izinli_kararda_oneri_yok():
 
 @pytest.mark.parametrize("metin, beklenen", [
     ("evet", True), ("Evet!", True), ("tamam", True), ("olur", True), ("evet, uygula", True),
-    ("hayır", False), ("Vazgeç", False), ("gerek yok", False),
+    ("hayır", False), ("gerek yok", False),
+    # Acil sözler onay cevabı sayılmaz: pilot görevi iptal etmek istiyor olabilir.
+    ("iptal", None), ("Vazgeç", None),
     ("kuleye git", None), ("evet ama kuleye git", None),
 ])
 def test_onay_cevabi(metin, beklenen):
@@ -141,3 +143,16 @@ def test_web_oneri_dugmesi_bilgisi():
         assert y["oneri_var"] is True
         y = istemci.post("/api/komut", json={"metin": "evet"}).json()
     assert y["tur"] == "uygulandi" and y["mesaj"] == "120 metreye kalkılıyor."
+
+
+def test_oneri_beklerken_iptal_gorevi_iptal_eder():
+    """'iptal' öneriye 'hayır' sayılıp yutulmamalı: acil komut olarak görevi iptal etmeli."""
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=30))
+    y.calistir(16)
+    assert y.komut_isle(Git(hedef=Nokta(x=0, y=300))).basarili
+    y.calistir(2)
+    assert y.komut_isle(Yuksel(miktar_m=500)).tur == YanitTuru.REDDEDILDI and y.bekleyen_oneri() is not None
+    yanit = y.metin_isle("iptal")
+    assert yanit.tur == YanitTuru.UYGULANDI
+    assert y.aktif_gorev is None and y.arac.durum.mod == Mod.BEKLE and y.bekleyen_oneri() is None

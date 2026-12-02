@@ -47,7 +47,9 @@ _GOREVLER = (Kalk, Git, EveDon, In)
 
 # Bekleyen bir öneri varken bu cevaplar modele sorulmadan işlenir (hızlı ve kesin).
 _EVET = {"evet", "tamam", "olur", "onayla", "onayliyorum", "uygula", "evet uygula", "evet yap", "yap", "peki"}
-_HAYIR = {"hayir", "istemiyorum", "vazgec", "iptal", "hayir istemiyorum", "gerek yok"}
+# "iptal" ve "vazgeç" burada YOK: bunlar acil sözlerdir (görevi iptal et). Öneriye "hayır" sayılırsa
+# görev iptal edilmeden yutulurdu. Öneri yine düşer (onay sözü değil), cümle acil yoldan işlenir.
+_HAYIR = {"hayir", "istemiyorum", "hayir istemiyorum", "gerek yok"}
 
 
 def onay_cevabi(metin: str) -> bool | None:

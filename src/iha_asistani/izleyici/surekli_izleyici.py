@@ -275,16 +275,18 @@ class SurekliIzleyici:
         if not yeni_bolgeler and not kalkan:
             return []
         self._bilinen_bolgeler = simdiki
+
+        # Önce araç durdurulur ya da çıkarılır, SONRA otopilot çiti yeniden yazılır: çit yüklemek
+        # SITL'de saniyeler sürebilir, araç o sırada ilerlemeye devam ederdi.
+        uyarilar = [self._uyari("S4", "bilgi", f"{b.ad} yasak bölgesi kaldırıldı.", d) for b in kalkan]
+        for b in yeni_bolgeler:
+            uyarilar.append(self._yeni_bolge(b, d))
+            d = self.yonetici.arac.durum
         for kanca in self.bolge_degisince:
             try:
                 kanca()
             except Exception:  # otopilot senkronu başarısız olsa da izleme sürmeli
                 pass
-
-        uyarilar = [self._uyari("S4", "bilgi", f"{b.ad} yasak bölgesi kaldırıldı.", d) for b in kalkan]
-        for b in yeni_bolgeler:
-            uyarilar.append(self._yeni_bolge(b, d))
-            d = self.yonetici.arac.durum
         return uyarilar
 
     def _yeni_bolge(self, b: YasakBolge, d: AracDurumu) -> Uyari:
@@ -306,12 +308,44 @@ class SurekliIzleyici:
         hedef = self._yol_hedefi(d)
         if hedef is not None and (rota_cokgenden_gecer_mi(konum, hedef, b.kose_noktalari)
                                   or cokgen_icinde_mi(hedef, b.kose_noktalari)):
+            otomatik = self._otomatik_donus_kesildi(b, konum, d)
+            if otomatik is not None:
+                return otomatik
             self._otomatik(Dur(), f"S4: {b.ad} rota üstünde", kurallar=("G8",))
             oneri = self._guvenlik.g4_rota_yasak_bolgeden(konum, hedef)
             ek = f" {oneri.alternatif}" if oneri and oneri.alternatif else ""
             return self._uyari("S4", "uyari", f"Yeni yasak bölge {b.ad} rotanın üstünde; araç durduruldu. "
                                               f"Yeni hedef verin ya da 'iptal' deyin.{ek}", d, "dur")
         return self._uyari("S4", "bilgi", f"Yeni yasak bölge açıldı: {b.ad}. Araç ve rotası etkilenmiyor.", d)
+
+    def _otomatik_donus_kesildi(self, b: YasakBolge, konum: Nokta, d: AracDurumu) -> Uyari | None:
+        """Yeni bölge izleyicinin KENDİ başlattığı acil dönüşün yolunu kesti mi?
+
+        Durup pilota sormak burada yetmez: S2'de pil kritik, S3'te hava sınırı aşılmış. Bu kurallar
+        bir kez çalıştığı için kendiliğinden yeniden devreye girmez; pilotun "devam" demesi de
+        G5'e (pil) takılır. Araç havada asılı kalırdı. Bu yüzden:
+          S2 -> yolu temiz başka bir güvenli iniş noktası, yoksa olduğu yere iniş
+          S3 (eve dönüş) -> olduğu yere iniş
+        Pilotun kendi verdiği görevlerde ve S1'de (pilot durdurabilir) eskisi gibi durulup sorulur.
+        """
+        if self._b.s2_hedef is not None and d.mod == Mod.GIT:
+            self._b.s2_hedef = None
+            yeni = self._ulasilabilir_inis_noktasi(konum, d.pil_yuzde)   # yeni bölge de denetlenir
+            if (yeni is not None and uzaklik(konum, yeni) > _VARIS_PAYI_M
+                    and self._otomatik(Git(hedef=yeni), f"S2: {b.ad} yolu kapattı, başka güvenli iniş noktasına")):
+                self._b.s2_hedef = yeni
+                return self._uyari("S4", "kritik", f"Yeni yasak bölge {b.ad} güvenli iniş noktasının yolunu "
+                                                   f"kapattı; pil kritik, başka bir güvenli iniş noktasına "
+                                                   f"({yeni.x:.0f}, {yeni.y:.0f}) gidilip inilecek.", d, "git")
+            self._otomatik(In(), f"S2: {b.ad} yolu kapattı, olduğu yere iniş", kurallar=("G8",))
+            return self._uyari("S4", "kritik", f"Yeni yasak bölge {b.ad} güvenli iniş noktasının yolunu kapattı; "
+                                               "pil kritik ve ulaşılabilir başka nokta yok, olduğu yere iniliyor.",
+                               d, "in")
+        if self._b.s3_seviye == "eve_don" and d.mod == Mod.EVE_DON:
+            self._otomatik(In(), f"S3: {b.ad} eve dönüş yolunu kapattı, olduğu yere iniş", kurallar=("G8",))
+            return self._uyari("S4", "kritik", f"Yeni yasak bölge {b.ad} eve dönüş yolunu kapattı; hava sınırı "
+                                               "aşıldığı için beklenmiyor, olduğu yere iniliyor.", d, "in")
+        return None
 
     def _guvenli_cikis(self, konum: Nokta, b: YasakBolge) -> Nokta | None:
         """En yakın güvenli çıkış: nokta ve yol başka hiçbir yasak bölgeye değmez, ev
