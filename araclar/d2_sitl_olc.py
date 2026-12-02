@@ -141,6 +141,15 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
     sonuc.uyarilar.append(f"kriz anı: irtifa {d.irtifa_m:.1f} m, otopilot modu {baglanti.mod_adi()}")
     onceki = (d.mod, d.hedef)
     baglanti.durum_mesajlari.clear()   # yalnız kriz sırasındaki otopilot mesajları kalsın
+    # İzleyicinin ilk otomatik komutunu araca gönderdiği an (uyarı, çit yüklemesi bitince döner).
+    asil_otomatik = yonetici.otomatik_isle
+    komut_anlari: list[float] = []
+
+    def zamanli_otomatik(*a, **k):
+        komut_anlari.append(time.monotonic())
+        return asil_otomatik(*a, **k)
+
+    yonetici.otomatik_isle = zamanli_otomatik
     krizi_baslat(s, yonetici, arac, rng)
     bolgeler = baglam.yasak_bolgeler
     baslangicta_icinde = {b.ad for b in bolgeler if cokgen_icinde_mi(Nokta(x=d.x_m, y=d.y_m), b.kose_noktalari)}
@@ -182,6 +191,9 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
             sonuc.inis_pili = round(d.pil_yuzde, 1)
             break
         time.sleep(DT_S)
+    yonetici.otomatik_isle = asil_otomatik
+    if komut_anlari:
+        sonuc.uyarilar.append(f"ilk otomatik komut: {komut_anlari[0] - t0:.1f} sn")
     sonuc.uyarilar.append(f"son: otopilot modu {baglanti.mod_adi()}, iç mod {arac.durum.mod.value}"
                           + (f", D2-NOTAM kenarına en yakın {en_yakin:.1f} m" if en_yakin < math.inf else ""))
     yeni_mesajlar = list(baglanti.durum_mesajlari)

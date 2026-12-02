@@ -276,18 +276,29 @@ class SurekliIzleyici:
             return []
         self._bilinen_bolgeler = simdiki
 
-        # Önce araç durdurulur ya da çıkarılır, SONRA otopilot çiti yeniden yazılır: çit yüklemek
-        # SITL'de saniyeler sürebilir, araç o sırada ilerlemeye devam ederdi.
+        # Otopilot çitini yazmak (kanca) SITL'de ~1,5 sn sürer (D2 ölçümü). Sıra duruma göre:
+        # - Araç yeni bölgenin İÇİNDEYSE önce çit yazılır: otopilot "çit ihlali" deyip RTL'e geçer,
+        #   ardından bizim çıkış komutumuz bunu geçersiz kılar. Ters sırada RTL çıkış komutunu
+        #   ezer ve araç (ev de bölgedeyse) bölgenin içine iner (D2 SITL'de 5/5 böyle oldu).
+        # - Değilse önce araç durdurulur, SONRA çit yazılır: araç o 1,5 sn'de ilerlemesin.
+        konum = Nokta(x=d.x_m, y=d.y_m)
+        icinde = d.havada and any(cokgen_icinde_mi(konum, b.kose_noktalari) for b in yeni_bolgeler)
+        if icinde:
+            self._kancalari_cagir()
         uyarilar = [self._uyari("S4", "bilgi", f"{b.ad} yasak bölgesi kaldırıldı.", d) for b in kalkan]
         for b in yeni_bolgeler:
             uyarilar.append(self._yeni_bolge(b, d))
             d = self.yonetici.arac.durum
+        if not icinde:
+            self._kancalari_cagir()
+        return uyarilar
+
+    def _kancalari_cagir(self) -> None:
         for kanca in self.bolge_degisince:
             try:
                 kanca()
             except Exception:  # otopilot senkronu başarısız olsa da izleme sürmeli
                 pass
-        return uyarilar
 
     def _yeni_bolge(self, b: YasakBolge, d: AracDurumu) -> Uyari:
         konum = Nokta(x=d.x_m, y=d.y_m)

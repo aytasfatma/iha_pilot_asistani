@@ -365,3 +365,13 @@ def test_s3_eve_donus_yolu_kapaninca_oldugu_yere_iner():
     yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-9", -40, 100, 40, 150))
     (u,) = izl.kontrol_et(zorla=True)
     assert u.kod == "S4" and u.eylem == "in" and sim.durum.mod == Mod.INIS
+
+
+def test_s4_icindeyken_cit_kancasi_cikistan_once_calisir():
+    """İçindeyken çit önce yazılmalı: otopilotun ihlal tepkisi (RTL) sonra gelen çıkış komutunu ezmesin."""
+    sim, yon, izl = kur(konum=(0, 100))
+    kancada_mod = []
+    izl.bolge_degisince.append(lambda: kancada_mod.append(sim.durum.mod))
+    yon.guvenlik.baglam.yasak_bolgeler.append(kare("NOTAM-10", -40, 80, 40, 120))
+    (u,) = izl.kontrol_et(zorla=True)
+    assert u.eylem == "git" and kancada_mod == [Mod.BEKLE] and sim.durum.mod == Mod.GIT
