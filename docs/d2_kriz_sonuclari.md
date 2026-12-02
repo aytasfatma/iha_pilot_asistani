@@ -60,7 +60,7 @@ Testler: `tests/test_izleyici.py` (üç yeni S4 testi) ve `tests/test_d2_olcum.p
 olan dört tohum). Bu testlerin eski kodda başarısız olduğu ayrıca doğrulandı.
 Sonuç: 92/100'den 100/100'e çıktı.
 
-## ArduPilot SITL ile (1 Aralık 2026)
+## ArduPilot SITL ile (1–2 Aralık 2026)
 
 Araç: `araclar/d2_sitl_olc.py` (aynı senaryolar, aynı ölçütler).
 
@@ -82,18 +82,21 @@ Araç: `araclar/d2_sitl_olc.py` (aynı senaryolar, aynı ölçütler).
 > yere indi (SIM Hit ground)" sonucu da bu yüzdendi. Hata düzeltildi (sahte bağlantıyla birim
 > testi var, eski kodda başarısız olduğu doğrulandı) ve ölçümler baştan yapıldı.
 
-### Sonuçlar (otopilot hızı 5 m/s, yani uygulamanın seyir hızı)
+### Sonuçlar (otopilot hızı 5 m/s, izleyici 0,2 sn'de bir bakıyor; 2 Aralık 2026)
 
-Ham sonuç: `kayitlar/d2_sitl_20261201_222438_n5_t1.json`.
+Ham sonuç: `kayitlar/d2_sitl_20261202_132052_n5_t1.json`.
 
 | Senaryo | Doğru tepki | Güvenli son | Uyarı süresi (ortanca / en uzun) | Eylem süresi (ortanca / en uzun) |
 |---|---|---|---|---|
-| Rüzgâr 26 kt | 5/5 | 5/5 | 0,4 / 0,5 sn | 0,4 / 0,5 sn |
-| Fırtına 30 kt | 5/5 | 5/5 | 0,4 / 0,6 sn | 0,4 / 0,6 sn |
-| Görüş 500 m | 5/5 | 5/5 | 0,2 / 0,4 sn | 0,3 / 0,5 sn |
-| Aracın üstünde NOTAM | 5/5 | 5/5 | 0,2 / 0,8 sn | 0,2 / 1,8 sn |
-| Rotanın üstünde NOTAM | 5/5 | 4/5 | 0,4 / 0,7 sn | 0,4 / 0,7 sn |
-| Bağlantı kopar | 5/5 | 5/5 | 0,5 / 0,8 sn | 4,5 / 5,0 sn |
+| Rüzgâr 26 kt | 5/5 | 5/5 | 0,0 / 0,1 sn | 0,0 / 0,1 sn |
+| Fırtına 30 kt | 5/5 | 5/5 | 0,1 / 0,1 sn | 0,1 / 0,2 sn |
+| Görüş 500 m | 5/5 | 5/5 | 0,1 / 0,1 sn | 0,1 / 0,2 sn |
+| Aracın üstünde NOTAM | 5/5 | 5/5 | 0,1 / 0,1 sn | 0,1 / 1,7 sn |
+| Rotanın üstünde NOTAM | 5/5 | 4/5 | 0,0 / 0,1 sn | 0,0 / 0,1 sn |
+| Bağlantı kopar | 5/5 | 5/5 | 0,0 / 0,1 sn | 4,8 / 5,3 sn |
+
+İzleyici saniyede bir bakarken (1 Aralık, `d2_sitl_20261201_222438_n5_t1.json`) sonuçlar aynıydı
+(rotada NOTAM yine 4/5, diğerleri 5/5); yalnız uyarılar 0,2–0,8 sn'de geliyordu.
 
 ### Hız karşılaştırması: rotanın üstünde NOTAM
 
@@ -109,22 +112,34 @@ rüzgâr ve fren hesapları ise 5 m/s varsayar (`seyir_hizi_m_s`). Senkron artı
 Ham sonuçlar: `d2_sitl_20261201_224054_n5_t1_hiz10.json` ve `d2_sitl_20261201_224723_n5_t1.json`.
 10 m/s'de uygulamanın katmanı yetmedi ama ikinci katman (otopilot çiti) devreye girdi.
 
-**Bulunan sorun ve düzeltme (2 Aralık 2026):** Tam ölçümde (yukarıdaki tablo) 5 m/s'de de 1 deneme
-başarısız oldu: araç bölgenin 8,7 m içinde durdu. O denemede uyarı 0,7 sn sonra gelmişti. Sebep:
-izleyici saniyede bir bakıyordu, yani kriz ile tepki arasında 1 sn'ye kadar gecikme olabiliyordu.
-5 m/s'de bu, frenlemeden önce 5 m'ye kadar fazladan yol demek.
-**Düzeltme:** İzleyici artık 0,2 sn'de bir bakıyor (`SurekliIzleyici.kontrol_araligi_s`).
-Rotanın üstünde NOTAM, 10 deneme (`d2_sitl_20261202_002409_n10_t1.json`):
+### Rotanın üstünde NOTAM: başarısız denemelerin sebebi
 
-| İzleyici aralığı | Güvenli son | Uyarı süresi (en uzun) | Araç durunca bölge kenarına uzaklık |
-|---|---|---|---|
-| 1 sn (önceki iki ölçüm) | 9/10 | 0,7 sn | bir denemede 8,7 m içinde, diğerleri 3,9–11,6 m kala |
-| 0,2 sn | **10/10** | 0,1 sn | **2,7–13,0 m kala** |
+5 m/s'de toplam 25 deneme yapıldı (iki tam ölçüm, iki ayrı ölçüm). 2'si başarısız: araç bölgenin
+8,7 m ve 7,5 m içinde durdu, otopilot çiti devreye girdi ("Fence Breached" → RTL).
 
-Not: Denemeler aynı tohumla yapıldı, ama SITL'de her deneme bir öncekinin indiği yerden kalkar.
-Bu yüzden kriz anı konumları önceki ölçümlerle aynı değil. En kısa durma payı 2,7 m; pay küçük.
-Yukarıdaki tam tablo (diğer senaryolar) izleyici saniyede bir bakarken ölçüldü. 0,2 sn ile tam
-ölçüm henüz tekrarlanmadı; basit simülatörde 0,2 sn ile bütün senaryolar 100/100.
+**İlk tahmin (yanlıştı):** İlk başarısız denemede uyarı 0,7 sn'de gelmişti. Sebebin izleyicinin
+saniyede bir bakması olduğu düşünüldü ve izleyici 0,2 sn'ye çekildi. Ama 0,2 sn ile yapılan tam
+ölçümde, uyarı 0,1 sn'de gelmesine rağmen bir deneme yine başarısız oldu. Yani sebep tepki
+süresi değil.
+
+**Asıl sebep: senaryonun geometrisi.** Senaryo, 80 m'lik kare bölgeyi merkezi aracın 70 m önüne
+gelecek şekilde açar. Kare kuzey-güney eksenine göre durur. Araç eksen yönünde uçuyorsa bölgenin
+kenarı 30 m öndedir. Araç çapraz (45°) uçuyorsa karenin köşesi yalnız 70 − 40·√2 ≈ 13 m öndedir.
+Kriz anındaki konum ve uçuş yönünden hesaplanan pay (25 denemenin hepsi):
+
+| Kriz anında bölgeye kalan yol | Deneme | Güvenli son |
+|---|---|---|
+| 13–17 m (yön eksene göre 45–49°) | 2 | **0/2** |
+| 22–30 m | 23 | **23/23** |
+
+Yani 5 m/s'deki araç, tepki ve frenleme dahil 13–17 m'de duramadı, 22 m ve üstünde hep durdu.
+Bölge durma mesafesinden yakın açılırsa hiçbir tepki aracı dışarıda tutamaz; o durumda ikinci katman (otopilot
+çiti) aracı eve döndürür. Bu, sistemin bir hatası değil, fiziksel bir sınır. Bu sınır pilotun
+uçuş öncesi NOTAM'ları denetlemesinin (G3) ve otopilot çitinin neden gerekli olduğunu gösterir.
+
+İzleyicinin 0,2 sn'de bir bakması yine de yerinde kaldı: Uyarılar 1 sn'ye kadar değil, 0,1 sn
+içinde geliyor; bu da araca birkaç metre daha pay bırakıyor.
+Ayrı 10 deneme (0,2 sn): `d2_sitl_20261202_002409_n10_t1.json`, 10/10 (pay 21,9–30 m).
 
 ### "Eve dön" bazen güvenli iniş noktasına gidiyor
 
@@ -144,5 +159,7 @@ simülatör her zaman eve döndüğü için orada mesaj değişmedi. Testler:
 
 - Basit simülatörde senaryo başına 100, SITL'de 5 deneme yapıldı. SITL sonuçları az denemeye
   dayanır.
+- Basit simülatör aracı neredeyse anında durdurur; gerçek fren mesafesini SITL gösterir. Bu yüzden
+  rotada NOTAM basit simülatörde 100/100, SITL'de 23/25.
 - Senaryolar tasarım kurallarına göre seçildi. Ölçüm, sistemin tasarlandığı gibi davranıp
   davranmadığını ve tepki süresini gösterir. Öngörülmemiş krizleri kapsamaz.
