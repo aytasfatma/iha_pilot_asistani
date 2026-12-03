@@ -405,3 +405,10 @@ def test_sayfa_ve_statik_dosyalar_onbellege_alinmaz(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     for adres in ("/", "/statik/stil.css", "/statik/uygulama.js"):
         assert istemci.get(adres).headers.get("cache-control") == "no-cache", adres
+
+
+def test_sesli_yanit_koordinatlari_okur(istemci_ve_sunucu):
+    """'(100, 100) noktasına gidiliyor' sesle 'doğu 100, kuzey 100 noktasına…' diye okunmalı (atlanmamalı)."""
+    istemci, _ = istemci_ve_sunucu
+    js = istemci.get("/statik/uygulama.js").text
+    assert "function koordinatiOku" in js and "batı" in js and "güney" in js

@@ -489,10 +489,17 @@ if ("speechSynthesis" in window) {
   speechSynthesis.addEventListener("voiceschanged", turkceSesBul);
 }
 
-// Koordinatlar "(-135, 116)" okunurken anlamsız; "%21" -> "yüzde 21".
+// Koordinatlar evden metre (x doğu, y kuzey): "(100, 100)" -> "doğu 100, kuzey 100",
+// "(-135, 116)" -> "batı 135, kuzey 116". "%21" -> "yüzde 21".
+function koordinatiOku(x, y) {
+  const sx = Math.round(Number(x.replace(",", "."))), sy = Math.round(Number(y.replace(",", ".")));
+  const dogu = sx < 0 ? `batı ${-sx}` : `doğu ${sx}`, kuzey = sy < 0 ? `güney ${-sy}` : `kuzey ${sy}`;
+  return `${dogu}, ${kuzey}`;
+}
+
 function okunurMetin(metin) {
   return metin
-    .replace(/\(\s*-?\d+(?:[.,]\d+)?\s*,\s*-?\d+(?:[.,]\d+)?\s*\)/g, "")
+    .replace(/\(\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*\)/g, (_, x, y) => koordinatiOku(x, y))
     .replace(/%\s?(\d+)/g, "yüzde $1")
     .replace(/\s+([.,;:])/g, "$1")
     .replace(/\s+/g, " ")
