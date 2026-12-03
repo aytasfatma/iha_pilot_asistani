@@ -110,6 +110,22 @@ class MetinIstegi(BaseModel):
     varsayilan_kalkis_m: float | None = Field(None, gt=0, le=1000)
 
 
+class GecikmeIstegi(BaseModel):
+    """Sesli komutun uçtan uca gecikmesi (tarayıcı ölçer, saniye).
+
+    tanima_s    : konuşma bitti -> konuşma tanımanın kesin sonucu
+    istek_s     : komut sunucuya gönderildi -> cevap geldi (dil modeli + güvenlik + araca uygulama)
+    arac_s      : cevap geldi -> aracın yeni moda / hedefe geçtiği telemetride görüldü
+    uctan_uca_s : konuşma bitti -> aracın harekete geçtiği görüldü (görülemezse cevaba kadar)
+    """
+
+    metin: str = Field(max_length=500)
+    tanima_s: float | None = Field(None, ge=0, le=120)
+    istek_s: float | None = Field(None, ge=0, le=120)
+    arac_s: float | None = Field(None, ge=0, le=120)
+    uctan_uca_s: float = Field(ge=0, le=120)
+
+
 class HavaIstegi(BaseModel):
     ruzgar_kt: float = Field(0, ge=0, le=100)
     ruzgar_yonu_derece: float = Field(0, ge=0, lt=360)
@@ -492,6 +508,13 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
         if istek.kaynak == "ses":
             giris |= {"guven": istek.ses_guveni, "sure_s": istek.ses_sure_s}
         return sunucu.metin_isle(istek.metin, giris, istek.varsayilan_kalkis_m)
+
+    @app.post("/api/gecikme")
+    def gecikme(istek: GecikmeIstegi) -> dict[str, Any]:
+        """Sesli komutun uçtan uca gecikmesi kayda yazılır (D1, uçuş raporu)."""
+        with sunucu.kilit:
+            sunucu._kayit("gecikme", **istek.model_dump())
+        return {"tamam": True}
 
     @app.post("/api/dogrudan")
     def dogrudan_komut(veri: dict[str, Any]) -> dict[str, Any]:

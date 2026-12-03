@@ -11,6 +11,7 @@ const EYLEM_ADLARI = { kalk: "Kalkış", git: "Git", eve_don: "Eve dönüş", in
 const durum = {
   harita: null,       // sunucudan gelen sabit harita bilgisi
   telemetri: null,    // son telemetri
+  gecikme: null,      // ölçülmekte olan sesli komut gecikmesi (uçtan uca)
   iz: [],             // aracın geçtiği yerler
   secili: null,       // haritada tıklanan nokta
   mesgul: false,      // model düşünürken yeni komut gönderme
@@ -166,6 +167,7 @@ function telemetriGoster(t) {
     if (!son || Math.hypot(son[0] - t.x_m, son[1] - t.y_m) > 1) durum.iz.push([t.x_m, t.y_m]);
   }
   durum.telemetri = t;
+  gecikmeTelemetri(t);
   window.gercekHarita.telemetri(t, durum.iz);
 
   $("t-mod").textContent = MOD_ADLARI[t.mod] || t.mod;
@@ -287,7 +289,7 @@ const SES_HATALARI = {
   "language-not-supported": "Tarayıcı Türkçe konuşma tanımayı desteklemiyor.",
 };
 
-const ses = { tanima: null, baslangic: 0, metin: "", guven: null, hata: false };
+const ses = { tanima: null, baslangic: 0, metin: "", guven: null, hata: false, konusmaBitti: null, sonucAni: null };
 
 function tanimaSinifi() {
   return window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -315,7 +317,8 @@ function sesliKomut() {
   t.interimResults = true;   // konuşurken metin kutuda görünsün
   t.continuous = false;      // sessizlik olunca kendiliğinden biter
   t.maxAlternatives = 1;
-  Object.assign(ses, { tanima: t, baslangic: performance.now(), metin: "", guven: null, hata: false });
+  Object.assign(ses, { tanima: t, baslangic: performance.now(), metin: "", guven: null, hata: false,
+                       konusmaBitti: null, sonucAni: null });
   const kutu = $("komut-metni");
 
   t.onresult = (e) => {
@@ -328,8 +331,13 @@ function sesliKomut() {
       }
     }
     kutu.value = metin;
-    if (e.results[e.results.length - 1].isFinal) ses.metin = metin.trim();
+    if (e.results[e.results.length - 1].isFinal) {
+      ses.metin = metin.trim();
+      if (ses.sonucAni === null) ses.sonucAni = performance.now();
+    }
   };
+  // Uçtan uca gecikme ölçümü bu andan başlar: pilot konuşmayı bitirdi.
+  t.onspeechend = () => { if (ses.konusmaBitti === null) ses.konusmaBitti = performance.now(); };
   t.onerror = (e) => {
     ses.hata = true;
     konsolaYaz("anlasilamadi", "Ses:", SES_HATALARI[e.error] || `Konuşma tanıma hatası (${e.error}).`);
@@ -340,7 +348,10 @@ function sesliKomut() {
     sesDurumu(false);
     if (ses.metin) {
       kutu.value = "";
-      metinGonder(ses.metin, { kaynak: "ses", ses_guveni: ses.guven, ses_sure_s: Number(sure.toFixed(2)) });
+      const simdi = performance.now();
+      const sonuc = ses.sonucAni ?? simdi;
+      const olcum = { bitti: Math.min(ses.konusmaBitti ?? sonuc, sonuc), sonuc };
+      metinGonder(ses.metin, { kaynak: "ses", ses_guveni: ses.guven, ses_sure_s: Number(sure.toFixed(2)) }, olcum);
     } else if (!ses.hata) {
       konsolaYaz("anlasilamadi", "Ses:", SES_HATALARI["no-speech"]);
     }
@@ -355,7 +366,42 @@ function sesliKomut() {
   }
 }
 
-async function metinGonder(metin, ses = null) {
+// ------------------------------------------- uçtan uca gecikme (sesli komut)
+// Konuşmanın bitişinden aracın yeni moda / hedefe geçtiğinin telemetride görülmesine kadar.
+// Telemetri 0,2 sn'de bir geldiği için ölçümün çözünürlüğü yaklaşık 0,2 sn'dir.
+
+const GECIKME_BEKLEME_MS = 5000;
+
+function aracAnahtari(t) {
+  return t ? `${t.mod}|${JSON.stringify(t.hedef)}|${t.hedef_irtifa_m}` : "";
+}
+
+function sn(ms) { return ms == null ? null : Number((ms / 1000).toFixed(2)); }
+
+function gecikmeBitir(hareketAni) {
+  const g = durum.gecikme;
+  if (!g) return;
+  durum.gecikme = null;
+  clearTimeout(g.zamanlayici);
+  const son = hareketAni ?? g.yanitAni;   // araç hareketi görülmediyse cevaba kadar
+  const veri = {
+    metin: g.metin,
+    tanima_s: sn(g.olcum.sonuc - g.olcum.bitti),
+    istek_s: sn(g.yanitAni - g.istekAni),
+    arac_s: hareketAni == null ? null : sn(hareketAni - g.yanitAni),
+    uctan_uca_s: sn(son - g.olcum.bitti),
+  };
+  const parcalar = [`tanıma ${veri.tanima_s} sn`, `anlama + güvenlik ${veri.istek_s} sn`,
+                    veri.arac_s == null ? "araç hareketi görülmedi" : `araç ${veri.arac_s} sn`];
+  konsolaYaz("bilgi", "Ölçüm:", `Uçtan uca ${veri.uctan_uca_s} sn`, parcalar.join(" · "));
+  gonder("/api/gecikme", veri).catch(() => {});
+}
+
+function gecikmeTelemetri(t) {
+  if (durum.gecikme && aracAnahtari(t) !== durum.gecikme.anahtar) gecikmeBitir(performance.now());
+}
+
+async function metinGonder(metin, ses = null, olcum = null) {
   // ses: { kaynak: "ses", ses_guveni, ses_sure_s } — sesli komutsa kayda yazılır (D1).
   const guven = ses && ses.ses_guveni != null ? `tanıma güveni %${Math.round(ses.ses_guveni * 100)}` : null;
   konsolaYaz("pilot", ses ? "Pilot (ses):" : "Pilot:", metin, guven);
@@ -363,11 +409,20 @@ async function metinGonder(metin, ses = null) {
   mesgulYap(true);
   try {
     const varsayilan = Number($("kalk-irtifa").value);
-    yanitYaz(await gonder("/api/komut", {
+    const anahtar = aracAnahtari(durum.telemetri);
+    const istekAni = performance.now();
+    const y = await gonder("/api/komut", {
       metin, ...(ses || {}),
       // "kalk" deyip yükseklik söylenmezse ekrandaki "Kalkış irtifası" kullanılır.
       varsayilan_kalkis_m: varsayilan > 0 ? varsayilan : null,
-    }), bekleyen);
+    });
+    const yanitAni = performance.now();
+    yanitYaz(y, bekleyen);
+    if (olcum && y.tur === "uygulandi") {
+      gecikmeBitir(null);   // önceki ölçüm yarım kaldıysa kapat
+      durum.gecikme = { metin, olcum, istekAni, yanitAni, anahtar,
+                        zamanlayici: setTimeout(() => gecikmeBitir(null), GECIKME_BEKLEME_MS) };
+    }
   } catch (h) {
     hataYaz(h, bekleyen);
   } finally {

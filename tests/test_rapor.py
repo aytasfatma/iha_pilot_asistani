@@ -111,3 +111,14 @@ def test_gecersiz_kayit_adi_reddedilir(rapor_istemcisi, ad, kod):
 
 def test_pilot_ekraninda_rapor_baglantisi(rapor_istemcisi):
     assert 'href="/rapor"' in rapor_istemcisi.get("/").text
+
+
+def test_rapor_uctan_uca_gecikme(tmp_path):
+    k = UcusKaydi(tmp_path, ad="gecikme")
+    k.yaz("oturum", model="m")
+    for u, a in ((1.0, 0.2), (2.0, 0.4), (4.0, None)):
+        k.yaz("gecikme", sim_zaman_s=1.0, metin="dur", tanima_s=0.5, istek_s=0.3, arac_s=a, uctan_uca_s=u)
+    k.kapat()
+    g = rapor_olustur(list(kayit_oku(k.dosya)))["gecikme"]
+    assert g["sayi"] == 3 and g["uctan_uca_ortanca_s"] == 2.0 and g["uctan_uca_en_uzun_s"] == 4.0
+    assert g["tanima_ortanca_s"] == 0.5 and g["istek_ortanca_s"] == 0.3 and g["arac_ortanca_s"] == 0.3

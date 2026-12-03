@@ -48,6 +48,10 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
     saatler = [s for s in (_saat(x.get("saat")) for x in satirlar) if s is not None]
     kurallar = Counter(kod for k in pilot for kod in (k.get("kurallar") or []))
     pil = [t["pil_yuzde"] for t in telemetri if t.get("pil_yuzde") is not None]
+    gecikmeler = [s for s in satirlar if s.get("tur") == "gecikme"]
+
+    def _g(alan: str) -> list[float]:
+        return [s[alan] for s in gecikmeler if s.get(alan) is not None]
 
     return {
         "oturum": {
@@ -64,6 +68,15 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
             "azami_evden_uzaklik_m": round(max((t.get("evden_uzaklik_m", 0) for t in telemetri), default=0), 1),
             "pil_baslangic": round(pil[0], 1) if pil else None,
             "pil_son": round(pil[-1], 1) if pil else None,
+        },
+        # Sesli komutlarda konuşmanın bitişinden aracın harekete geçtiğinin görülmesine kadar.
+        "gecikme": {
+            "sayi": len(gecikmeler),
+            "uctan_uca_ortanca_s": _ortanca(_g("uctan_uca_s")),
+            "uctan_uca_en_uzun_s": max(_g("uctan_uca_s"), default=None),
+            "tanima_ortanca_s": _ortanca(_g("tanima_s")),
+            "istek_ortanca_s": _ortanca(_g("istek_s")),
+            "arac_ortanca_s": _ortanca(_g("arac_s")),
         },
         "gorev_olaylari": dict(Counter(s.get("olay") for s in satirlar if s.get("tur") == "gorev")),
         "komutlar": {

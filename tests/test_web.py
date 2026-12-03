@@ -348,3 +348,25 @@ def test_kilit_tutulurken_sunucu_donmaz():
         gecen = time.monotonic() - bas
         t.join()
     assert gecen < 0.5
+
+
+# ------------------------------------------------ uçtan uca gecikme (sesli komut)
+
+def test_gecikme_kayda_yazilir(tmp_path):
+    from iha_asistani.kayit import UcusKaydi, kayit_oku
+    sunucu = sunucu_kur()
+    sunucu.kaydedici = UcusKaydi(tmp_path, ad="g")
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        c = istemci.post("/api/gecikme", json={
+            "metin": "dur", "tanima_s": 0.6, "istek_s": 0.2, "arac_s": 0.3, "uctan_uca_s": 1.1})
+        assert c.status_code == 200
+        assert istemci.post("/api/gecikme", json={"metin": "dur", "uctan_uca_s": -1}).status_code == 422
+    sunucu.kaydedici.kapat()
+    (g,) = [s for s in kayit_oku(sunucu.kaydedici.dosya) if s["tur"] == "gecikme"]
+    assert g["metin"] == "dur" and g["uctan_uca_s"] == 1.1 and g["arac_s"] == 0.3
+
+
+def test_arayuz_uctan_uca_gecikmeyi_olcer(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    js = istemci.get("/statik/uygulama.js").text
+    assert "onspeechend" in js and "/api/gecikme" in js

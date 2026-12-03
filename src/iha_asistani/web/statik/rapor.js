@@ -93,6 +93,12 @@ function kartlarYaz(r) {
     kart("Model süresi (ortanca)", k.model_sure_ortanca_s == null ? "—" : `${sayi(k.model_sure_ortanca_s, 1)} sn`,
       k.model_sure_en_uzun_s ? `en uzun ${sayi(k.model_sure_en_uzun_s, 1)} sn` : null),
     kart("İzleyicinin kendi komutu", sayi(k.izleyici), `yerel modele geçiş ${k.yerel_modele_gecis}`),
+    // Sesli komutta konuşmanın bitişinden aracın harekete geçmesine kadar (pilot ekranı ölçer).
+    kart("Sesli komut, uçtan uca (ortanca)",
+      r.gecikme && r.gecikme.sayi ? `${sayi(r.gecikme.uctan_uca_ortanca_s, 1)} sn` : "—",
+      r.gecikme && r.gecikme.sayi
+        ? `${r.gecikme.sayi} ölçüm · tanıma ${sayi(r.gecikme.tanima_ortanca_s, 1)} · anlama ${sayi(r.gecikme.istek_ortanca_s, 1)} · araç ${r.gecikme.arac_ortanca_s == null ? "—" : sayi(r.gecikme.arac_ortanca_s, 1)} sn`
+        : "sesli komut ölçülmedi"),
   );
 }
 
