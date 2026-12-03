@@ -15,7 +15,13 @@ const durum = {
   iz: [],             // aracın geçtiği yerler
   secili: null,       // haritada tıklanan nokta
   mesgul: false,      // model düşünürken yeni komut gönderme
+  yerHizi: null,      // m/s, ardışık telemetri konumlarından hesaplanır (sunucu hız göndermez)
+  oncekiKonum: null,  // [x, y, zaman_s]
+  sonUyari: null,     // { seviye, mesaj, zaman_s } — sistem durumu şeridi için
+  sunucuBagli: false,
 };
+
+const YON_ADLARI = { 0: "kuzeyden", 90: "doğudan", 180: "güneyden", 270: "batıdan" };
 
 const $ = (id) => document.getElementById(id);
 const tuval = $("harita");
@@ -172,29 +178,67 @@ function telemetriGoster(t) {
 
   $("t-mod").textContent = MOD_ADLARI[t.mod] || t.mod;
   $("t-irtifa").textContent = `${t.irtifa_m.toFixed(1)} m`;
+  yerHiziGuncelle(t);
+  $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
   const pil = $("t-pil");
+  const pilRenk = t.pil_yuzde < 25 ? "var(--kirmizi)" : t.pil_yuzde < 40 ? "var(--sari)" : "";
   pil.textContent = `%${t.pil_yuzde.toFixed(0)}`;
-  pil.style.color = t.pil_yuzde < 25 ? "var(--kirmizi)" : t.pil_yuzde < 40 ? "var(--sari)" : "";
+  pil.style.color = pilRenk;
+  const cubuk = $("pil-cubuk");
+  cubuk.style.width = `${Math.max(0, Math.min(100, t.pil_yuzde))}%`;
+  cubuk.style.background = pilRenk || "";
   $("t-uzaklik").textContent = `${t.evden_uzaklik_m.toFixed(0)} m`;
   $("t-konum").textContent = `${t.x_m.toFixed(0)} m, ${t.y_m.toFixed(0)} m`;
   const aktif = gorevMetni(t.aktif_gorev), bekleyen = gorevMetni(t.bekleyen_gorev);
   $("t-gorev").textContent = aktif ? `Sürüyor: ${aktif}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
   if (t.hava) {
     const h = t.hava;
-    const yon = { 0: "kuzeyden", 90: "doğudan", 180: "güneyden", 270: "batıdan" }[h.ruzgar_yonu_derece]
-      || `${h.ruzgar_yonu_derece}°`;
+    const yon = YON_ADLARI[h.ruzgar_yonu_derece] || `${h.ruzgar_yonu_derece}°`;
+    $("t-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + yon : ""}`;
+    $("s-hava").textContent = `Rüzgâr ${h.ruzgar_kt.toFixed(0)} kt · görüş ${(h.gorus_m / 1000).toFixed(1)} km · `
+      + `yağış ${h.yagis_mm_saat} mm/sa`;
     $("t-hava").textContent = `Rüzgâr ${h.ruzgar_kt.toFixed(0)} kt ${h.ruzgar_kt > 0 ? yon : ""} · `
       + `görüş ${(h.gorus_m / 1000).toFixed(1)} km · yağış ${h.yagis_mm_saat} mm/sa`
       + (t.baglanti_var === false ? " · BAĞLANTI YOK" : "");
     $("t-hava").style.color = t.baglanti_var === false ? "var(--kirmizi)" : "";
   }
+  $("s-sure").textContent = sureMetni(t.zaman_s);
+  sistemDurumuGoster();
   ciz();
+}
+
+// Yer hızı: sunucu hız göndermez; ardışık iki telemetrinin konum farkı / zaman farkı (yumuşatılmış).
+function yerHiziGuncelle(t) {
+  const o = durum.oncekiKonum;
+  durum.oncekiKonum = [t.x_m, t.y_m, t.zaman_s];
+  if (!t.havada) { durum.yerHizi = 0; return; }
+  if (!o || t.zaman_s <= o[2]) return;
+  const v = Math.hypot(t.x_m - o[0], t.y_m - o[1]) / (t.zaman_s - o[2]);
+  durum.yerHizi = durum.yerHizi == null ? v : 0.6 * v + 0.4 * durum.yerHizi;
+}
+
+function sureMetni(sn) {
+  const s = Math.max(0, Math.floor(sn)), dk = Math.floor(s / 60);
+  return dk >= 60 ? `${Math.floor(dk / 60)} sa ${dk % 60} dk` : `${dk} dk ${s % 60} sn`;
+}
+
+// Sistem durumu şeridi: sunucu bağlantısı, araç bağlantısı ve son 60 sn içindeki uyarı.
+function sistemDurumuGoster() {
+  const t = durum.telemetri, u = durum.sonUyari;
+  let sinif = "iyi", metin = "Araçla bağlantı var · uyarı yok";
+  const yeniUyari = u && t && t.zaman_s - u.zaman_s < 60;
+  if (!durum.sunucuBagli) { sinif = "kotu"; metin = "Sunucuya bağlantı yok"; }
+  else if (t && t.baglanti_var === false) { sinif = "kotu"; metin = "Araçla bağlantı yok"; }
+  else if (yeniUyari && u.seviye === "kritik") { sinif = "kotu"; metin = `Kritik uyarı (${u.kod})`; }
+  else if (yeniUyari && u.seviye === "uyari") { sinif = "uyari"; metin = `Uyarı (${u.kod})`; }
+  $("s-isik").className = `s-isik ${sinif}`;
+  $("s-durum").textContent = metin;
 }
 
 function telemetriBaglan() {
   const ws = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/ws`);
   const rozet = $("baglanti");
-  ws.onopen = () => { rozet.textContent = "Bağlı"; rozet.className = "rozet iyi"; };
+  ws.onopen = () => { rozet.textContent = "Bağlı"; rozet.className = "rozet iyi"; durum.sunucuBagli = true; sistemDurumuGoster(); };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
     if (m.tur === "telemetri") telemetriGoster(m);
@@ -204,6 +248,7 @@ function telemetriBaglan() {
   };
   ws.onclose = () => {
     rozet.textContent = "Bağlantı yok"; rozet.className = "rozet kotu";
+    durum.sunucuBagli = false; sistemDurumuGoster();
     setTimeout(telemetriBaglan, 2000);
   };
 }
@@ -498,6 +543,7 @@ const SEVIYE_ADLARI = { bilgi: "Bilgi", uyari: "Uyarı", kritik: "KRİTİK" };
 
 function uyariGoster(u) {
   konsolaYaz(`uyari-${u.seviye}`, `${SEVIYE_ADLARI[u.seviye] || u.seviye} (${u.kod}):`, u.mesaj);
+  if (u.seviye !== "bilgi") durum.sonUyari = u;
   // Kritik uyarı o an okunan her şeyi keser ve hemen okunur.
   seslendir(u.seviye === "kritik" ? `Kritik uyarı. ${u.mesaj}` : u.mesaj, u.seviye === "kritik");
 }
@@ -603,7 +649,8 @@ tuval.addEventListener("click", (e) => {
 function haritaTuruAyarla(gercek) {
   let kurulu = durum.gercekKurulu;
   if (gercek && !kurulu) {
-    // Kutu gizliyken boyutu sıfırdır; önce görünür yap, sonra kur.
+    // Kutu gizliyken boyutu sıfırdır; önce görünür yap (basit haritayı gizleyerek tam boyut alsın), sonra kur.
+    tuval.hidden = true;
     $("gercek-harita").hidden = false;
     kurulu = durum.gercekKurulu = window.gercekHarita.kur($("gercek-harita"), durum.harita, noktaSec);
   }
@@ -612,7 +659,8 @@ function haritaTuruAyarla(gercek) {
   tuval.hidden = gercekGoster;
   $("harita-turu").textContent = gercekGoster ? "Basit harita" : "Gerçek harita";
   localStorage.setItem("haritaTuru", gercekGoster ? "gercek" : "basit");
-  if (gercekGoster) window.gercekHarita.sigdir(durum.harita); else boyutla();
+  // Boyut değişikliği bir sonraki karede yerleşir; harita ona göre sığdırılsın.
+  if (gercekGoster) requestAnimationFrame(() => window.gercekHarita.sigdir(durum.harita)); else boyutla();
   if (gercek && !kurulu) {
     konsolaYaz("anlasilamadi", "Harita:", "Gerçek harita yüklenemedi (internet bağlantısı gerekiyor); basit harita kullanılıyor.");
   }
@@ -642,6 +690,7 @@ window.addEventListener("resize", boyutla);
   $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}${servis}` : "Model yok")
     + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
     + (durum.harita.kayit_dosyasi ? ` · Kayıt: ${durum.harita.kayit_dosyasi}` : "");
+  $("s-arac").textContent = durum.harita.arac === "sitl" ? "ArduPilot SITL" : "Basit simülatör";
   const ev = durum.harita.ev_konumu;
   window.gercekHarita.evAyarla(ev);
   if (ev && !ev.dogrulandi) {
@@ -657,7 +706,7 @@ window.addEventListener("resize", boyutla);
   if (!window.gercekHarita.kullanilabilir()) {
     $("harita-turu").disabled = true;
     $("harita-turu").title = "Gerçek harita için internet gerekiyor (Leaflet yüklenemedi).";
-  } else if (localStorage.getItem("haritaTuru") === "gercek") {
+  } else if (localStorage.getItem("haritaTuru") !== "basit") {   // varsayılan: gerçek (uydu) harita
     haritaTuruAyarla(true);
   }
   telemetriBaglan();

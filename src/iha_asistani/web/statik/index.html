@@ -10,113 +10,164 @@
   <link rel="stylesheet" href="/statik/stil.css">
 </head>
 <body>
-  <header>
-    <h1>İHA Pilot Asistanı</h1>
+  <header class="ust">
+    <div class="marka">
+      <svg class="marka-simge" viewBox="0 0 40 28" aria-hidden="true">
+        <rect x="15" y="11" width="10" height="6" rx="2" fill="currentColor"/>
+        <path d="M4 8h10M26 8h10M9 8v4h22V8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M20 17v4M16 23h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+      <div>
+        <h1>İHA Pilot Asistanı</h1>
+        <small>Türkçe konuşan, her komutu iki katmanda denetleyen yardımcı pilot</small>
+      </div>
+    </div>
     <span id="baglanti" class="rozet kotu">Bağlantı yok</span>
-    <span id="model" class="rozet"></span>
+    <span id="model" class="rozet bilgi-rozet"></span>
     <a class="rozet baglanti" href="/rapor" target="_blank" rel="noopener">Uçuş raporları</a>
   </header>
 
+  <!-- Üst bilgi kartları: hepsi telemetriden gelir -->
+  <section class="ozet-kartlar" aria-label="Uçuş özeti">
+    <div class="ozet-kart">
+      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg>
+      <div><small>Uçuş durumu</small><b id="t-mod">—</b></div>
+    </div>
+    <div class="ozet-kart">
+      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l6-10 4 6 3-4 5 8z" /></svg>
+      <div><small>İrtifa</small><b id="t-irtifa">—</b></div>
+    </div>
+    <div class="ozet-kart">
+      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-5" /></svg>
+      <div><small title="Konum değişiminden hesaplanır">Yer hızı</small><b id="t-hiz">—</b></div>
+    </div>
+    <div class="ozet-kart pil-kart">
+      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/></svg>
+      <div class="pil-ic"><small>Pil</small><b id="t-pil">—</b>
+        <span class="pil-cubuk" aria-hidden="true"><span id="pil-cubuk"></span></span>
+      </div>
+    </div>
+    <div class="ozet-kart">
+      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3" /></svg>
+      <div><small>Rüzgâr</small><b id="t-ruzgar">—</b></div>
+    </div>
+  </section>
+
   <main>
-    <section class="harita-alani">
-      <canvas id="harita" aria-label="2D harita"></canvas>
-      <div id="gercek-harita" class="gercek-harita" aria-label="Gerçek harita" hidden></div>
+    <section class="harita-alani cam">
+      <div class="harita-kutu">
+        <canvas id="harita" aria-label="2D harita"></canvas>
+        <div id="gercek-harita" class="gercek-harita" aria-label="Gerçek harita" hidden></div>
+        <div class="lejant" aria-label="Harita açıklaması">
+          <span><i class="l-ev"></i>Ev</span>
+          <span><i class="l-sinir"></i>Uçuş sınırı</span>
+          <span><i class="l-yasak"></i>Yasak bölge / NOTAM</span>
+          <span><i class="l-kalabalik"></i>Kalabalık alan</span>
+          <span><i class="l-nokta"></i>Bilinen yer</span>
+          <span><i class="l-inis"></i>Güvenli iniş</span>
+          <span><i class="l-arac"></i>Araç</span>
+        </div>
+      </div>
       <div class="harita-alt">
         <span id="fare-konum">Haritaya tıklayıp bir nokta seçin.</span>
         <span class="harita-dugmeleri">
-          <button id="harita-turu" type="button" title="Gerçek harita (OpenStreetMap, internet gerekir) ile basit harita arasında geç">Gerçek harita</button>
+          <button id="harita-turu" type="button" title="Gerçek harita (uydu ya da sokak, internet gerekir) ile basit harita arasında geç">Gerçek harita</button>
           <button id="secili-git" disabled>Seçili noktaya git</button>
         </span>
       </div>
       <p id="ev-notu" class="ev-notu" hidden></p>
       <p id="hava-sahasi-notu" class="hava-sahasi-notu" hidden></p>
-      <div class="lejant">
-        <span><i class="l-ev"></i>Ev</span>
-        <span><i class="l-sinir"></i>Uçuş sınırı</span>
-        <span><i class="l-yasak"></i>Yasak bölge</span>
-        <span><i class="l-kalabalik"></i>Kalabalık alan</span>
-        <span><i class="l-nokta"></i>Bilinen yer</span>
-        <span><i class="l-inis"></i>Güvenli iniş</span>
-        <span><i class="l-arac"></i>Araç</span>
-      </div>
     </section>
 
-    <aside>
-      <div class="telemetri">
-        <div class="kart"><small>Mod</small><b id="t-mod">—</b></div>
-        <div class="kart"><small>İrtifa</small><b id="t-irtifa">—</b></div>
-        <div class="kart"><small>Pil</small><b id="t-pil">—</b></div>
-        <div class="kart"><small>Evden uzaklık</small><b id="t-uzaklik">—</b></div>
-        <div class="kart genis"><small>Konum (doğu, kuzey)</small><b id="t-konum">—</b></div>
-        <div class="kart genis"><small>Görev</small><b id="t-gorev">—</b></div>
-        <div class="kart genis"><small>Hava</small><b id="t-hava">—</b></div>
-      </div>
+    <aside class="yan">
+      <section class="cam panel" aria-label="Uçuş parametreleri ve kontroller">
+        <h2>Uçuş parametreleri</h2>
+        <div class="telemetri">
+          <div class="kart"><small>Evden uzaklık</small><b id="t-uzaklik">—</b></div>
+          <div class="kart"><small>Konum (doğu, kuzey)</small><b id="t-konum">—</b></div>
+          <div class="kart genis"><small>Görev</small><b id="t-gorev">—</b></div>
+          <div class="kart genis"><small>Hava ve bağlantı</small><b id="t-hava">—</b></div>
+        </div>
 
-      <div class="dugmeler">
-        <label>Kalkış irtifası
-          <input id="kalk-irtifa" type="number" value="30" min="1" step="1"> m
-        </label>
-        <button data-komut="kalk">Kalk</button>
-        <button data-komut="dur">Dur</button>
-        <button data-komut="devam">Devam</button>
-        <button data-komut="iptal">İptal</button>
-        <button data-komut="eve_don" class="vurgu">Eve dön</button>
-        <button data-komut="in">İn</button>
-        <label title="Asistanın cevaplarını, uyarıları ve görev mesajlarını sesli okur">
-          <input id="sesli-yanit" type="checkbox"> Sesli yanıt
-        </label>
-      </div>
-
-      <details class="deney">
-        <summary>Deney paneli (kriz senaryoları)</summary>
-        <div class="deney-satir">
-          <label>Rüzgâr <input id="d-ruzgar" type="number" value="0" min="0" max="100"> kt</label>
-          <label>Yönü
-            <select id="d-ruzgar-yon">
-              <option value="0">Kuzeyden</option><option value="90">Doğudan</option>
-              <option value="180">Güneyden</option><option value="270">Batıdan</option>
-            </select>
+        <div class="dugmeler">
+          <label class="kalk-satir">Kalkış irtifası
+            <input id="kalk-irtifa" type="number" value="30" min="1" step="1"> m
+          </label>
+          <button data-komut="kalk"><span aria-hidden="true">▲</span> Kalk</button>
+          <button data-komut="dur"><span aria-hidden="true">❚❚</span> Dur</button>
+          <button data-komut="devam"><span aria-hidden="true">▶</span> Devam</button>
+          <button data-komut="iptal"><span aria-hidden="true">✕</span> İptal</button>
+          <button data-komut="eve_don" class="vurgu"><span aria-hidden="true">⌂</span> Eve dön</button>
+          <button data-komut="in"><span aria-hidden="true">▼</span> İn</button>
+          <label class="anahtar" title="Asistanın cevaplarını, uyarıları ve görev mesajlarını sesli okur">
+            <input id="sesli-yanit" type="checkbox" role="switch"><span class="anahtar-iz" aria-hidden="true"></span> Sesli yanıt
           </label>
         </div>
-        <div class="deney-satir">
-          <label>Görüş <input id="d-gorus" type="number" value="10000" min="0" step="100"> m</label>
-          <label>Yağış <input id="d-yagis" type="number" value="0" min="0"> mm/sa</label>
-        </div>
-        <div class="deney-satir">
-          <button id="d-hava">Havayı uygula</button>
-          <button id="d-hava-normal">Hava normal</button>
-        </div>
-        <div class="deney-satir">
-          <button id="d-notam" disabled title="Önce haritada bir nokta seçin">Seçili noktada NOTAM aç</button>
-          <button id="d-notam-kapat">Son NOTAM'ı kapat</button>
-        </div>
-        <div class="deney-satir">
-          <button id="d-baglanti-kes">Bağlantıyı kes</button>
-          <button id="d-baglanti-kur">Bağlantıyı geri getir</button>
-        </div>
-        <div class="deney-satir">
-          <label>Pil <input id="d-pil" type="number" value="25" min="0" max="100"> %</label>
-          <button id="d-pil-ayarla">Pili ayarla</button>
-        </div>
-      </details>
 
-      <div id="konsol" class="konsol" aria-live="polite"></div>
+        <details class="deney">
+          <summary>Deney paneli (kriz senaryoları)</summary>
+          <div class="deney-satir">
+            <label>Rüzgâr <input id="d-ruzgar" type="number" value="0" min="0" max="100"> kt</label>
+            <label>Yönü
+              <select id="d-ruzgar-yon">
+                <option value="0">Kuzeyden</option><option value="90">Doğudan</option>
+                <option value="180">Güneyden</option><option value="270">Batıdan</option>
+              </select>
+            </label>
+          </div>
+          <div class="deney-satir">
+            <label>Görüş <input id="d-gorus" type="number" value="10000" min="0" step="100"> m</label>
+            <label>Yağış <input id="d-yagis" type="number" value="0" min="0"> mm/sa</label>
+          </div>
+          <div class="deney-satir">
+            <button id="d-hava">Havayı uygula</button>
+            <button id="d-hava-normal">Hava normal</button>
+          </div>
+          <div class="deney-satir">
+            <button id="d-notam" disabled title="Önce haritada bir nokta seçin">Seçili noktada NOTAM aç</button>
+            <button id="d-notam-kapat">Son NOTAM'ı kapat</button>
+          </div>
+          <div class="deney-satir">
+            <button id="d-baglanti-kes">Bağlantıyı kes</button>
+            <button id="d-baglanti-kur">Bağlantıyı geri getir</button>
+          </div>
+          <div class="deney-satir">
+            <label>Pil <input id="d-pil" type="number" value="25" min="0" max="100"> %</label>
+            <button id="d-pil-ayarla">Pili ayarla</button>
+          </div>
+        </details>
+      </section>
 
-      <form id="komut-formu" class="komut-formu">
-        <button id="ses-dugmesi" type="button" class="ses" aria-label="Sesli komut"
-                title="Sesli komut: tıklayın ve konuşun (Chrome ya da Edge, internet gerekir)">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-            <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
-            <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2"
-                  fill="none" stroke-linecap="round"/>
-          </svg>
-        </button>
-        <input id="komut-metni" type="text" autocomplete="off"
-               placeholder="Komut yazın ya da mikrofona basıp söyleyin" maxlength="500">
-        <button type="submit">Gönder</button>
-      </form>
+      <section class="cam sohbet" aria-label="Asistanla sohbet">
+        <h2>Asistan</h2>
+        <div id="konsol" class="konsol" aria-live="polite"></div>
+        <form id="komut-formu" class="komut-formu">
+          <button id="ses-dugmesi" type="button" class="ses" aria-label="Sesli komut"
+                  title="Sesli komut: tıklayın ve konuşun (Chrome ya da Edge, internet gerekir)">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2"
+                    fill="none" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <input id="komut-metni" type="text" autocomplete="off"
+                 placeholder="Komut yazın ya da mikrofona basıp söyleyin" maxlength="500">
+          <button type="submit" class="gonder">Gönder</button>
+        </form>
+      </section>
     </aside>
   </main>
+
+  <!-- Sistem durumu şeridi: yalnız sistemin bildiği bilgiler -->
+  <footer id="sistem-durumu" class="sistem-durumu cam">
+    <div class="s-blok s-ana">
+      <span id="s-isik" class="s-isik" aria-hidden="true"></span>
+      <div><b>Sistem durumu</b><small id="s-durum">Sunucuya bağlanılıyor…</small></div>
+    </div>
+    <div class="s-blok"><small>Hava (sistemin kullandığı)</small><b id="s-hava">—</b></div>
+    <div class="s-blok"><small>Araç</small><b id="s-arac">—</b></div>
+    <div class="s-blok"><small>Oturum süresi</small><b id="s-sure">—</b></div>
+  </footer>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>

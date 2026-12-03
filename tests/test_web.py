@@ -379,3 +379,19 @@ def test_arayuz_sesli_yanit_verir(istemci_ve_sunucu):
     js = istemci.get("/statik/uygulama.js").text
     assert "speechSynthesis" in js and "tr-TR" in js and "function seslendir" in js
     assert "speechSynthesis.cancel()" in js
+
+
+def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
+    """Yeni düzen: üst bilgi kartları, uydu/sokak katmanı, kontrol paneli, sohbet, sistem durumu şeridi.
+    Ekranda yalnız sistemin ürettiği bilgiler olmalı (sahte sıcaklık, nem, sinyal yok)."""
+    istemci, _ = istemci_ve_sunucu
+    sayfa = istemci.get("/").text
+    for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-ruzgar", "t-uzaklik", "t-konum",
+                "t-gorev", "t-hava", "sistem-durumu", "s-hava", "s-sure", "konsol", "komut-formu"):
+        assert f'id="{oge}"' in sayfa, oge
+    for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs"):
+        assert sahte not in sayfa, sahte
+    js = istemci.get("/statik/gercek_harita.js").text
+    assert "World_Imagery" in js and "Esri" in js and "OpenStreetMap" in js
+    ujs = istemci.get("/statik/uygulama.js").text
+    assert "yerHizi" in ujs and "pil-cubuk" in ujs

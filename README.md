@@ -85,9 +85,15 @@ yazılır. Ekranda:
   açma, bağlantıyı kesme, pili ayarlama. Sürekli izleyicinin uyarıları (S1–S5) konsolda
   renkli görünür. D2 kriz senaryoları bu panelle çalıştırılabilir.
 
-- **Gerçek harita:** Haritanın altındaki **Gerçek harita** düğmesi OpenStreetMap haritasına
-  geçer (internet gerekir; yoksa basit harita kalır). "⌂" uçuş alanını ortalar. Haritaya
-  tıklayınca seçilen noktanın enlem/boylamı da yazılır.
+- **Gerçek harita:** Açılışta uydu görüntüsü (Esri World Imagery) gösterilir; haritanın sağ üstündeki
+  katman düğmesiyle sokak haritasına (OpenStreetMap) geçilir, seçim hatırlanır (internet gerekir; yoksa
+  basit harita kalır). Altındaki **Basit harita** düğmesi internetsiz çizime döner. "⌂" uçuş alanını
+  ortalar. Haritaya tıklayınca seçilen noktanın enlem/boylamı da yazılır. Esri'nin kullanım koşulları
+  bu proje için ayrıca doğrulanmadı; atıf yazısı haritada gösterilir.
+- **Ekran düzeni:** Üstte uçuş durumu, irtifa, yer hızı (konum değişiminden hesaplanır), pil ve rüzgâr
+  kartları; ortada harita; sağda uçuş parametreleri, kontroller ve asistanla sohbet; altta sistem durumu
+  şeridi (sunucu ve araç bağlantısı, son uyarı, sistemin kullandığı hava, oturum süresi). Ekranda yalnız
+  sistemin gerçekten ürettiği bilgiler gösterilir.
 
 ### Ev konumu
 

@@ -1,4 +1,6 @@
-// Gerçek harita: Leaflet + OpenStreetMap. İnternet yoksa (Leaflet yüklenemezse) basit harita kalır.
+// Gerçek harita: Leaflet + uydu görüntüsü (Esri World Imagery) ya da sokak haritası (OpenStreetMap).
+// Sağ üstteki katman düğmesiyle geçilir; seçim hatırlanır. İnternet yoksa (Leaflet yüklenemezse) basit
+// harita kalır. Esri kullanım koşulları: atıf zorunlu (bkz. docs/elle_deneme_listesi.md ve kontrol notu).
 // Uygulama içinde konumlar evden metre (x doğu, y kuzey); haritaya çizerken enlem/boylama çevrilir
 // (Python'daki EvKonumu ile aynı formül).
 "use strict";
@@ -43,18 +45,28 @@
   }
 
   function kurIc(kap, H) {
-    harita = L.map(kap, { zoomControl: true, attributionControl: true });
+    harita = L.map(kap, { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
     // Leaflet kuralı: üzerine çizim yapmadan önce haritanın bir görünümü olmalı.
     harita.setView(kuresele(0, 0), 16);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    const sokak = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıda bulunanlar',
-    }).addTo(harita);
+    });
+    const uydu = L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        maxZoom: 19,
+        attribution: "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community",
+      });
+    const katmanlar = { "Uydu (Esri)": uydu, "Sokak (OpenStreetMap)": sokak };
+    const secilen = localStorage.getItem("haritaKatmani");
+    (katmanlar[secilen] || uydu).addTo(harita);
+    L.control.layers(katmanlar, null, { position: "topright" }).addTo(harita);
+    harita.on("baselayerchange", (e) => localStorage.setItem("haritaKatmani", e.name));
     katman = L.layerGroup().addTo(harita);
-    iz = L.polyline([], { color: "#4ea1ff", weight: 3, opacity: 0.8 }).addTo(harita);
-    hedefCizgisi = L.polyline([], { color: "#4ea1ff", weight: 1.5, dashArray: "5 5" }).addTo(harita);
+    iz = L.polyline([], { color: "#38bdf8", weight: 3, opacity: 0.9 }).addTo(harita);
+    hedefCizgisi = L.polyline([], { color: "#38bdf8", weight: 1.5, dashArray: "5 5" }).addTo(harita);
     arac = L.circleMarker(kuresele(0, 0), {
-      radius: 8, color: "#e6edf3", weight: 2, fillColor: "#4ea1ff", fillOpacity: 1,
+      radius: 8, color: "#e6f1fa", weight: 2, fillColor: "#38bdf8", fillOpacity: 1,
     }).addTo(harita).bindTooltip("", { permanent: true, direction: "right", className: "harita-etiket" });
     harita.on("click", (e) => {
       const [x, y] = yerele(e.latlng.lat, e.latlng.lng);
@@ -79,7 +91,7 @@
 
   function sigdir(H) {
     if (!harita) return;
-    const r = (H.ev_yaricapi_m || 500) + 80;
+    const r = (H.ev_yaricapi_m || 500) + 30;
     harita.invalidateSize();
     harita.fitBounds([kuresele(-r, -r), kuresele(r, r)]);
   }
@@ -88,12 +100,12 @@
     if (!katman) return;
     katman.clearLayers();
     L.circle(kuresele(0, 0), {
-      radius: H.ev_yaricapi_m || 500, color: "#1f2a37", weight: 2, dashArray: "8 6", fill: false, interactive: false,
+      radius: H.ev_yaricapi_m || 500, color: "#22d3ee", weight: 2, dashArray: "8 6", fill: false, interactive: false,
     }).addTo(katman);
     for (const b of H.yasak_bolgeler) {
-      const kalabalik = b.tur === "kalabalik", renk = kalabalik ? "#f0883e" : "#f85149";
+      const kalabalik = b.tur === "kalabalik", renk = kalabalik ? "#fb923c" : "#f87171";
       const p = L.polygon(b.koseler.map(([x, y]) => kuresele(x, y)), {
-        color: renk, weight: 1.5, fillColor: renk, fillOpacity: 0.25,
+        color: renk, weight: 2.5, fillColor: renk, fillOpacity: 0.45,
       }).addTo(katman).bindTooltip(b.ad, { permanent: true, direction: "center",
         className: "harita-etiket " + (kalabalik ? "kalabalik" : "yasak") });
       // Tıklayınca bölgenin kaynağı görünür (örnek mi, gerçek mi). Tıklama haritaya da geçer
@@ -117,7 +129,7 @@
   function telemetri(t, izNoktalari) {
     if (!harita) return;
     arac.setLatLng(kuresele(t.x_m, t.y_m));
-    arac.setStyle({ fillColor: t.havada ? "#4ea1ff" : "#6b7c8d" });
+    arac.setStyle({ fillColor: t.havada ? "#38bdf8" : "#6b7c8d" });
     arac.setTooltipContent(`${t.irtifa_m.toFixed(0)} m`);
     iz.setLatLngs(izNoktalari.map(([x, y]) => kuresele(x, y)));
     hedefCizgisi.setLatLngs(t.hedef ? [kuresele(t.x_m, t.y_m), kuresele(t.hedef[0], t.hedef[1])] : []);
