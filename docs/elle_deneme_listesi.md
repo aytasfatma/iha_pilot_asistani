@@ -25,6 +25,10 @@
 | 8 | "200 metre doğuya git" | 200 m doğuya gider | | |
 | 9 | "eve dön" | Eve döner ve iner (ArduPilot ile: park daha yakınsa parka iner ve mesaj bunu söyler) | | |
 
+| 9b | "Sesli yanıt" kutusunu işaretleyin, sonra "pil ne kadar?" | Cevap Türkçe sesle okunur | |
+| 9c | Sesli yanıt açıkken deney panelinden rüzgâr 30 kt | "Kritik uyarı…" hemen okunur (o an okunanı keser) | |
+| 9d | Asistan konuşurken mikrofona basın | Okuma susar, mikrofon asistanın sesini komut sanmaz | |
+
 ## 2. Belirsiz ve hatalı sözler (uydurmamalı)
 
 | # | Söyleyin | Beklenen | ✓/✗ |

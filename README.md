@@ -75,6 +75,12 @@ yazılır. Ekranda:
   ve ilk kullanımda tarayıcı mikrofon izni ister. Sesli komutlar kayda "ses" olarak,
   tanıma güveni ve konuşma süresiyle yazılır (D1'de yazılı/sesli ayrı ölçülür).
 
+- **Sesli yanıt:** Düğmelerin altındaki "Sesli yanıt" kutusu işaretlenince asistanın cevapları,
+  izleyici uyarıları ve görev mesajları sesli okunur (bilgisayardaki Türkçe ses, ör. Microsoft
+  Tolga; internet gerekmez). Kritik uyarı o an okunanı keser. Mikrofon dinlerken okunmaz, mikrofona
+  basınca okuma susar (tanıma asistanın sesini komut sanmasın). Koordinatlar okunmaz, "%21" "yüzde
+  21" diye okunur. Seçim tarayıcıda hatırlanır (varsayılan: kapalı).
+
 - **Deney paneli** (sağda, açılır): rüzgâr / görüş / yağış, haritada seçili noktada NOTAM
   açma, bağlantıyı kesme, pili ayarlama. Sürekli izleyicinin uyarıları (S1–S5) konsolda
   renkli görünür. D2 kriz senaryoları bu panelle çalıştırılabilir.

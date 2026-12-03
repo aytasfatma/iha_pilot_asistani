@@ -370,3 +370,12 @@ def test_arayuz_uctan_uca_gecikmeyi_olcer(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     js = istemci.get("/statik/uygulama.js").text
     assert "onspeechend" in js and "/api/gecikme" in js
+
+
+def test_arayuz_sesli_yanit_verir(istemci_ve_sunucu):
+    """Cevaplar, uyarılar ve görev olayları sesli okunur; açılıp kapatılabilir; mikrofon dinlerken susar."""
+    istemci, _ = istemci_ve_sunucu
+    assert 'id="sesli-yanit"' in istemci.get("/").text
+    js = istemci.get("/statik/uygulama.js").text
+    assert "speechSynthesis" in js and "tr-TR" in js and "function seslendir" in js
+    assert "speechSynthesis.cancel()" in js

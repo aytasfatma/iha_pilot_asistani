@@ -199,7 +199,7 @@ function telemetriBaglan() {
     const m = JSON.parse(e.data);
     if (m.tur === "telemetri") telemetriGoster(m);
     else if (m.tur === "uyari") uyariGoster(m);
-    else if (m.tur === "gorev") konsolaYaz("gorev", "Araç:", m.mesaj);
+    else if (m.tur === "gorev") { konsolaYaz("gorev", "Araç:", m.mesaj); seslendir(m.mesaj); }
     else if (m.tur === "harita") haritayiYenile();
   };
   ws.onclose = () => {
@@ -238,6 +238,7 @@ function yanitYaz(y, yerTutucu) {
     y.hizli_yol ? "acil komut: model beklenmedi" : (y.model_sure_s != null ? `${y.model_sure_s.toFixed(1)} sn` : null),
   ].filter(Boolean).join(" · ");
   const satir = satirOlustur(y.tur, "Asistan:", y.mesaj, ek, y.alternatif);
+  seslendir(y.alternatif ? `${y.mesaj} Öneri: ${y.alternatif}` : y.mesaj);
   if (y.oneri_var) {
     // Öneri: pilot "evet" diyebilir ya da bu düğmelere basabilir.
     const kutu = document.createElement("span");
@@ -357,6 +358,8 @@ function sesliKomut() {
     }
   };
   sesDurumu(true);
+  // Asistan konuşurken mikrofon açılırsa kendi sesini komut sanmasın: önce sustur.
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
   try {
     t.start();
   } catch (h) {
@@ -365,6 +368,54 @@ function sesliKomut() {
     konsolaYaz("anlasilamadi", "Ses:", `Dinleme başlatılamadı (${h.message}).`);
   }
 }
+
+// ---------------------------------------------------------- sesli yanıt (TTS)
+// Tarayıcının kendi konuşma sentezi (Web Speech API). Bilgisayardaki sesler kullanılır,
+// internet gerekmez. Pilot gözünü araçtan ayırmadan cevabı ve uyarıyı duyar.
+
+const sesliYanit = { acik: localStorage.getItem("sesliYanit") === "acik", turkceSes: null, uyarildi: false };
+
+function turkceSesBul() {
+  const sesler = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+  sesliYanit.turkceSes = sesler.find((v) => (v.lang || "").toLowerCase().startsWith("tr")) || null;
+}
+if ("speechSynthesis" in window) {
+  turkceSesBul();
+  speechSynthesis.addEventListener("voiceschanged", turkceSesBul);
+}
+
+// Koordinatlar "(-135, 116)" okunurken anlamsız; "%21" -> "yüzde 21".
+function okunurMetin(metin) {
+  return metin
+    .replace(/\(\s*-?\d+(?:[.,]\d+)?\s*,\s*-?\d+(?:[.,]\d+)?\s*\)/g, "")
+    .replace(/%\s?(\d+)/g, "yüzde $1")
+    .replace(/\s+([.,;:])/g, "$1")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function seslendir(metin, acil = false) {
+  if (!sesliYanit.acik || !("speechSynthesis" in window) || !metin) return;
+  if (ses.tanima) return;   // mikrofon dinlerken okunmaz: tanıma kendi sesini duymasın
+  if (!sesliYanit.turkceSes && !sesliYanit.uyarildi) {
+    sesliYanit.uyarildi = true;
+    konsolaYaz("bilgi", "Ses:", "Bu bilgisayarda Türkçe ses bulunamadı; yanıtlar varsayılan sesle okunacak.");
+  }
+  if (acil) speechSynthesis.cancel();
+  const s = new SpeechSynthesisUtterance(okunurMetin(metin));
+  s.lang = "tr-TR";
+  if (sesliYanit.turkceSes) s.voice = sesliYanit.turkceSes;
+  speechSynthesis.speak(s);
+}
+
+$("sesli-yanit").checked = sesliYanit.acik;
+$("sesli-yanit").disabled = !("speechSynthesis" in window);
+$("sesli-yanit").addEventListener("change", (e) => {
+  sesliYanit.acik = e.target.checked;
+  localStorage.setItem("sesliYanit", sesliYanit.acik ? "acik" : "kapali");
+  if (!sesliYanit.acik) speechSynthesis.cancel();
+  else seslendir("Sesli yanıt açık.");
+});
 
 // ------------------------------------------- uçtan uca gecikme (sesli komut)
 // Konuşmanın bitişinden aracın yeni moda / hedefe geçtiğinin telemetride görülmesine kadar.
@@ -447,6 +498,8 @@ const SEVIYE_ADLARI = { bilgi: "Bilgi", uyari: "Uyarı", kritik: "KRİTİK" };
 
 function uyariGoster(u) {
   konsolaYaz(`uyari-${u.seviye}`, `${SEVIYE_ADLARI[u.seviye] || u.seviye} (${u.kod}):`, u.mesaj);
+  // Kritik uyarı o an okunan her şeyi keser ve hemen okunur.
+  seslendir(u.seviye === "kritik" ? `Kritik uyarı. ${u.mesaj}` : u.mesaj, u.seviye === "kritik");
 }
 
 async function haritayiYenile() {
