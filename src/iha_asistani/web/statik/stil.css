@@ -477,3 +477,26 @@ main { grid-template-columns: minmax(0, 1fr) 310px; gap: 8px; }
 
 /* Yardım kutusu ekranda sabit kalsın (.cam position: relative onu ezmesin) */
 .yardim-kutusu.cam { position: fixed; }
+
+
+/* Sol alt görsel: örnek tasarımdaki gibi; yazı görselin alt kısmının üstünde */
+.sol-alt { position: relative; width: 100%; }
+.sol-alt .manzara {
+  display: block; width: 100%; height: auto; border-radius: 0 0 14px 14px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 100%);
+          mask-image: linear-gradient(180deg, transparent 0%, #000 22%, #000 100%);
+}
+.sol-alt p {
+  position: absolute; left: 0; right: 0; bottom: 6px; margin: 0;
+  font-size: 10px; font-style: italic; line-height: 1.35; color: #e6f1fa;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+@media (max-height: 820px) { .sol-alt .manzara { height: auto; } }
+
+/* Sol menü görsel için biraz geniş; görsel daha uzun, yazı ağaçların üstünde (örnekteki gibi) */
+.iskelet { grid-template-columns: 88px minmax(0, 1fr); }
+.menu-oge { width: 74px; }
+.sol-alt { margin-left: -6px; margin-right: -6px; width: calc(100% + 12px); }
+.sol-alt .manzara { aspect-ratio: 104 / 150; object-fit: cover; object-position: 50% 30%; }
+.sol-alt p { bottom: 8px; font-size: 10.5px; }
+@media (max-width: 900px) { .iskelet { grid-template-columns: 1fr; } .menu-oge { width: auto; } }
