@@ -116,7 +116,7 @@ Her kural numaralı, her biri için birim testi yazılacak. Mesajlar Türkçe ve
 | G2 | Hedef evden belirlenen yarıçapın dışında olamaz | "Hedef evden 640 m uzakta, sınır 500 m." |
 | G3 | Hedef yasak bölgenin içinde olamaz | "Hedef havaalanı yasak bölgesinin içinde." |
 | G4 | Rota yasak bölgeden geçemez (gerekirse dolaşan rota önerilir) | "Rota askeri bölgeden geçiyor; doğusundan dolaşan rota öneriyorum." |
-| G5 | Pil, hedefe gidip eve dönmeye yetmeli (mesafe + rüzgâr hesabı) | "Gidip dönmek için %22 gerekli, mevcut %18." |
+| G5 | Pil, hedefe gidip eve dönmeye yetmeli (mesafe + rüzgâr hesabı) | "Pil yetmiyor: Bu hedefe gidip eve dönmek için %22 pil gerekiyor (bunun %20'si güvenlik payı), şu an %18 var." |
 | G6 | Kalkış için en az pil ve uygun hava | "Rüzgâr 30 kt, kalkış sınırı 25 kt." |
 | G7 | Görüş mesafesi ve yağış sınırları | "Görüş 600 m, en az 1000 m gerekli." |
 | G8 | Uçuş durumu tutarlı olmalı (havadayken kalk, yerdeyken in olmaz) | "Araç zaten havada." |

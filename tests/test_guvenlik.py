@@ -185,13 +185,15 @@ def test_g5_yetmeyen_pili_yakalar(katman):
     # 100 m git + 100 m dön = 200 m -> %2, yedek %20 -> %22 gerekli.
     karar = katman.denetle(Git(hedef=Nokta(x=0, y=100)), havada(pil_yuzde=18))
     assert karar.kodlar == ("G5",)
-    assert karar.mesaj == "Gidip dönmek için %22 gerekli (%20 yedek dahil), mevcut %18."
+    assert karar.mesaj == ("Pil yetmiyor: Bu hedefe gidip eve dönmek için %22 pil gerekiyor "
+                           "(bunun %20'si güvenlik payı), şu an %18 var.")
+    assert karar.alternatif == "Daha yakın bir hedef seçin ya da eve dönün."
 
 
 def test_g5_su_anki_konumdan_hesaplar(katman):
     # Araç 400 m doğuda; 400 m batıya (x=-0) değil, x=-400'e gidecek: 800 + 400 = 1200 m -> %12 + %20.
     karar = katman.denetle(Git(hedef=Nokta(x=-400, y=0)), havada(x_m=400, pil_yuzde=30))
-    assert karar.kodlar == ("G5",) and "%32 gerekli" in karar.mesaj
+    assert karar.kodlar == ("G5",) and "%32 pil gerekiyor" in karar.mesaj
 
 
 def test_g5_yeten_pile_yanlis_alarm_vermez(katman):
@@ -405,3 +407,9 @@ def test_g4_dolasan_rota_pile_bakar():
     assert katman.dolasan_rota(Nokta(x=0, y=0), hedef, bolge, pil_yuzde=26.1) is None
     karar = katman.denetle(Git(hedef=hedef), havada(pil_yuzde=26.1))
     assert "G4" in karar.kodlar and "bulunamadı" in karar.mesaj
+
+
+@pytest.mark.parametrize("sayi, ek", [(20, "si"), (30, "u"), (25, "i"), (10, "u"), (15, "i"), (40, "ı"), (100, "ü")])
+def test_yuzde_iyelik_eki(sayi, ek):
+    from iha_asistani.guvenlik.kurallar import _iyelik_eki
+    assert _iyelik_eki(sayi) == ek

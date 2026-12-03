@@ -185,6 +185,20 @@ def _m(sayi: float) -> str:
     return f"{sayi:.0f}" if float(sayi).is_integer() else f"{sayi:.1f}"
 
 
+def _iyelik_eki(sayi: float) -> str:
+    """Sayıya gelen 3. tekil iyelik eki: 20 -> "si" (%20'si), 30 -> "u" (%30'u), 25 -> "i" (%25'i)."""
+    n = abs(int(round(sayi)))
+    birler = {1: "i", 2: "si", 3: "ü", 4: "ü", 5: "i", 6: "sı", 7: "si", 8: "i", 9: "u"}
+    onlar = {1: "u", 2: "si", 3: "u", 4: "ı", 5: "si", 6: "ı", 7: "i", 8: "i", 9: "ı"}
+    if n == 0:
+        return "ı"
+    if n % 10:
+        return birler[n % 10]
+    if n % 100:
+        return onlar[(n // 10) % 10]
+    return "ü" if n % 1000 else "i"   # yüz -> yüzü, bin -> bini
+
+
 def _gecerli_sayi(deger: float) -> bool:
     return math.isfinite(deger)
 
@@ -486,14 +500,15 @@ class GuvenlikKatmani:
                 "G5",
                 f"Rüzgâr {_m(self.baglam.hava.ruzgar_kt)} kt; araç bu rüzgâra karşı ilerleyemeyebilir, "
                 "gidip dönmek garanti değil.",
-                "Eve dönülmesi ya da inilmesi önerilir.",
+                "Eve dönün ya da inin.",
             )
-        ruzgar_notu = "" if self.ruzgar_carpani() == 1 else ", rüzgâr dahil"
+        yedek = self.ayarlar.yedek_pil_yuzde
+        ruzgar_notu = "" if self.ruzgar_carpani() == 1 else "; rüzgâr hesaba katıldı"
         return Ihlal(
             "G5",
-            f"Gidip dönmek için %{gerekli:.0f} gerekli (%{_m(self.ayarlar.yedek_pil_yuzde)} yedek dahil"
-            f"{ruzgar_notu}), mevcut %{pil_yuzde:.0f}.",
-            "Daha yakın bir hedef seçilebilir ya da eve dönülebilir.",
+            f"Pil yetmiyor: Bu hedefe gidip eve dönmek için %{gerekli:.0f} pil gerekiyor "
+            f"(bunun %{_m(yedek)}'{_iyelik_eki(yedek)} güvenlik payı{ruzgar_notu}), şu an %{pil_yuzde:.0f} var.",
+            "Daha yakın bir hedef seçin ya da eve dönün.",
         )
 
     def g6_kalkis(self, arac: AracDurumu) -> list[Ihlal | None]:

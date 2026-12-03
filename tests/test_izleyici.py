@@ -82,7 +82,7 @@ def test_g5_ruzgari_hesaba_katar():
     sim, _, _ = kur()
     sim.pil_ayarla(22)  # rüzgârsız %22 yeterdi
     karar = katman.denetle(Git(hedef=Nokta(x=0, y=100)), sim.durum)
-    assert karar.kodlar == ("G5",) and "rüzgâr dahil" in karar.mesaj
+    assert karar.kodlar == ("G5",) and "rüzgâr hesaba katıldı" in karar.mesaj
 
 
 def test_g5_cok_guclu_ruzgarda_ilerlenemez():
