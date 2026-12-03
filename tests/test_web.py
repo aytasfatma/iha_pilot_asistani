@@ -389,7 +389,8 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-ruzgar", "t-uzaklik", "t-konum",
                 "t-gorev", "t-hava", "t-gorus", "sistem-durumu", "s-hava", "s-ruzgar", "s-gorus", "s-yagis",
                 "s-arac", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
-                "yardim-kutusu"):
+                "yardim-kutusu", "zil", "zil-sayi", "irtifa-cizgi", "ruzgar-ok", "t-hedef-irtifa",
+                "t-hedef-uzaklik"):
         assert f'id="{oge}"' in sayfa, oge
     for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs", "Görevler", "Ayarlar"):
         assert sahte not in sayfa, sahte

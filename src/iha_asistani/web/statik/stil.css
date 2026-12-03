@@ -553,3 +553,46 @@ main { grid-template-columns: minmax(0, 1fr) 310px; gap: 8px; }
   .sol-menu, .icerik { overflow: visible; }
   .harita-kutu { position: relative; height: 360px; }
 }
+
+
+/* ===================== Örnekteki ayrıntılar: zil, irtifa çizgisi, rüzgâr oku, etiket simgeleri ===================== */
+.zil {
+  position: relative; display: grid; place-items: center; width: 40px; height: 40px; padding: 0;
+  border-radius: 50%; color: var(--yazi); background: rgba(5, 14, 26, 0.85);
+}
+.zil-sayi {
+  position: absolute; top: -3px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px;
+  border-radius: 9px; background: var(--kirmizi); color: #fff; font-size: 11px; font-weight: 700;
+  line-height: 18px; text-align: center; box-shadow: 0 0 8px rgba(248, 113, 113, 0.8);
+}
+.mini-cizgi { width: 58px; height: 24px; margin-left: auto; flex: none; overflow: visible; }
+.mini-cizgi polyline { fill: none; stroke: var(--yesil); stroke-width: 1.8; filter: drop-shadow(0 0 3px rgba(52, 211, 153, 0.8)); }
+.yon-oku { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--neon); }
+.yon-oku svg { fill: rgba(34, 211, 238, 0.35); transition: transform 0.4s; }
+.yon-oku small { color: var(--soluk); font-size: 11px; }
+.harita-etiket.yer .igne { color: #a78bfa; font-size: 8px; margin-right: 5px; vertical-align: 1px; }
+.harita-etiket.yasak, .harita-etiket.kalabalik { border-radius: 8px; padding: 3px 9px; }
+.harita-etiket.yasak { box-shadow: 0 0 10px rgba(248, 113, 113, 0.45); }
+.telemetri .kart b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.telemetri .kart.genis b { white-space: normal; }
+
+/* Sohbet her zaman görünsün: sağ panel sığmazsa KENDİ içinde kayar, sohbet en az 210 px kalır */
+.yan { overflow: hidden; }
+.yan > .panel { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.yan > .panel[open] > .panel-ic { overflow-y: auto; min-height: 0; }
+.yan > .sohbet { flex: 1 0 210px; min-height: 210px; }
+@media (max-width: 900px) {
+  .yan { overflow: visible; }
+  .yan > .panel[open] > .panel-ic { overflow: visible; }
+}
+
+/* Kısa ekranda kontrol düğmeleri ve sohbet birlikte sığsın */
+.yan > .sohbet { flex-basis: 180px; min-height: 180px; }
+.telemetri .kart.genis b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.telemetri .kart { padding: 4px 8px; }
+.telemetri .kart small { line-height: 1.2; }
+@media (max-height: 820px) {
+  .panel > summary { padding: 6px 12px; }
+  .panel-ic { gap: 6px; padding-top: 6px; }
+  .dugmeler button { padding: 5px 4px; }
+}

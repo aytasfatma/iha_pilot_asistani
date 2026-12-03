@@ -106,7 +106,7 @@
       const kalabalik = b.tur === "kalabalik", renk = kalabalik ? "#fb923c" : "#f87171";
       const p = L.polygon(b.koseler.map(([x, y]) => kuresele(x, y)), {
         color: renk, weight: 2.5, fillColor: renk, fillOpacity: 0.45,
-      }).addTo(katman).bindTooltip(b.ad, { permanent: true, direction: "center",
+      }).addTo(katman).bindTooltip(`${kalabalik ? "👥" : "⚠"} ${b.ad}`, { permanent: true, direction: "center",
         className: "harita-etiket " + (kalabalik ? "kalabalik" : "yasak") });
       // Tıklayınca bölgenin kaynağı görünür (örnek mi, gerçek mi). Tıklama haritaya da geçer
       // (Leaflet'te çizimlerin tıklaması haritaya kabarır), yani nokta seçimi yine çalışır.
@@ -117,7 +117,7 @@
     }
     for (const [ad, [x, y]] of Object.entries(H.noktalar)) {
       L.circleMarker(kuresele(x, y), { radius: 5, color: "#b392f0", fillColor: "#b392f0", fillOpacity: 1, weight: 1 })
-        .addTo(katman).bindTooltip(ad, { permanent: true, direction: "right", className: "harita-etiket" });
+        .addTo(katman).bindTooltip(`<span class="igne">⬤</span>${ad}`, { permanent: true, direction: "right", className: "harita-etiket yer" });
     }
     L.marker(kuresele(0, 0), {
       icon: L.divIcon({ className: "harita-ev", html: "H", iconSize: [16, 16] }),

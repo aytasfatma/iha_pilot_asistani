@@ -18,6 +18,8 @@ const durum = {
   yerHizi: null,      // m/s, ardışık telemetri konumlarından hesaplanır (sunucu hız göndermez)
   oncekiKonum: null,  // [x, y, zaman_s]
   sonUyari: null,     // { seviye, mesaj, zaman_s } — sistem durumu şeridi için
+  okunmamisUyari: 0,  // başlıktaki zil
+  irtifaGecmisi: [],  // [zaman_s, irtifa] son 60 sn — uçuş durumu kartındaki çizgi
   sunucuBagli: false,
 };
 
@@ -179,6 +181,10 @@ function telemetriGoster(t) {
   $("t-mod").textContent = MOD_ADLARI[t.mod] || t.mod;
   $("t-irtifa").textContent = `${t.irtifa_m.toFixed(1)} m`;
   yerHiziGuncelle(t);
+  irtifaCizgisi(t);
+  $("t-hedef-irtifa").textContent = t.hedef_irtifa_m == null ? "—" : `${t.hedef_irtifa_m.toFixed(0)} m`;
+  $("t-hedef-uzaklik").textContent = t.hedef
+    ? `${Math.hypot(t.hedef[0] - t.x_m, t.hedef[1] - t.y_m).toFixed(0)} m` : "—";
   $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
   const pil = $("t-pil");
   const pilRenk = t.pil_yuzde < 25 ? "var(--kirmizi)" : t.pil_yuzde < 40 ? "var(--sari)" : "";
@@ -194,7 +200,13 @@ function telemetriGoster(t) {
   if (t.hava) {
     const h = t.hava;
     const yon = YON_ADLARI[h.ruzgar_yonu_derece] || `${h.ruzgar_yonu_derece}°`;
-    $("t-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + yon : ""}`;
+    $("t-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
+    // Ok rüzgârın ESTİĞİ yönü gösterir (geldiği yönün tersi); harf geldiği yön: K, D, G, B.
+    const ok = $("ruzgar-ok");
+    ok.style.transform = `rotate(${(h.ruzgar_yonu_derece + 180) % 360}deg)`;
+    ok.parentElement.style.visibility = h.ruzgar_kt > 0 ? "visible" : "hidden";
+    $("ruzgar-harf").textContent = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][Math.round(h.ruzgar_yonu_derece / 45) % 8];
+    ok.parentElement.title = `Rüzgâr ${yon} esiyor`;
     const gorus = `${(h.gorus_m / 1000).toFixed(1)} km`;
     $("t-gorus").textContent = gorus;
     $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
@@ -209,6 +221,26 @@ function telemetriGoster(t) {
   sistemDurumuGoster();
   ciz();
 }
+
+// Uçuş durumu kartındaki küçük çizgi: son 60 sn irtifa (0–120 m ölçeğinde).
+function irtifaCizgisi(t) {
+  const g = durum.irtifaGecmisi, son = g[g.length - 1];
+  if (!son || t.zaman_s - son[0] >= 1) g.push([t.zaman_s, t.irtifa_m]);
+  while (g.length && t.zaman_s - g[0][0] > 60) g.shift();
+  const nokta = g.map(([z, i]) => `${(60 - (t.zaman_s - z)).toFixed(1)},${(22 - Math.min(i, 120) / 120 * 20).toFixed(1)}`);
+  $("irtifa-cizgi").querySelector("polyline").setAttribute("points", nokta.join(" "));
+}
+
+// Başlıktaki zil: okunmamış uyarı sayısı (S1–S5, bilgi düzeyi hariç).
+function zilGoster() {
+  const n = durum.okunmamisUyari, e = $("zil-sayi");
+  e.hidden = n === 0; e.textContent = n > 9 ? "9+" : String(n);
+}
+$("zil").addEventListener("click", () => {
+  durum.okunmamisUyari = 0; zilGoster();
+  $("konsol").scrollTop = $("konsol").scrollHeight;
+  $("komut-metni").focus();
+});
 
 // Yer hızı: sunucu hız göndermez; ardışık iki telemetrinin konum farkı / zaman farkı (yumuşatılmış).
 function yerHiziGuncelle(t) {
@@ -571,7 +603,7 @@ const SEVIYE_ADLARI = { bilgi: "Bilgi", uyari: "Uyarı", kritik: "KRİTİK" };
 
 function uyariGoster(u) {
   konsolaYaz(`uyari-${u.seviye}`, `${SEVIYE_ADLARI[u.seviye] || u.seviye} (${u.kod}):`, u.mesaj);
-  if (u.seviye !== "bilgi") durum.sonUyari = u;
+  if (u.seviye !== "bilgi") { durum.sonUyari = u; durum.okunmamisUyari += 1; zilGoster(); }
   // Kritik uyarı o an okunan her şeyi keser ve hemen okunur.
   seslendir(u.seviye === "kritik" ? `Kritik uyarı. ${u.mesaj}` : u.mesaj, u.seviye === "kritik");
 }
