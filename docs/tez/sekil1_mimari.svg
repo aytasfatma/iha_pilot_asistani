@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 650" width="1380" height="1300" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="ok" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#33475b"/>
+    </marker>
+    <marker id="okk" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a5a00"/>
+    </marker>
+    <style>
+      .k { fill: #ffffff; stroke: #33475b; stroke-width: 1.3; }
+      .k1 { fill: #e3eef8; stroke: #1f5f99; stroke-width: 1.8; }
+      .k2 { fill: #fbecd6; stroke: #a8690a; stroke-width: 1.8; }
+      .dis { fill: #f4f6f8; stroke: #8796a5; stroke-width: 1.1; stroke-dasharray: 4 3; }
+      .b { font-size: 13px; font-weight: 600; fill: #1a2633; }
+      .a { font-size: 10.5px; fill: #3c4b59; }
+      .e { font-size: 10px; fill: #33475b; font-style: italic; }
+      .c { stroke: #33475b; stroke-width: 1.4; fill: none; marker-end: url(#ok); }
+      .cr { stroke: #8a5a00; stroke-width: 1.3; fill: none; stroke-dasharray: 5 3; marker-end: url(#okk); }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="690" height="650" fill="#ffffff"/>
+
+  <!-- Lejant -->
+  <rect x="380" y="18" width="16" height="12" class="k1"/>
+  <text x="402" y="28" class="a">Katman 1: uygulama içi güvenlik</text>
+  <rect x="380" y="38" width="16" height="12" class="k2"/>
+  <text x="402" y="48" class="a">Katman 2: otopilot içi güvenlik</text>
+
+  <!-- Sol sütun: komutun yolu -->
+  <rect x="40" y="18" width="240" height="40" rx="20" class="dis"/>
+  <text x="160" y="43" class="b" text-anchor="middle">Pilot (yazı / ses)</text>
+
+  <rect x="40" y="88" width="240" height="48" rx="6" class="k"/>
+  <text x="52" y="108" class="b">1  Ses → yazı</text>
+  <text x="52" y="125" class="a">tarayıcının Türkçe konuşma tanıması</text>
+
+  <rect x="40" y="166" width="240" height="62" rx="6" class="k"/>
+  <text x="52" y="186" class="b">2  Komut anlama</text>
+  <text x="52" y="203" class="a">dil modeli → tek, kalıplı komut</text>
+  <text x="52" y="218" class="a">uydurma denetimi · acil komutta hızlı yol</text>
+
+  <rect x="40" y="258" width="240" height="56" rx="6" class="k1"/>
+  <text x="52" y="278" class="b">3  Güvenlik katmanı (G1–G10)</text>
+  <text x="52" y="296" class="a">izin ya da ret + Türkçe gerekçe + öneri</text>
+
+  <rect x="40" y="344" width="240" height="48" rx="6" class="k"/>
+  <text x="52" y="364" class="b">4  Uçuş yöneticisi</text>
+  <text x="52" y="381" class="a">aktif / bekleyen görev · dur, devam, iptal</text>
+
+  <rect x="40" y="422" width="240" height="48" rx="6" class="k"/>
+  <text x="52" y="442" class="b">5  Araç katmanı</text>
+  <text x="52" y="459" class="a">aynı komutlar, iki ortam</text>
+
+  <rect x="40" y="500" width="240" height="44" rx="6" class="k"/>
+  <text x="160" y="521" class="b" text-anchor="middle">Basit simülatör</text>
+  <text x="160" y="536" class="a" text-anchor="middle">(Python, hızlı deneyler)</text>
+
+  <!-- Sol sütun okları -->
+  <path class="c" d="M160,58 L160,86"/>
+  <path class="c" d="M160,136 L160,164"/>
+  <path class="c" d="M160,228 L160,256"/>
+  <path class="c" d="M160,314 L160,342"/>
+  <path class="c" d="M160,392 L160,420"/>
+  <path class="c" d="M160,470 L160,498"/>
+
+  <!-- Ret geri bildirimi -->
+  <path class="cr" d="M40,286 L18,286 L18,38 L38,38"/>
+  <text x="14" y="168" class="e" transform="rotate(-90 14 168)" text-anchor="middle">ret: gerekçe + öneri</text>
+
+  <!-- Sağ sütun -->
+  <rect x="380" y="150" width="270" height="58" rx="6" class="k"/>
+  <text x="392" y="170" class="b">Güvenlik bağlamı</text>
+  <text x="392" y="187" class="a">yasak bölgeler / NOTAM · kalabalık alanlar</text>
+  <text x="392" y="201" class="a">hava · güvenli iniş noktaları</text>
+
+  <rect x="380" y="244" width="270" height="70" rx="6" class="k1"/>
+  <text x="392" y="264" class="b">7  Sürekli izleyici (S1–S5)</text>
+  <text x="392" y="281" class="a">saniyede 5 kez: pil, hava, yeni NOTAM, bağlantı</text>
+  <text x="392" y="297" class="a">gerekirse kendisi: eve dön · in · dur · bölgeden çık</text>
+
+  <rect x="380" y="356" width="270" height="58" rx="6" class="k2"/>
+  <text x="392" y="376" class="b">6  Otopilot güvenlik senkronu</text>
+  <text x="392" y="393" class="a">kuralları otopilota yazar ve geri okuyup doğrular</text>
+  <text x="392" y="407" class="a">O1 çit · O2 iniş noktaları · O3 bağlantı failsafe</text>
+
+  <rect x="380" y="456" width="270" height="88" rx="6" class="k2"/>
+  <text x="392" y="477" class="b">ArduPilot (SITL)</text>
+  <text x="392" y="495" class="a">gerçek otopilot yazılımı, ArduCopter 4.5.7</text>
+  <text x="392" y="512" class="a">çit (geofence): yasak bölge, 120 m, 500 m</text>
+  <text x="392" y="527" class="a">toplanma noktaları · bağlantı koparsa iniş</text>
+
+  <!-- Sağ sütun bağlantıları -->
+  <path class="c" d="M380,179 L330,179 L330,282 L282,282"/>
+  <text x="374" y="173" class="e" text-anchor="end">kurallar okur</text>
+  <path class="c" d="M515,208 L515,242"/>
+  <path class="c" d="M515,314 L515,354"/>
+  <text x="522" y="338" class="e">yeni NOTAM: çit güncellenir</text>
+  <path class="c" d="M515,414 L515,454"/>
+
+  <!-- İzleyicinin otomatik komutu -->
+  <path class="c" d="M380,300 L305,300 L305,368 L282,368"/>
+  <text x="298" y="334" class="e" transform="rotate(-90 298 334)" text-anchor="middle">otomatik</text>
+
+  <!-- MAVLink -->
+  <path class="c" d="M280,446 L340,446 L340,500 L378,500"/>
+  <text x="300" y="439" class="e">MAVLink</text>
+
+  <!-- Telemetri -->
+  <path class="c" d="M650,500 L672,500 L672,279 L652,279"/>
+  <text x="680" y="390" class="e" transform="rotate(90 680 390)" text-anchor="middle">telemetri</text>
+
+  <!-- Alt satır -->
+  <rect x="40" y="580" width="240" height="50" rx="6" class="k"/>
+  <text x="52" y="600" class="b">8  Pilot ekranı (web)</text>
+  <text x="52" y="617" class="a">harita · konsol · mikrofon · deney paneli</text>
+
+  <rect x="380" y="580" width="270" height="50" rx="6" class="k"/>
+  <text x="392" y="600" class="b">9  Kayıt</text>
+  <text x="392" y="617" class="a">her komut, karar, uyarı (JSONL) → uçuş raporu</text>
+</svg>

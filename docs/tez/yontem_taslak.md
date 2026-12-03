@@ -37,10 +37,8 @@ ayar), uçuştan önce çok adımlı görev planı, kamera ve nesne tespiti.
 
 Sistem dokuz parçadan oluşmaktadır (Şekil 1).
 
-**[ŞEKİL 1]** Sistem mimarisi: Pilot → [1] ses→yazı → [2] komut anlama → [3] güvenlik katmanı
-→ [4] uçuş yöneticisi → [5] araç katmanı (basit simülatör ya da ArduPilot) → [6] otopilot
-güvenlik senkronu; yanında [7] sürekli izleyici, [8] arayüz, [9] kayıt. (Kaynak: `TASARIM.md`
-Bölüm 4.)
+**Şekil 1.** Sistem mimarisi (`docs/tez/sekil1_mimari.svg`, baskı için `sekil1_mimari.png`). Mavi kutular
+uygulama içindeki güvenlik katmanını, turuncu kutular otopilot içindeki güvenlik katmanını gösterir.
 
 **Tablo 1.** Sistemin parçaları
 
