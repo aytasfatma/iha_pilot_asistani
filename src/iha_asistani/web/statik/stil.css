@@ -67,7 +67,7 @@ svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round
 .sol-alt p { margin: 4px 0 0; font-size: 11px; font-style: italic; line-height: 1.35; }
 
 /* ================================================================ İÇERİK */
-.icerik { display: flex; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
+.icerik { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
 
 .ust { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
 .baslik h1 { font-size: 22px; margin: 0; font-weight: 650; letter-spacing: 0.2px; }
@@ -91,12 +91,12 @@ h2 svg { color: var(--neon); }
 /* ----------------------------------------------------------- üst bilgi kartları */
 .ozet-kartlar { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .ozet-kart {
-  display: flex; align-items: center; gap: 12px; padding: 12px 14px; min-width: 0;
+  display: flex; align-items: center; gap: 12px; padding: 8px 14px; min-width: 0;
   background: var(--panel); border: 1px solid var(--kenar); border-radius: 16px; box-shadow: var(--parilti);
 }
 .ozet-kart.vurgulu, .pil-kart { border-color: rgba(52, 211, 153, 0.5); box-shadow: 0 0 18px rgba(52, 211, 153, 0.18); }
 .ozet-kart small { display: block; color: var(--soluk); font-size: 12px; }
-.ozet-kart b { font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ozet-kart b { font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .yesil-yazi { color: var(--yesil); }
 .simge { width: 30px; height: 30px; flex: none; color: var(--neon); filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.55)); }
 .pil-kart .simge, .vurgulu .simge { color: var(--yesil); filter: drop-shadow(0 0 4px rgba(52, 211, 153, 0.55)); }
@@ -106,9 +106,9 @@ h2 svg { color: var(--neon); }
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.7); transition: width 0.4s; }
 
 /* ----------------------------------------------------------------- ana alan */
-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 12px; min-height: 0; }
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 10px; min-height: 0; }
 
-.harita-alani { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 8px; }
+.harita-alani { display: flex; flex-direction: column; gap: 6px; min-height: 0; padding: 6px; }
 .harita-kutu { position: relative; flex: 1; min-height: 0; display: flex; }
 #harita {
   flex: 1; width: 100%; min-height: 0;
@@ -117,12 +117,11 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap:
 }
 .gercek-harita { flex: 1; min-height: 0; border-radius: 12px; }
 
+/* Renk açıklaması haritanın ALTINDA (haritayı kapatmasın) */
 .lejant {
-  position: absolute; left: 12px; bottom: 34px; z-index: 500;
-  display: flex; flex-wrap: wrap; gap: 4px 14px; max-width: calc(100% - 90px);
-  padding: 7px 12px; font-size: 12px; color: var(--yazi);
+  display: flex; flex-wrap: wrap; gap: 4px 14px; min-width: 0;
+  padding: 5px 12px; font-size: 12px; color: var(--yazi);
   background: var(--panel-koyu); border: 1px solid var(--kenar); border-radius: 12px;
-  pointer-events: none;
 }
 .lejant i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; vertical-align: -1px; }
 .l-ev { background: var(--yesil); box-shadow: 0 0 6px var(--yesil); }
@@ -133,11 +132,13 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap:
 .l-arac { background: var(--mavi); box-shadow: 0 0 6px var(--mavi); }
 .l-inis { border: 2px solid var(--yesil); }
 
-.harita-alt { display: flex; justify-content: space-between; align-items: center; gap: 8px;
-  font-size: 12.5px; color: var(--soluk); flex-wrap: wrap; }
+.harita-alt { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.harita-bilgi { display: flex; gap: 14px; align-items: baseline; font-size: 12px; color: var(--soluk); min-width: 0; padding: 0 4px; }
+.harita-bilgi #fare-konum { flex: none; }
 .harita-dugmeleri { display: flex; gap: 6px; }
 .ev-notu { margin: 0; font-size: 12px; color: var(--sari); }
-.hava-sahasi-notu { margin: 0; font-size: 11.5px; color: var(--soluk); }
+.hava-sahasi-notu { margin: 0; font-size: 11.5px; color: var(--soluk); min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* -------------------------------------------------------------- sağ sütun */
 .yan { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow-y: auto; }
@@ -257,13 +258,13 @@ button.ses.dinliyor {
 /* --------------------------------------------------------- sistem durumu şeridi */
 .sistem-durumu {
   display: grid; grid-template-columns: minmax(230px, 1fr) 2.4fr minmax(200px, 1fr); gap: 16px; align-items: center;
-  padding: 10px 18px;
+  padding: 7px 18px;
 }
 .s-ana { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .s-ana b { font-size: 15px; }
 .s-ana small { display: block; font-size: 12px; color: var(--soluk); }
 .s-isik {
-  width: 46px; height: 46px; border-radius: 50%; flex: none; display: grid; place-items: center;
+  width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center;
   color: var(--soluk); border: 2px solid currentColor;
 }
 .s-isik svg { stroke-width: 2.4; }
@@ -331,7 +332,7 @@ button.ses.dinliyor {
 /* ------------------------------------------------------ dar ekranlar */
 @media (max-width: 1280px) {
   .ozet-kartlar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  main { grid-template-columns: minmax(0, 1fr) 360px; }
+  main { grid-template-columns: minmax(0, 1fr) 340px; }
   .s-hava { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
@@ -347,10 +348,9 @@ button.ses.dinliyor {
   .simge { width: 24px; height: 24px; }
   main { grid-template-columns: 1fr; }
   .yan { overflow: visible; }
-  /* Dar ekranda atıf yazısı uzun ve birkaç satır; renk açıklaması haritanın altına iner. */
-  .harita-kutu { flex: none; height: auto; flex-direction: column; gap: 6px; }
-  #harita, .gercek-harita { flex: none; height: 340px; }
-  .lejant { position: static; max-width: none; }
+  .harita-kutu { flex: none; height: 360px; }
+  .harita-bilgi { flex-direction: column; gap: 2px; }
+  .hava-sahasi-notu { white-space: normal; }
   .sistem-durumu { grid-template-columns: 1fr; }
   .s-hava { border: none; padding: 0; }
   .s-saat { justify-content: flex-start; text-align: left; }

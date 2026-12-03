@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=4">
+  <link rel="stylesheet" href="/statik/stil.css?v=5">
 </head>
 <body>
 <div class="iskelet">
@@ -99,6 +99,9 @@
         <div class="harita-kutu">
           <canvas id="harita" aria-label="2D harita"></canvas>
           <div id="gercek-harita" class="gercek-harita" aria-label="Gerçek harita" hidden></div>
+
+        </div>
+        <div class="harita-alt">
           <div class="lejant" aria-label="Harita açıklaması">
             <span><i class="l-ev"></i>Ev</span>
             <span><i class="l-sinir"></i>Uçuş alanı</span>
@@ -108,16 +111,16 @@
             <span><i class="l-inis"></i>Güvenli iniş</span>
             <span><i class="l-arac"></i>Araç</span>
           </div>
-        </div>
-        <div class="harita-alt">
-          <span id="fare-konum">Haritaya tıklayıp bir nokta seçin.</span>
           <span class="harita-dugmeleri">
             <button id="harita-turu" type="button" title="Gerçek harita (uydu ya da sokak, internet gerekir) ile basit harita arasında geç">Gerçek harita</button>
             <button id="secili-git" disabled>Seçili noktaya git</button>
           </span>
         </div>
+        <div class="harita-bilgi">
+          <span id="fare-konum">Haritaya tıklayıp bir nokta seçin.</span>
+          <span id="hava-sahasi-notu" class="hava-sahasi-notu" hidden></span>
+        </div>
         <p id="ev-notu" class="ev-notu" hidden></p>
-        <p id="hava-sahasi-notu" class="hava-sahasi-notu" hidden></p>
       </section>
 
       <aside class="yan">
@@ -264,7 +267,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=4"></script>
-  <script src="/statik/uygulama.js?v=4"></script>
+  <script src="/statik/gercek_harita.js?v=5"></script>
+  <script src="/statik/uygulama.js?v=5"></script>
 </body>
 </html>

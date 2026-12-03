@@ -729,6 +729,7 @@ window.addEventListener("resize", boyutla);
   if (durum.harita.hava_sahasi_notu) {
     $("hava-sahasi-notu").hidden = false;
     $("hava-sahasi-notu").textContent = durum.harita.hava_sahasi_notu;
+    $("hava-sahasi-notu").title = durum.harita.hava_sahasi_notu;   // tek satıra sığmazsa tamamı
   }
   boyutla();
   if (!window.gercekHarita.kullanilabilir()) {
