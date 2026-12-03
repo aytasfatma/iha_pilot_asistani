@@ -425,7 +425,8 @@ main { grid-template-columns: minmax(0, 1fr) 310px; gap: 8px; }
 
 /* Kısa ekranlar (ör. dizüstü, Windows yakınlaştırmalı): alt yazılar gizlenir */
 @media (max-height: 820px) {
-  .baslik small, .sol-alt, .harita-bilgi { display: none; }
+  .baslik small, .harita-bilgi { display: none; }
+  .sol-alt .manzara { height: 84px; }
   .ozet-kart small { font-size: 10.5px; }
 }
 @media (max-width: 1280px) {
@@ -437,3 +438,42 @@ main { grid-template-columns: minmax(0, 1fr) 310px; gap: 8px; }
   .menu-oge { width: auto; }
   .harita-bilgi { display: flex; }
 }
+
+
+/* ===================== Çizim ve parlama (örnek tasarımdaki gölgelendirme) ===================== */
+.sol-alt { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.sol-alt .manzara {
+  width: 100%; height: 105px; border-radius: 12px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 85%, transparent 100%);
+          mask-image: linear-gradient(180deg, transparent 0%, #000 30%, #000 85%, transparent 100%);
+}
+.sol-alt p { margin-top: 0; color: #cfe3f2; text-shadow: 0 0 8px rgba(34, 211, 238, 0.35); }
+
+/* Kartların kenarında parlayan mavi ışık çizgisi */
+.cam, .ozet-kart { position: relative; }
+.cam::before, .ozet-kart::before {
+  content: ""; position: absolute; pointer-events: none; z-index: 0;
+  left: 14px; right: 40%; bottom: -1px; height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.95) 35%, rgba(34, 211, 238, 0.9) 60%, transparent);
+  box-shadow: 0 0 10px 1px rgba(34, 211, 238, 0.65), 0 0 26px 3px rgba(56, 189, 248, 0.35);
+}
+.cam::after {
+  content: ""; position: absolute; pointer-events: none; z-index: 0;
+  right: 18%; left: 55%; top: -1px; height: 1.5px; border-radius: 2px;
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.7), transparent);
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.5);
+}
+.ozet-kart.vurgulu::before, .pil-kart::before {
+  background: linear-gradient(90deg, transparent, rgba(52, 211, 153, 0.95) 40%, transparent);
+  box-shadow: 0 0 10px 1px rgba(52, 211, 153, 0.6), 0 0 24px 3px rgba(52, 211, 153, 0.3);
+}
+/* Kart içeriği ışığın üstünde kalsın */
+.cam > *, .ozet-kart > * { position: relative; z-index: 1; }
+/* Kartların iç gölgesi: üstten hafif ışık, alttan koyuluk */
+.cam, .ozet-kart {
+  box-shadow: var(--parilti), inset 0 1px 0 rgba(255, 255, 255, 0.06), inset 0 -18px 30px -20px rgba(34, 211, 238, 0.18);
+}
+.harita-kutu { box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.25), 0 0 24px rgba(34, 211, 238, 0.12); border-radius: 12px; }
+
+/* Yardım kutusu ekranda sabit kalsın (.cam position: relative onu ezmesin) */
+.yardim-kutusu.cam { position: fixed; }
