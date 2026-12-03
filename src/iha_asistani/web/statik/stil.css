@@ -500,3 +500,44 @@ main { grid-template-columns: minmax(0, 1fr) 310px; gap: 8px; }
 .sol-alt .manzara { aspect-ratio: 104 / 150; object-fit: cover; object-position: 50% 30%; }
 .sol-alt p { bottom: 8px; font-size: 10.5px; }
 @media (max-width: 900px) { .iskelet { grid-template-columns: 1fr; } .menu-oge { width: auto; } }
+
+
+/* ===================== Üst şerit (örnekteki gibi): tam genişlik cam şerit + ışık dalgası ===================== */
+.iskelet { grid-template-rows: auto minmax(0, 1fr); row-gap: 8px; }
+.iskelet > .ust { grid-column: 1 / -1; }
+.ust.cam {
+  position: relative; overflow: hidden; display: flex; align-items: center; gap: 14px;
+  padding: 6px 18px 6px 10px; min-height: 58px; border-radius: 14px;
+  background: linear-gradient(90deg, rgba(6, 18, 32, 0.95), rgba(10, 30, 52, 0.85) 45%, rgba(6, 18, 32, 0.95));
+}
+.ust.cam > * { position: relative; z-index: 1; }
+.ust.cam::before, .ust.cam::after { display: none; }
+.isik-dalgasi { position: absolute !important; inset: 0; width: 100%; height: 100%; z-index: 0 !important; pointer-events: none; }
+.ust-logo { width: 74px; display: grid; place-items: center; filter: drop-shadow(0 0 8px rgba(34, 211, 238, 0.8)); }
+.ust-logo .pervane { fill: rgba(34, 211, 238, 0.3); stroke: #67e8f9; stroke-width: 1.3; }
+.ust-logo .kol { stroke: #e6f1fa; stroke-width: 2.2; }
+.ust-logo .govde { fill: #e6f1fa; stroke: #e6f1fa; }
+.ust-logo .kamera { fill: #0b2236; stroke: #22d3ee; stroke-width: 1.5; }
+.ust .baslik h1 { font-size: 20px; }
+.ust .baslik small { display: block; }
+.ust-orta { margin: 0 0 0 auto; padding-right: 6px; }
+.ust .rozet { background: rgba(5, 14, 26, 0.85); }
+.sol-menu { padding-top: 2px; }
+@media (max-height: 820px) { .ust .baslik small { display: block; } }
+@media (max-width: 900px) {
+  .iskelet { grid-template-rows: auto; }
+  .ust.cam { flex-wrap: wrap; }
+  .ust-orta { margin: 0; }
+}
+
+/* Telefon: görsel gizli, başlık şeridi alt alta */
+@media (max-width: 900px) {
+  .sol-alt { display: none !important; }
+  .ust.cam { flex-wrap: wrap; gap: 8px; padding: 8px 10px; }
+  .ust-logo { width: 54px; }
+  .ust-logo svg { width: 54px; height: 31px; }
+  .ust .baslik { flex: 1; min-width: 0; }
+  .ust .baslik h1 { font-size: 17px; }
+  .ust-orta { width: 100%; margin: 0; justify-content: flex-start; padding: 0; }
+  .ust .rozet { max-width: 100%; }
+}

@@ -7,22 +7,55 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=10">
+  <link rel="stylesheet" href="/statik/stil.css?v=13">
 </head>
 <body>
 <div class="iskelet">
+  <!-- ============================ ÜST ŞERİT ============================ -->
+  <header class="ust cam">
+    <!-- Arkadan geçen mavi ışık dalgası (süs) -->
+    <svg class="isik-dalgasi" viewBox="0 0 1000 70" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="dalga-renk" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#38bdf8" stop-opacity="0"/>
+          <stop offset="0.35" stop-color="#38bdf8" stop-opacity="0.9"/>
+          <stop offset="0.6" stop-color="#22d3ee" stop-opacity="1"/>
+          <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+        </linearGradient>
+        <linearGradient id="dalga-dolgu" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#0ea5e9" stop-opacity="0"/>
+          <stop offset="0.45" stop-color="#0ea5e9" stop-opacity="0.38"/>
+          <stop offset="1" stop-color="#0ea5e9" stop-opacity="0"/>
+        </linearGradient>
+        <filter id="dalga-bulanik" x="-10%" y="-200%" width="120%" height="500%"><feGaussianBlur stdDeviation="5"/></filter>
+      </defs>
+      <path d="M330 72 C 430 70, 470 10, 600 5 L 1000 2 L 1000 72 Z" fill="url(#dalga-dolgu)" stroke="none"/>
+      <path d="M330 71 C 430 69, 470 8, 600 4 S 820 1, 1000 1" fill="none" stroke="url(#dalga-renk)" stroke-width="16" filter="url(#dalga-bulanik)"/>
+      <path d="M330 71 C 430 69, 470 8, 600 4 S 820 1, 1000 1" fill="none" stroke="#bdf2ff" stroke-width="2.2" stroke-opacity="0.95"/>
+      <path d="M380 71 C 470 68, 510 26, 620 20 S 800 16, 960 16" fill="none" stroke="url(#dalga-renk)" stroke-width="1.2" opacity="0.6"/>
+    </svg>
+    <div class="ust-logo" aria-hidden="true">
+      <svg viewBox="0 0 80 46" width="74" height="42">
+        <ellipse cx="14" cy="8" rx="12" ry="3" class="pervane"/><ellipse cx="66" cy="8" rx="12" ry="3" class="pervane"/>
+        <path d="M14 11v3l14 6M66 11v3l-14 6" class="kol"/>
+        <rect x="27" y="16" width="26" height="12" rx="5" class="govde"/>
+        <path d="M32 28l-4 8M48 28l4 8M24 36h8M48 36h8" class="kol"/>
+        <circle cx="40" cy="31" r="3.2" class="kamera"/>
+      </svg>
+    </div>
+    <div class="baslik">
+      <h1>İHA Pilot Asistanı</h1>
+      <small>Türkçe konuşan, her komutu iki katmanda denetleyen yardımcı pilot</small>
+    </div>
+    <div class="ust-orta">
+      <span id="baglanti" class="rozet kotu">Bağlantı yok</span>
+      <span id="model" class="rozet bilgi-rozet"></span>
+    </div>
+  </header>
+
 
   <!-- ============================== SOL MENÜ ============================== -->
   <nav class="sol-menu" aria-label="Ana menü">
-    <div class="logo" aria-hidden="true">
-      <svg viewBox="0 0 64 40" width="56" height="35">
-        <ellipse cx="12" cy="7" rx="10" ry="2.5" class="pervane"/>
-        <ellipse cx="52" cy="7" rx="10" ry="2.5" class="pervane"/>
-        <path d="M12 9v5h40V9" class="kol"/>
-        <rect x="22" y="13" width="20" height="10" rx="4" class="govde"/>
-        <circle cx="32" cy="27" r="3" class="kamera"/>
-      </svg>
-    </div>
     <a class="menu-oge etkin" href="/" aria-current="page">
       <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></svg>
       <span>Harita</span>
@@ -49,16 +82,6 @@
   <!-- ============================== İÇERİK ============================== -->
   <div class="icerik">
 
-    <header class="ust">
-      <div class="baslik">
-        <h1>İHA Pilot Asistanı</h1>
-        <small>Türkçe konuşan, her komutu iki katmanda denetleyen yardımcı pilot</small>
-      </div>
-      <div class="ust-orta">
-        <span id="baglanti" class="rozet kotu">Bağlantı yok</span>
-        <span id="model" class="rozet bilgi-rozet"></span>
-      </div>
-    </header>
 
     <!-- Üst bilgi kartları: hepsi telemetriden gelir -->
     <section class="ozet-kartlar" aria-label="Uçuş özeti">
