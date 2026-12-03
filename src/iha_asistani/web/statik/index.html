@@ -7,12 +7,12 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css">
+  <link rel="stylesheet" href="/statik/stil.css?v=2">
 </head>
 <body>
   <header class="ust">
     <div class="marka">
-      <svg class="marka-simge" viewBox="0 0 40 28" aria-hidden="true">
+      <svg class="marka-simge" viewBox="0 0 40 28" width="40" height="28" aria-hidden="true">
         <rect x="15" y="11" width="10" height="6" rx="2" fill="currentColor"/>
         <path d="M4 8h10M26 8h10M9 8v4h22V8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
         <path d="M20 17v4M16 23h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
@@ -30,25 +30,25 @@
   <!-- Üst bilgi kartları: hepsi telemetriden gelir -->
   <section class="ozet-kartlar" aria-label="Uçuş özeti">
     <div class="ozet-kart">
-      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg>
+      <svg class="simge" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4" /></svg>
       <div><small>Uçuş durumu</small><b id="t-mod">—</b></div>
     </div>
     <div class="ozet-kart">
-      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20l6-10 4 6 3-4 5 8z" /></svg>
+      <svg class="simge" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 20l6-10 4 6 3-4 5 8z" /></svg>
       <div><small>İrtifa</small><b id="t-irtifa">—</b></div>
     </div>
     <div class="ozet-kart">
-      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-5" /></svg>
+      <svg class="simge" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-5" /></svg>
       <div><small title="Konum değişiminden hesaplanır">Yer hızı</small><b id="t-hiz">—</b></div>
     </div>
     <div class="ozet-kart pil-kart">
-      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/></svg>
+      <svg class="simge" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4"/></svg>
       <div class="pil-ic"><small>Pil</small><b id="t-pil">—</b>
         <span class="pil-cubuk" aria-hidden="true"><span id="pil-cubuk"></span></span>
       </div>
     </div>
     <div class="ozet-kart">
-      <svg class="simge" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3" /></svg>
+      <svg class="simge" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M3 9h11a3 3 0 1 0-3-3M3 15h15a3 3 0 1 1-3 3" /></svg>
       <div><small>Rüzgâr</small><b id="t-ruzgar">—</b></div>
     </div>
   </section>
@@ -171,7 +171,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js"></script>
-  <script src="/statik/uygulama.js"></script>
+  <script src="/statik/gercek_harita.js?v=2"></script>
+  <script src="/statik/uygulama.js?v=2"></script>
 </body>
 </html>

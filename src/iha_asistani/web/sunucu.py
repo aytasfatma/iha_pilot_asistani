@@ -462,6 +462,16 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     app.state.sunucu = sunucu
     app.mount("/statik", StaticFiles(directory=STATIK_KLASOR), name="statik")
 
+    @app.middleware("http")
+    async def onbellek_yok(istek, devam):
+        """Sayfa ve statik dosyalar her açılışta yeniden denetlensin (Cache-Control: no-cache).
+        Yoksa tarayıcı güncellenmiş sayfayı eski CSS/JS ile gösterebiliyor (3 Aralık'ta görüldü)."""
+        yanit = await devam(istek)
+        yol = istek.url.path
+        if yol == "/" or yol == "/rapor" or yol.startswith("/statik/"):
+            yanit.headers["Cache-Control"] = "no-cache"
+        return yanit
+
     @app.get("/", include_in_schema=False)
     def ana_sayfa() -> FileResponse:
         return FileResponse(STATIK_KLASOR / "index.html")

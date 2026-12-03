@@ -395,3 +395,10 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     assert "World_Imagery" in js and "Esri" in js and "OpenStreetMap" in js
     ujs = istemci.get("/statik/uygulama.js").text
     assert "yerHizi" in ujs and "pil-cubuk" in ujs
+
+
+def test_sayfa_ve_statik_dosyalar_onbellege_alinmaz(istemci_ve_sunucu):
+    """Güncellenen sayfa eski CSS ile görünmesin: tarayıcı her açılışta dosyaları yeniden denetlesin."""
+    istemci, _ = istemci_ve_sunucu
+    for adres in ("/", "/statik/stil.css", "/statik/uygulama.js"):
+        assert istemci.get(adres).headers.get("cache-control") == "no-cache", adres
