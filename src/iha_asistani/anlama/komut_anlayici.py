@@ -437,6 +437,14 @@ class KomutAnlayici:
             komut = duz_ciktiyi_komuta_cevir(veri, arac)
         except (json.JSONDecodeError, TypeError, CeviriHatasi):
             return AnlamaSonucu(None, ANLASILAMADI, self.model, sure, ham)
+        # Model hem pilota bir soru yazmış hem de başka bir eylem seçmişse ("şarj et" ->
+        # {"eylem": "dur", "soru": "Şarj etmek için nereye dönmeliyim?"}), asıl niyeti sormaktır:
+        # pilotun söylemediği bir eylem uygulanmaz, soru sorulur (soru her zaman güvenli taraf).
+        soru = veri.get("soru") if isinstance(veri, dict) else None
+        if isinstance(soru, str) and soru.strip() and not isinstance(komut, Netlestir):
+            return AnlamaSonucu(Netlestir(soru=soru.strip()), "Model soru sormak istedi; soru esas alındı.",
+                                self.model, sure, ham,
+                                kanit_notu=f"model hem soru hem '{komut.eylem}' eylemi yazdı; soru esas alındı")
         if arac.havada and isinstance(komut, Kalk):
             # Havadayken "40 metreye çık / kalk" o irtifaya yükselmek demektir (iki model de
             # geliştirme setinde bunu "kalk" sandı; kalk havadayken zaten anlamsızdır).

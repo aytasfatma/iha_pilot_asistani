@@ -19,6 +19,7 @@ from iha_asistani.komutlar import (
     EYLEMLER,
     Alcal,
     Dur,
+    EveDon,
     Git,
     Kalk,
     Netlestir,
@@ -220,3 +221,21 @@ def test_isindirma_ve_hazir_tutma():
 
 def test_ollama_kapaliysa_isindirma_sessizce_basarisiz():
     assert OllamaIstemcisi(adres="http://127.0.0.1:9", zaman_asimi_s=2).isit("qwen2.5:7b") is False
+
+
+# ------------------------------------------- model hem soru hem başka eylem yazarsa
+
+@pytest.mark.parametrize("arac", [HAVADA, YERDE])
+@pytest.mark.parametrize("kanit", [False, True])
+def test_soru_yazip_baska_eylem_secerse_soru_esas_alinir(arac, kanit):
+    """'şarj et' -> model {"eylem":"dur","soru":"Şarj etmek için nereye dönmeliyim?"} üretti (Qwen).
+    Pilot 'dur' demedi: araç durdurulmamalı, soru sorulmalı (soru sormak her zaman güvenli taraf)."""
+    yanit = {"eylem": "dur", "soru": "Şarj etmek için nereye dönmeliyim?"}
+    sonuc, _ = anla(yanit, metin="şarj et", arac=arac, kanit_denetimi=kanit)
+    assert sonuc.komut == Netlestir(soru="Şarj etmek için nereye dönmeliyim?")
+    assert sonuc.kanit_notu and "soru" in sonuc.kanit_notu
+
+
+def test_bos_soru_alani_eylemi_bozmaz():
+    sonuc, _ = anla({"eylem": "eve_don", "soru": "   "})
+    assert sonuc.komut == EveDon()

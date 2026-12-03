@@ -58,3 +58,18 @@ değildir. Hızlı yolun söz listesi geliştirme seti görülerek yazıldı. Bu
 acil cümle yakaladığı D1 test setiyle ayrıca ölçülmelidir. Raporda hızlı yoldan geçen
 komutlar sayılır ve model süresi istatistiğine katılmaz.
 
+
+## Model hem soru hem başka eylem yazarsa (4 Aralık 2026)
+
+Elle denemede "şarj et" cümlesine Qwen `{"eylem": "dur", "soru": "Şarj etmek için nereye dönmeliyim?"}`
+üretti. Model aslında soru sormak istemişti, ama eylem "dur" olduğu için araç **pilot "dur" demeden
+durduruldu** (araç yerdeyken de anlamsız "Araç yerde; önce kalkmalı." cevabı geldi). Uydurma denetimi
+sayı, yer ve yönü denetliyor, eylemin kendisini denetlemiyordu.
+
+**Kural:** Model çıktısında dolu bir `soru` alanı varsa ve eylem `netlestir` değilse, pilota o soru
+sorulur, başka eylem uygulanmaz (`komut_anlayici.py`, kayıtta `kanit_notu` ile görünür). Soru sormak
+her zaman güvenli taraftır. Testler: `tests/test_anlama.py`.
+
+**Önceki ölçümlere etkisi:** 30 Kasım ölçümlerinin ham çıktılarında bu durum Groq'ta hiç yok, Qwen
+sürüm 2'de yalnız 1 kez var ("kuleye 50 metre irtifada git" → `git` + soru) ve o cümle zaten yanlış
+sayılmıştı. Bu yüzden tablodaki sonuçlar değişmez.
