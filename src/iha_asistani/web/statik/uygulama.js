@@ -195,8 +195,11 @@ function telemetriGoster(t) {
     const h = t.hava;
     const yon = YON_ADLARI[h.ruzgar_yonu_derece] || `${h.ruzgar_yonu_derece}°`;
     $("t-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + yon : ""}`;
-    $("s-hava").textContent = `Rüzgâr ${h.ruzgar_kt.toFixed(0)} kt · görüş ${(h.gorus_m / 1000).toFixed(1)} km · `
-      + `yağış ${h.yagis_mm_saat} mm/sa`;
+    const gorus = `${(h.gorus_m / 1000).toFixed(1)} km`;
+    $("t-gorus").textContent = gorus;
+    $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
+    $("s-gorus").textContent = gorus;
+    $("s-yagis").textContent = `${h.yagis_mm_saat} mm/sa`;
     $("t-hava").textContent = `Rüzgâr ${h.ruzgar_kt.toFixed(0)} kt ${h.ruzgar_kt > 0 ? yon : ""} · `
       + `görüş ${(h.gorus_m / 1000).toFixed(1)} km · yağış ${h.yagis_mm_saat} mm/sa`
       + (t.baglanti_var === false ? " · BAĞLANTI YOK" : "");
@@ -216,6 +219,31 @@ function yerHiziGuncelle(t) {
   const v = Math.hypot(t.x_m - o[0], t.y_m - o[1]) / (t.zaman_s - o[2]);
   durum.yerHizi = durum.yerHizi == null ? v : 0.6 * v + 0.4 * durum.yerHizi;
 }
+
+// Alt şeritteki saat: bilgisayarın saati.
+function saatiGoster() {
+  const simdi = new Date();
+  $("s-zaman").textContent = simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  $("s-tarih").textContent = simdi.toLocaleDateString("tr-TR");
+}
+saatiGoster();
+setInterval(saatiGoster, 10000);
+
+// Sol menü: "Deney" deney panelini açar; "Yardım" örnek komutları gösterir.
+$("menu-deney").addEventListener("click", () => {
+  const panel = document.querySelector("details.panel");
+  panel.open = true;
+  $("deney-paneli").open = true;
+  $("deney-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+function yardimGoster(acik) {
+  $("yardim-kutusu").hidden = !acik;
+  $("menu-yardim").setAttribute("aria-expanded", String(acik));
+  $("menu-yardim").classList.toggle("etkin", acik);
+}
+$("menu-yardim").addEventListener("click", () => yardimGoster($("yardim-kutusu").hidden));
+$("yardim-kapat").addEventListener("click", () => yardimGoster(false));
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") yardimGoster(false); });
 
 function sureMetni(sn) {
   const s = Math.max(0, Math.floor(sn)), dk = Math.floor(s / 60);

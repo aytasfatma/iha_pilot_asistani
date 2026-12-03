@@ -387,9 +387,11 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     sayfa = istemci.get("/").text
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-ruzgar", "t-uzaklik", "t-konum",
-                "t-gorev", "t-hava", "sistem-durumu", "s-hava", "s-sure", "konsol", "komut-formu"):
+                "t-gorev", "t-hava", "t-gorus", "sistem-durumu", "s-hava", "s-ruzgar", "s-gorus", "s-yagis",
+                "s-arac", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
+                "yardim-kutusu"):
         assert f'id="{oge}"' in sayfa, oge
-    for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs"):
+    for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs", "Görevler", "Ayarlar"):
         assert sahte not in sayfa, sahte
     js = istemci.get("/statik/gercek_harita.js").text
     assert "World_Imagery" in js and "Esri" in js and "OpenStreetMap" in js
