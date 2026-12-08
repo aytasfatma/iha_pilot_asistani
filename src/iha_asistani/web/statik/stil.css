@@ -81,7 +81,7 @@ button:disabled { opacity: .45; cursor: default; }
 /* Dağ resmi menünün altındaki boşluğun tamamını kaplar, yazı resmin üstünde durur (örnek tasarımdaki gibi) */
 .sol-alt { margin-top: 10px; flex: 1 1 auto; position: relative; min-height: 150px; overflow: hidden; }
 .sol-alt .manzara {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%;
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center bottom;
   -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%); mask-image: linear-gradient(to bottom, transparent, #000 14%);
 }
 .sol-alt::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 30%; background: linear-gradient(to bottom, transparent, rgba(4, 10, 20, .85)); }
