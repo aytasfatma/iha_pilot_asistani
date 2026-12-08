@@ -119,6 +119,30 @@ function rotaCiz(r) {
     izgara.append(svg("line", { x1: px(v), y1: 0, x2: px(v), y2: W }), svg("line", { x1: 0, y1: py(v), x2: W, y2: py(v) }));
   }
   alan.append(izgara);
+
+  // Yazılar üst üste binmesin: her yazı için birkaç aday yer denenir, dolu yerlere (başka yazı,
+  // işaret) çarpmayan ilki seçilir. Yazı genişliği harf sayısından yaklaşık hesaplanır (11 px yazı).
+  const dolu = [];
+  const isaretKoy = (x, y, r) => dolu.push([x - r, y - r, x + r, y + r]);
+  const carpar = (k) => dolu.some((d) => k[0] < d[2] && k[2] > d[0] && k[1] < d[3] && k[3] > d[1]);
+  const etiket = (yazi, adaylar) => {
+    const w = yazi.length * 6.1;
+    const kutu = ([x, y, hiza]) => {
+      const sol = hiza === "start" ? x : hiza === "end" ? x - w : x - w / 2;
+      return [sol - 2, y - 10, sol + w + 2, y + 3];
+    };
+    // Hepsi çarpıyorsa en az çakışanı seç
+    const cakisma = (k) => dolu.reduce((t, d) => t + Math.max(0, Math.min(k[2], d[2]) - Math.max(k[0], d[0])) * Math.max(0, Math.min(k[3], d[3]) - Math.max(k[1], d[1])), 0);
+    const icerde = adaylar.filter((a) => { const k = kutu(a); return k[0] >= 0 && k[2] <= W; });
+    const secilen = icerde.find((a) => !carpar(kutu(a)))
+      || icerde.reduce((en, a) => (cakisma(kutu(a)) < cakisma(kutu(en)) ? a : en), icerde[0] || adaylar[0]);
+    dolu.push(kutu(secilen));
+    const t = svg("text", { x: secilen[0], y: secilen[1], "text-anchor": secilen[2] });
+    t.textContent = yazi;
+    return t;
+  };
+  const etiketler = [];
+
   alan.append(svg("circle", { cx: px(0), cy: py(0), r: (H.ev_yaricapi_m || 500) * o, fill: "none", stroke: "var(--soluk)", "stroke-dasharray": "6 6" }));
 
   const bolge = (koseler, ad, kesikli, kalabalik) => {
@@ -126,11 +150,13 @@ function rotaCiz(r) {
     const p = svg("polygon", { points: nokta, fill: kalabalik ? "var(--kalabalik)" : "var(--yasak)",
       stroke: kalabalik ? "var(--kalabalik-kenar)" : "var(--durum-kritik)", "stroke-width": 1.5 });
     if (kesikli) p.setAttribute("stroke-dasharray", "5 4");
-    const mx = koseler.reduce((t, k) => t + k[0], 0) / koseler.length;
-    const my = koseler.reduce((t, k) => t + k[1], 0) / koseler.length;
-    const t = svg("text", { x: px(mx), y: py(my) + 4, "text-anchor": "middle" });
-    t.textContent = ad;
-    alan.append(p, t);
+    alan.append(p);
+    // Bölgenin adı kutunun içine değil, üstüne / altına / yanına yazılır
+    const xs = koseler.map((k) => px(k[0])), ys = koseler.map((k) => py(k[1]));
+    const sol = Math.min(...xs), sag = Math.max(...xs), ust = Math.min(...ys), alt = Math.max(...ys), orta = (sol + sag) / 2;
+    dolu.push([sol, ust, sag, alt]);   // yer adları bölgenin üstüne binmesin
+    etiketler.push([ad, [[orta, ust - 5, "middle"], [orta, alt + 13, "middle"], [sag + 5, (ust + alt) / 2 + 4, "start"],
+      [sol - 5, (ust + alt) / 2 + 4, "end"], [sol, ust - 5, "start"], [sag, alt + 13, "end"]]]);
   };
   for (const b of H.yasak_bolgeler) bolge(b.koseler, b.ad, false, b.tur === "kalabalik");
   for (const n of H.senaryo_notamlari) {
@@ -140,13 +166,19 @@ function rotaCiz(r) {
   }
   for (const [x, y] of H.guvenli_inis_noktalari) {
     alan.append(svg("circle", { cx: px(x), cy: py(y), r: 8, fill: "none", stroke: "var(--durum-iyi)", "stroke-width": 2 }));
+    isaretKoy(px(x), py(y), 9);
   }
   for (const [ad, [x, y]] of Object.entries(H.noktalar)) {
     alan.append(svg("circle", { cx: px(x), cy: py(y), r: 4, fill: "var(--nokta)" }));
-    const t = svg("text", { x: px(x) + 7, y: py(y) + 4 });
-    t.textContent = ad;
-    alan.append(t);
+    isaretKoy(px(x), py(y), 5);
+    const X = px(x), Y = py(y);
+    etiketler.push([ad, [[X + 11, Y + 4, "start"], [X - 11, Y + 4, "end"], [X, Y - 11, "middle"], [X, Y + 18, "middle"],
+      [X + 10, Y - 9, "start"], [X + 10, Y + 16, "start"], [X - 10, Y - 9, "end"], [X - 10, Y + 16, "end"]]]);
   }
+  isaretKoy(px(0), py(0), 9);
+  // Önce bilinen yerler (kısa adlar, yakın durmalı), sonra bölge adları
+  etiketler.sort((a, b) => b[1].length - a[1].length);
+  for (const [yazi, adaylar] of etiketler) alan.append(etiket(yazi, adaylar));
   alan.append(svg("rect", { x: px(0) - 7, y: py(0) - 7, width: 14, height: 14, rx: 2, fill: "var(--durum-iyi)" }));
   const h = svg("text", { x: px(0), y: py(0) + 4, "text-anchor": "middle", style: "fill:#0b1219;font-weight:700" });
   h.textContent = "H";
@@ -222,12 +254,20 @@ function enYakin(dizi, deger) {
 
 // ---------------------------------------------------------------- çizgi grafik
 
-function cizgiGrafik(alan, t, y, birim, uyarilar, ymin) {
+function cizgiGrafik(alan, t, y, birim, uyarilar, ymin, bos) {
   alan.replaceChildren();
   // Kutunun gerçek genişliğinde çizilir: esnetilirse yazılar da esner (sıkışık görünür).
   const W = Math.max(alan.clientWidth || 640, 280), H = 190, m = { s: 40, u: 10, a: 24, ust: 10 };
   alan.setAttribute("viewBox", `0 0 ${W} ${H}`);
-  if (!t.length) return;
+  // Veri yoksa ya da araç hiç havalanmadıysa eksenleri değil, kısa bir not göster
+  if (!t.length || bos) {
+    const yazi = svg("text", { x: W / 2, y: H / 2 - 4, "text-anchor": "middle", class: "bos-not" });
+    yazi.textContent = "Bu kayıtta henüz uçuş yok";
+    const alt = svg("text", { x: W / 2, y: H / 2 + 16, "text-anchor": "middle", class: "bos-not-alt" });
+    alt.textContent = "Araç havalanınca grafik burada çizilir";
+    alan.append(yazi, alt);
+    return;
+  }
   const t0 = t[0], t1 = t[t.length - 1] || t0 + 1;
   const ymax0 = Math.max(...y), ymin0 = ymin ?? Math.min(...y);
   const adim = guzelAdim(Math.max(ymax0 - ymin0, 1), 4);
@@ -403,8 +443,9 @@ async function raporYukle(ad) {
 function grafikleriCiz() {
   if (!rapor) return;
   const uyarilar = rapor.olaylar.filter((o) => o.tur === "uyari");
-  cizgiGrafik($("grafik-irtifa"), rapor.telemetri.t, rapor.telemetri.irtifa, "m", uyarilar, 0);
-  cizgiGrafik($("grafik-pil"), rapor.telemetri.t, rapor.telemetri.pil, "%", uyarilar);
+  const ucusYok = rapor.telemetri.t.length < 2 || !rapor.telemetri.havada.some(Boolean);
+  cizgiGrafik($("grafik-irtifa"), rapor.telemetri.t, rapor.telemetri.irtifa, "m", uyarilar, 0, ucusYok);
+  cizgiGrafik($("grafik-pil"), rapor.telemetri.t, rapor.telemetri.pil, "%", uyarilar, undefined, ucusYok);
 }
 let boyutZamanlayici;
 window.addEventListener("resize", () => {

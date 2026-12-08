@@ -157,7 +157,9 @@ main { padding: 10px 0 28px; display: flex; flex-direction: column; gap: 10px; }
 .oturum b { color: var(--yazi); font-weight: 600; }
 .etiket-uyari { color: var(--durum-uyari); }
 
-.kartlar { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; }
+/* 10 kart: geniş ekranda 5'erli iki düzgün sıra, dar ekranda sığdığı kadar */
+.kartlar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+@media (max-width: 1100px) { .kartlar { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); } }
 .kart { padding: 10px 14px; display: flex; flex-direction: column; gap: 2px; }
 .kart small { color: var(--soluk); font-size: 12px; }
 .kart b { font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
@@ -237,3 +239,6 @@ details summary { cursor: pointer; font-weight: 600; }
   details { display: none; }
   .panel { break-inside: avoid; }
 }
+/* Uçuş olmayan kayıtta grafiğin yerine çıkan not */
+svg text.bos-not { fill: var(--yazi-2); font-size: 14px; font-weight: 600; }
+svg text.bos-not-alt { fill: var(--soluk); font-size: 12px; }
