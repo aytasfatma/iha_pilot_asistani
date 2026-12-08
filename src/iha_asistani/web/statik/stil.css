@@ -655,8 +655,10 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 .konum-ara.hata input::placeholder { color: var(--kirmizi); }
 .konum-ara input::placeholder { text-overflow: ellipsis; }
 
-/* Harita dar ise (lejant düğmelerin yanına tek satır sığmıyorsa) lejant düğmelerin bir sıra üstüne çıkar */
+/* Lejant hep en altta kalır; harita dar ise (yan yana sığmıyorsa) sağdaki düğmeler bir sıra yukarı çıkar */
 .harita-kutu { container-type: inline-size; }
 @container (max-width: 960px) {
-  .lejant { bottom: 64px; max-width: calc(100% - 20px); }
+  .lejant { max-width: calc(100% - 70px); font-size: 10.5px; gap: 3px 9px; padding: 4px 10px; }
+  .lejant i { margin-right: 4px; }
+  .harita-alt-sag { bottom: 64px; }
 }
