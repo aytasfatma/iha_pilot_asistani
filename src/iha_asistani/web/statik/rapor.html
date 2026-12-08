@@ -10,7 +10,7 @@
 </head>
 <body>
 <div class="iskelet">
-  <!-- Sol menü: pilot ekranıyla aynı görünüm; burada yalnız çalışan iki bağlantı var -->
+  <!-- Sol menü: pilot ekranıyla aynı -->
   <nav class="sol-menu" aria-label="Ana menü">
     <div class="marka">
       <img class="marka-logo" src="/statik/drone_mavi.svg?v=1" width="72" height="31" alt="">
@@ -23,6 +23,19 @@
     <a class="menu-oge etkin" href="/rapor" aria-current="page">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
       <span>Raporlar</span>
+    </a>
+    <!-- Bu üçü pilot ekranında çalışır: tıklayınca pilot ekranı açılır ve ilgili bölüm gösterilir -->
+    <a class="menu-oge" href="/#deney" title="Pilot ekranında deney panelini (kriz senaryoları) aç">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>
+      <span>Deney</span>
+    </a>
+    <a class="menu-oge" href="/#sohbet" title="Pilot ekranında sohbet kutusuna git">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+      <span>Sohbet</span>
+    </a>
+    <a class="menu-oge" href="/#yardim" title="Pilot ekranında yardımı aç">
+      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>
+      <span>Yardım</span>
     </a>
     <div class="sol-alt" aria-hidden="true">
       <img class="manzara gece" src="/statik/sol_manzara.svg?v=2" alt="">

@@ -1238,5 +1238,14 @@ window.addEventListener("resize", boyutla);
     haritaTuruAyarla(true);
   }
   telemetriBaglan();
+  // Rapor sayfasının menüsünden gelindiyse (/#deney, /#sohbet, /#yardim) o bölümü aç
+  const bolumAc = () => {
+    const bolum = { "#deney": "menu-deney", "#sohbet": "menu-sohbet", "#yardim": "menu-yardim" }[location.hash];
+    if (!bolum) return;
+    history.replaceState(null, "", location.pathname + location.search);
+    setTimeout(() => $(bolum).click(), 300);
+  };
+  bolumAc();
+  window.addEventListener("hashchange", bolumAc);
   konsolaYaz("bilgi", "Asistan:", "Hazırım. Komut yazabilir, düğmeleri kullanabilir ya da haritaya tıklayabilirsiniz.");
 })();
