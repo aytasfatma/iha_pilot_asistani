@@ -138,8 +138,8 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
 def _senaryo_metni(s: dict[str, Any]) -> str:
     olay = s.get("olay")
     if olay == "hava":
-        return (f"Hava: rüzgâr {s.get('ruzgar_kt')} kt, görüş {s.get('gorus_m')} m, "
-                f"yağış {s.get('yagis_mm_saat')} mm/sa")
+        return (f"Hava: rüzgâr {_g(s.get('ruzgar_kt'))} kt, görüş {_g(s.get('gorus_m'))} m, "
+                f"yağış {_g(s.get('yagis_mm_saat'))} mm/sa")
     if olay == "notam_ac":
         return f"{s.get('ad')} açıldı: merkez {s.get('merkez')}, {s.get('boyut_m')} m"
     if olay == "notam_kapat":
@@ -149,8 +149,13 @@ def _senaryo_metni(s: dict[str, Any]) -> str:
     if olay == "hava_canli":
         return "Canlı havaya dönüldü (Open-Meteo)"
     if olay == "pil":
-        return f"Pil %{s.get('yuzde')} yapıldı"
+        return f"Pil %{_g(s.get('yuzde'))} yapıldı"
     return str(olay)
+
+
+def _g(deger: Any) -> Any:
+    """Sayıyı gereksiz ondalıksız yazar (50.0 → 50, 2.5 → 2.5); sayı değilse olduğu gibi."""
+    return f"{deger:g}" if isinstance(deger, (int, float)) and not isinstance(deger, bool) else deger
 
 
 def kayit_listesi(klasor: Path) -> list[dict[str, Any]]:

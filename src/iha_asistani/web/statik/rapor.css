@@ -242,3 +242,16 @@ details summary { cursor: pointer; font-weight: 600; }
 /* Uçuş olmayan kayıtta grafiğin yerine çıkan not */
 svg text.bos-not { fill: var(--yazi-2); font-size: 14px; font-weight: 600; }
 svg text.bos-not-alt { fill: var(--soluk); font-size: 12px; }
+
+/* Grafikler rota haritasıyla aynı boyda: iki grafik sağ sütunu doldurur */
+.ikili { align-items: stretch; }
+.grafikler > .panel { flex: 1 1 0; display: flex; flex-direction: column; min-height: 220px; }
+.grafikler .grafik-kap { flex: 1 1 auto; min-height: 150px; position: relative; }
+.grafikler .grafik-kap svg { position: absolute; inset: 0; height: 100%; }
+@media print {
+  .tema-dugme { display: none !important; }
+  .grafikler > .panel { flex: none; min-height: 0; }
+  .grafikler .grafik-kap { flex: none; height: 210px; min-height: 0; }
+  .harita-kap svg { width: 62%; margin: 0 auto; }
+}
+#olaylar td:first-child, #olaylar th:first-child { white-space: nowrap; }

@@ -122,3 +122,13 @@ def test_rapor_uctan_uca_gecikme(tmp_path):
     g = rapor_olustur(list(kayit_oku(k.dosya)))["gecikme"]
     assert g["sayi"] == 3 and g["uctan_uca_ortanca_s"] == 2.0 and g["uctan_uca_en_uzun_s"] == 4.0
     assert g["tanima_ortanca_s"] == 0.5 and g["istek_ortanca_s"] == 0.3 and g["arac_ortanca_s"] == 0.3
+
+
+def test_senaryo_metninde_gereksiz_ondalik_yok():
+    """Deney paneli olayı raporda '%50.0' değil '%50' yazılır; küsurat varsa korunur."""
+    from iha_asistani.kayit.rapor import _senaryo_metni
+
+    assert _senaryo_metni({"olay": "pil", "yuzde": 50.0}) == "Pil %50 yapıldı"
+    assert _senaryo_metni({"olay": "pil", "yuzde": 37.5}) == "Pil %37.5 yapıldı"
+    assert _senaryo_metni({"olay": "hava", "ruzgar_kt": 10.0, "gorus_m": 800, "yagis_mm_saat": 2.5}) == (
+        "Hava: rüzgâr 10 kt, görüş 800 m, yağış 2.5 mm/sa")

@@ -16,6 +16,30 @@ const MOD_ADLARI = {
   YERDE: "yerde", KALKIS: "kalkıyor", BEKLE: "bekliyor", GIT: "gidiyor", EVE_DON: "eve dönüyor", INIS: "iniyor",
 };
 const modAdi = (m) => MOD_ADLARI[m] || m;
+
+// Düğmeyle / haritadan verilen komutu (ham JSON yerine) okunur cümleye çevirir
+function komutYazisi(k) {
+  if (!k) return "";
+  const m = (v) => (v == null ? "" : `${sayi(v)} m`);
+  switch (k.eylem) {
+    case "kalk": return `Kalkış (${m(k.irtifa_m)})`;
+    case "yuksel": return k.hedef_irtifa_m != null ? `Yüksel → ${m(k.hedef_irtifa_m)}` : `Yüksel ${m(k.miktar_m)}`.trim();
+    case "alcal": return k.hedef_irtifa_m != null ? `Alçal → ${m(k.hedef_irtifa_m)}` : `Alçal ${m(k.miktar_m)}`.trim();
+    case "git": {
+      const yer = k.nokta_adi || (k.hedef ? `(${sayi(k.hedef.x)}, ${sayi(k.hedef.y)}) m` : "?");
+      return `Git → ${yer}${k.irtifa_m != null ? `, ${m(k.irtifa_m)}` : ""}`;
+    }
+    case "dur": return "Dur";
+    case "devam": return "Devam";
+    case "iptal": return "İptal";
+    case "eve_don": return "Eve dön";
+    case "in": return "İniş";
+    case "durum": return "Durum sor";
+    case "netlestir": return "Netleştirme sorusu";
+    case "reddet": return "Reddet";
+    default: return k.eylem || JSON.stringify(k);
+  }
+}
 let rapor = null;
 
 // ---------------------------------------------------------------- yardımcılar
@@ -242,7 +266,7 @@ function uyariLejanti() {
   return Object.values(SEVIYE).map((s) => {
     const i = el("i", {}, s.simge);
     Object.assign(i.style, { background: s.renk, borderRadius: "50%", color: "#0b1219", fontSize: "9px", fontWeight: 700, textAlign: "center", lineHeight: "12px", fontStyle: "normal" });
-    return el("span", {}, i, `${s.ad} uyarısı`);
+    return el("span", {}, i, { Bilgi: "Bilgi notu", "Uyarı": "Uyarı", Kritik: "Kritik uyarı" }[s.ad] || s.ad);
   });
 }
 
@@ -257,7 +281,7 @@ function enYakin(dizi, deger) {
 function cizgiGrafik(alan, t, y, birim, uyarilar, ymin, bos) {
   alan.replaceChildren();
   // Kutunun gerçek genişliğinde çizilir: esnetilirse yazılar da esner (sıkışık görünür).
-  const W = Math.max(alan.clientWidth || 640, 280), H = 190, m = { s: 40, u: 10, a: 24, ust: 10 };
+  const W = Math.max(alan.clientWidth || 640, 280), H = Math.max(alan.clientHeight || 190, 150), m = { s: 40, u: 10, a: 24, ust: 10 };
   alan.setAttribute("viewBox", `0 0 ${W} ${H}`);
   // Veri yoksa ya da araç hiç havalanmadıysa eksenleri değil, kısa bir not göster
   if (!t.length || bos) {
@@ -282,10 +306,12 @@ function cizgiGrafik(alan, t, y, birim, uyarilar, ymin, bos) {
     yt.textContent = sayi(v);
     eksen.append(yt);
   }
-  const tadim = guzelAdim(t1 - t0, 6);
-  for (let v = Math.ceil(t0 / tadim) * tadim; v <= t1; v += tadim) {
+  // Zaman ekseni: 3 dakikadan uzun kayıtta dakika, kısada saniye; yaklaşık 8 etiket
+  const dakika = t1 - t0 > 180;
+  const tadim = dakika ? guzelAdim((t1 - t0) / 60, 8) * 60 : guzelAdim(t1 - t0, 8);
+  for (let v = Math.ceil(t0 / tadim) * tadim; v <= t1 + 1e-9; v += tadim) {
     const xt = svg("text", { x: X(v), y: H - 6, "text-anchor": "middle" });
-    xt.textContent = `${sayi(v)} sn`;
+    xt.textContent = dakika ? `${sayi(v / 60, v % 60 ? 1 : 0)} dk` : `${sayi(v)} sn`;
     eksen.append(xt);
   }
   eksen.append(svg("line", { x1: m.s, x2: W - m.u, y1: H - m.a, y2: H - m.a }));
@@ -344,7 +370,7 @@ function olaylarYaz(r) {
     } else {
       sonuc = el("span", { sinif: `rozet ${o.sonuc}` }, SONUC_ADLARI[o.sonuc] || o.sonuc);
     }
-    const soylenen = o.metin ? `“${o.metin}”` : o.komut ? JSON.stringify(o.komut) : "";
+    const soylenen = o.metin ? `“${o.metin}”` : komutYazisi(o.komut);
     const mesaj = el("td", {}, o.mesaj || "");
     if (o.kanit_notu) mesaj.append(el("span", { sinif: "not" }, `uydurma yakalandı: ${o.kanit_notu}`));
     if (o.yedege_gecildi) mesaj.append(el("span", { sinif: "not" }, "internet modeli kullanılamadı → yerel model"));
@@ -407,8 +433,8 @@ function csvIndir(ad, basliklar, satirlar) {
 $("csv-olaylar").addEventListener("click", () => {
   if (!rapor) return;
   csvIndir(rapor.ad.replace(".jsonl", "_olaylar.csv"),
-    ["zaman_s", "kaynak", "metin", "komut", "sonuc", "mesaj", "kurallar", "model_sure_s", "uydurma_notu", "yerel_modele_gecis", "uyari_kodu", "seviye"],
-    rapor.olaylar.map((o) => [o.t, kaynakAdi(o), o.metin, o.komut ? JSON.stringify(o.komut) : "", o.sonuc, o.mesaj,
+    ["zaman_s", "kaynak", "metin", "komut", "komut_json", "sonuc", "mesaj", "kurallar", "model_sure_s", "uydurma_notu", "yerel_modele_gecis", "uyari_kodu", "seviye"],
+    rapor.olaylar.map((o) => [o.t, kaynakAdi(o), o.metin, komutYazisi(o.komut), o.komut ? JSON.stringify(o.komut) : "", o.sonuc, o.mesaj,
       (o.kurallar || []).join(" "), o.model_sure_s, o.kanit_notu, o.yedege_gecildi ? "evet" : "", o.kod, o.seviye]));
 });
 $("csv-telemetri").addEventListener("click", () => {
