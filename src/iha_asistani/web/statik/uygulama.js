@@ -19,7 +19,10 @@ const durum = {
   oncekiKonum: null,  // [x, y, zaman_s]
   sonUyari: null,     // { seviye, mesaj, zaman_s } — sistem durumu şeridi için
   okunmamisUyari: 0,  // başlıktaki zil
-  irtifaGecmisi: [],  // [zaman_s, irtifa] son 60 sn — uçuş durumu kartındaki çizgi
+  gecmis: [],         // {z, irtifa, hiz, pil} saniyede bir, son 15 dk — telemetri grafiği
+  grafikTuru: "irtifa",
+  ucusBasi: null,     // bu uçuşun kalkış anı (zaman_s); üst çubuktaki uçuş süresi
+  ucusSuresi: 0,
   sunucuBagli: false,
 };
 
@@ -179,9 +182,12 @@ function telemetriGoster(t) {
   window.gercekHarita.telemetri(t, durum.iz);
 
   $("t-mod").textContent = MOD_ADLARI[t.mod] || t.mod;
+  $("t-mod").parentElement.classList.toggle("havada", t.havada);
   $("t-irtifa").textContent = `${t.irtifa_m.toFixed(1)} m`;
   yerHiziGuncelle(t);
-  irtifaCizgisi(t);
+  gecmisEkle(t);
+  ucusSuresiGuncelle(t);
+  yanGorunum(t);
   $("t-hedef-irtifa").textContent = t.hedef_irtifa_m == null ? "—" : `${t.hedef_irtifa_m.toFixed(0)} m`;
   $("t-hedef-uzaklik").textContent = t.hedef
     ? `${Math.hypot(t.hedef[0] - t.x_m, t.hedef[1] - t.y_m).toFixed(0)} m` : "—";
@@ -209,9 +215,10 @@ function telemetriGoster(t) {
     ok.parentElement.title = `Rüzgâr ${yon} esiyor`;
     const gorus = `${(h.gorus_m / 1000).toFixed(1)} km`;
     $("t-gorus").textContent = gorus;
-    $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
+    $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + $("ruzgar-harf").textContent : ""}`;
     $("s-gorus").textContent = gorus;
     $("s-yagis").textContent = `${h.yagis_mm_saat} mm/sa`;
+    havaPaneli(h);
     $("t-hava").textContent = `Rüzgâr ${h.ruzgar_kt.toFixed(0)} kt ${h.ruzgar_kt > 0 ? yon : ""} · `
       + `görüş ${(h.gorus_m / 1000).toFixed(1)} km · yağış ${h.yagis_mm_saat} mm/sa`
       + (t.baglanti_var === false ? " · BAĞLANTI YOK" : "");
@@ -222,13 +229,108 @@ function telemetriGoster(t) {
   ciz();
 }
 
-// Uçuş durumu kartındaki küçük çizgi: son 60 sn irtifa (0–120 m ölçeğinde).
-function irtifaCizgisi(t) {
-  const g = durum.irtifaGecmisi, son = g[g.length - 1];
-  if (!son || t.zaman_s - son[0] >= 1) g.push([t.zaman_s, t.irtifa_m]);
-  while (g.length && t.zaman_s - g[0][0] > 60) g.shift();
-  const nokta = g.map(([z, i]) => `${(60 - (t.zaman_s - z)).toFixed(1)},${(22 - Math.min(i, 120) / 120 * 20).toFixed(1)}`);
-  $("irtifa-cizgi").querySelector("polyline").setAttribute("points", nokta.join(" "));
+// ------------------------------------------------- telemetri geçmişi ve grafik
+// Saniyede bir örnek, son 15 dk. Grafik sekmeleri: irtifa (m), hız (m/s), pil (%).
+const GRAFIK = {
+  irtifa: { alan: "irtifa", birim: "m", ust: (m) => Math.max(40, Math.ceil(m / 20) * 20) },
+  hiz: { alan: "hiz", birim: "m/s", ust: (m) => Math.max(10, Math.ceil(m / 5) * 5) },
+  pil: { alan: "pil", birim: "%", ust: () => 100 },
+};
+
+function gecmisEkle(t) {
+  const g = durum.gecmis, son = g[g.length - 1];
+  if (son && t.zaman_s - son.z < 1) return;
+  g.push({ z: t.zaman_s, irtifa: t.irtifa_m, hiz: durum.yerHizi || 0, pil: t.pil_yuzde });
+  while (g.length && t.zaman_s - g[0].z > 900) g.shift();
+  // İrtifa kartındaki değişim: son 5 sn
+  const once = [...g].reverse().find((o) => t.zaman_s - o.z >= 5);
+  const d = once ? t.irtifa_m - once.irtifa : 0;
+  const e = $("t-irtifa-degisim");
+  e.textContent = Math.abs(d) >= 0.5 ? `${d > 0 ? "↑ +" : "↓ "}${d.toFixed(0)} m` : "";
+  e.classList.toggle("dusus", d < 0);
+  grafigiCiz();
+}
+
+function grafigiCiz() {
+  const svg = $("telemetri-grafik"), g = durum.gecmis, tur = GRAFIK[durum.grafikTuru];
+  const W = 320, H = 150, sol = 30, alt = 18, ust = 8, sag = 10;
+  const pw = W - sol - sag, ph = H - ust - alt;
+  if (g.length < 2) {
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" class="bos-yazi">Veri bekleniyor…</text>`;
+    return;
+  }
+  const z0 = g[0].z, z1 = g[g.length - 1].z, sure = Math.max(60, z1 - z0);
+  const enCok = tur.ust(Math.max(...g.map((o) => o[tur.alan])));
+  const x = (z) => sol + ((z - z0) / sure) * pw, y = (v) => ust + ph - (Math.min(v, enCok) / enCok) * ph;
+  let s = "";
+  for (let i = 0; i <= 4; i++) {
+    const v = (enCok / 4) * i, yy = y(v);
+    s += `<line x1="${sol}" x2="${W - sag}" y1="${yy}" y2="${yy}" class="eksen"/>`
+      + `<text x="${sol - 4}" y="${yy + 3}" class="eksen-yazi" text-anchor="end">${Math.round(v)}</text>`;
+  }
+  const dk = sure / 60;
+  for (let i = 0; i <= 3; i++) {
+    const zz = z0 + (sure / 3) * i;
+    s += `<text x="${x(zz)}" y="${H - 4}" class="eksen-yazi" text-anchor="middle">${Math.round((dk / 3) * i)} dk</text>`;
+  }
+  const noktalar = g.map((o) => `${x(o.z).toFixed(1)},${y(o[tur.alan]).toFixed(1)}`);
+  s += `<polygon class="alan" points="${x(z0)},${y(0)} ${noktalar.join(" ")} ${x(z1)},${y(0)}"/>`;
+  s += `<polyline class="cizgi" points="${noktalar.join(" ")}"/>`;
+  const son = g[g.length - 1], sx = x(son.z), sy = y(son[tur.alan]);
+  const etiket = `${son[tur.alan].toFixed(tur.alan === "hiz" ? 1 : 0)} ${tur.birim}`;
+  const ex = Math.min(sx, W - sag - 22);
+  s += `<circle cx="${sx}" cy="${sy}" r="3" fill="#60b4ff" stroke="none"/>`
+    + `<rect x="${ex - 22}" y="${Math.max(0, sy - 22)}" width="44" height="15" rx="7" class="son-etiket"/>`
+    + `<text x="${ex}" y="${Math.max(0, sy - 22) + 11}" class="son-yazi">${etiket}</text>`;
+  svg.innerHTML = s;
+}
+
+document.querySelectorAll("[data-grafik]").forEach((d) => d.addEventListener("click", () => {
+  durum.grafikTuru = d.dataset.grafik;
+  document.querySelectorAll("[data-grafik]").forEach((b) => b.classList.toggle("etkin", b === d));
+  grafigiCiz();
+}));
+
+// Üst çubuktaki uçuş süresi: bu uçuşta havada geçen süre (inince durur, yeni kalkışta sıfırlanır).
+function ucusSuresiGuncelle(t) {
+  if (t.havada && durum.ucusBasi === null) durum.ucusBasi = t.zaman_s;
+  if (!t.havada) durum.ucusBasi = null;
+  if (durum.ucusBasi !== null) durum.ucusSuresi = t.zaman_s - durum.ucusBasi;
+  const s = Math.floor(durum.ucusSuresi);
+  $("t-ucus-sure").textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+    .map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+// Yandan görünüm: drone, gerçek irtifasına göre (0–130 m) yukarı aşağı hareket eder.
+function yanGorunum(t) {
+  const yer = 140, tepe = 20 - (10 / 120) * 120;   // 120 m çizgisi y=20'de
+  const y = yer - (Math.min(Math.max(t.irtifa_m, 0), 130) / 120) * (yer - 20);
+  $("yan-drone").setAttribute("transform", `translate(150 ${Math.max(tepe, y).toFixed(1)})`);
+  $("yan-irtifa").textContent = `${t.irtifa_m.toFixed(0)} m`;
+}
+
+// Hava paneli: sistemin kullandığı hava ve uçuş sınırlarına göre karar.
+function havaPaneli(h) {
+  const s = (durum.harita && durum.harita.hava_sinirlari) || {};
+  const sorunlar = [];
+  if (s.azami_ruzgar_kt != null && h.ruzgar_kt > s.azami_ruzgar_kt) sorunlar.push(`rüzgâr > ${s.azami_ruzgar_kt} kt`);
+  if (s.asgari_gorus_m != null && h.gorus_m < s.asgari_gorus_m) sorunlar.push(`görüş < ${s.asgari_gorus_m} m`);
+  if (s.azami_yagis_mm_saat != null && h.yagis_mm_saat > s.azami_yagis_mm_saat) sorunlar.push(`yağış > ${s.azami_yagis_mm_saat} mm/sa`);
+  const karar = $("hava-karar");
+  karar.textContent = sorunlar.length ? `Sınır aşıldı: ${sorunlar.join(", ")}` : "Uçuşa uygun";
+  karar.classList.toggle("uyari", sorunlar.length > 0);
+  const tur = h.yagis_mm_saat > 0 ? "yagmur" : h.gorus_m < 3000 ? "sis" : h.ruzgar_kt >= 15 ? "ruzgar" : "acik";
+  if ($("hava-simge").dataset.tur === tur) return;
+  $("hava-simge").dataset.tur = tur;
+  const gunes = '<circle cx="22" cy="18" r="9" fill="#fbbf24" stroke="none"/><g stroke="#fbbf24" stroke-width="2.5"><path d="M22 3v4M22 29v4M7 18h4M33 18h4M11 7l3 3M30 26l3 3M11 29l3-3M30 10l3-3"/></g>';
+  const bulut = '<path d="M18 40h30a9 9 0 0 0 0-18 13 13 0 0 0-25 2 8 8 0 0 0-5 16z" fill="#dbe7f3" stroke="none"/>';
+  const ciz = {
+    acik: gunes + '<path d="M26 42h26a8 8 0 0 0 0-16 11 11 0 0 0-21 2 7 7 0 0 0-5 14z" fill="#cbd9e8" stroke="none" opacity=".9"/>',
+    ruzgar: bulut + '<g stroke="#7dd3fc" stroke-width="2.5"><path d="M4 30h14M8 36h12M2 24h10"/></g>',
+    sis: bulut + '<g stroke="#94a3b8" stroke-width="2.5"><path d="M10 44h44M16 48h32"/></g>',
+    yagmur: bulut + '<g stroke="#60a5fa" stroke-width="2.5"><path d="M24 44l-3 4M34 44l-3 4M44 44l-3 4"/></g>',
+  };
+  $("hava-simge").innerHTML = ciz[tur];
 }
 
 // Başlıktaki zil: okunmamış uyarı sayısı (S1–S5, bilgi düzeyi hariç).
@@ -263,11 +365,31 @@ setInterval(saatiGoster, 10000);
 
 // Sol menü: "Deney" deney panelini açar; "Yardım" örnek komutları gösterir.
 $("menu-deney").addEventListener("click", () => {
-  const panel = document.querySelector("details.panel");
-  panel.open = true;
   $("deney-paneli").open = true;
   $("deney-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
 });
+$("menu-sohbet").addEventListener("click", () => {
+  $("sohbet-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("komut-metni").focus();
+});
+// Harita üstü: bilgi kutusu (seçili nokta, hava sahası notu), tam ekran, konum arama
+$("harita-bilgi").addEventListener("click", () => { $("harita-bilgi-kutusu").hidden = !$("harita-bilgi-kutusu").hidden; });
+$("tam-ekran").addEventListener("click", () => {
+  const kap = document.querySelector(".harita-alani");
+  if (document.fullscreenElement) document.exitFullscreen(); else if (kap.requestFullscreen) kap.requestFullscreen();
+});
+document.addEventListener("fullscreenchange", () => setTimeout(() => {
+  boyutla(); window.gercekHarita.boyutYenile();
+}, 100));
+$("nokta-ara").addEventListener("change", (e) => {
+  const ad = e.target.value.trim().toLocaleLowerCase("tr-TR");
+  const bulunan = durum.harita && Object.entries(durum.harita.noktalar).find(([n]) => n.toLocaleLowerCase("tr-TR") === ad);
+  if (!bulunan) return;
+  const [, [x, y]] = bulunan;
+  noktaSec(Math.round(x), Math.round(y));
+  e.target.value = "";
+});
+$("kalk-irtifa").addEventListener("input", (e) => { $("kalk-gosterge").textContent = e.target.value || "—"; });
 function yardimGoster(acik) {
   $("yardim-kutusu").hidden = !acik;
   $("menu-yardim").setAttribute("aria-expanded", String(acik));
@@ -292,7 +414,9 @@ function sistemDurumuGoster() {
   else if (yeniUyari && u.seviye === "kritik") { sinif = "kotu"; metin = `Kritik uyarı (${u.kod})`; }
   else if (yeniUyari && u.seviye === "uyari") { sinif = "uyari"; metin = `Uyarı (${u.kod})`; }
   $("s-isik").className = `s-isik ${sinif}`;
-  $("s-durum").textContent = metin;
+  const kisa = { iyi: "Hazır", uyari: "Uyarı", kotu: metin.includes("bağlantı yok") ? "Bağlantı yok" : "Kritik" };
+  $("s-durum").textContent = kisa[sinif];
+  $("s-durum").parentElement.title = metin;
 }
 
 function telemetriBaglan() {
@@ -758,6 +882,10 @@ window.addEventListener("resize", boyutla);
     + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
     + (durum.harita.kayit_dosyasi ? ` · Kayıt: ${durum.harita.kayit_dosyasi}` : "");
   $("s-arac").textContent = durum.harita.arac === "sitl" ? "ArduPilot SITL" : "Basit simülatör";
+  $("nokta-listesi").replaceChildren(...Object.keys(durum.harita.noktalar).map((ad) => {
+    const o = document.createElement("option"); o.value = ad; return o;
+  }));
+  grafigiCiz();
   const ev = durum.harita.ev_konumu;
   window.gercekHarita.evAyarla(ev);
   if (ev && !ev.dogrulandi) {

@@ -387,13 +387,16 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     sayfa = istemci.get("/").text
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-ruzgar", "t-uzaklik", "t-konum",
-                "t-gorev", "t-hava", "t-gorus", "sistem-durumu", "s-hava", "s-ruzgar", "s-gorus", "s-yagis",
+                "t-gorev", "t-hava", "t-gorus", "s-ruzgar", "s-gorus", "s-yagis",
                 "s-arac", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
-                "yardim-kutusu", "zil", "zil-sayi", "irtifa-cizgi", "ruzgar-ok", "t-hedef-irtifa",
-                "t-hedef-uzaklik"):
+                "yardim-kutusu", "zil", "zil-sayi", "ruzgar-ok", "t-hedef-irtifa", "t-hedef-uzaklik",
+                "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "yan-drone", "hava-karar",
+                "nokta-ara", "menu-sohbet", "kalk-gosterge"):
         assert f'id="{oge}"' in sayfa, oge
     for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs", "Görevler", "Ayarlar"):
         assert sahte not in sayfa, sahte
+    assert set(istemci.get("/api/harita").json()["hava_sinirlari"]) == {
+        "azami_ruzgar_kt", "asgari_gorus_m", "azami_yagis_mm_saat"}
     js = istemci.get("/statik/gercek_harita.js").text
     assert "World_Imagery" in js and "Esri" in js and "OpenStreetMap" in js
     ujs = istemci.get("/statik/uygulama.js").text

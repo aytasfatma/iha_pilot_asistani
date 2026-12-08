@@ -212,6 +212,12 @@ class Sunucu:
                 for b in baglam.yasak_bolgeler
             ],
             "hava_sahasi_notu": HAVA_SAHASI_NOTU,
+            # Hava panelindeki "Uçuşa uygun" kararı güvenlik katmanının kendi sınırlarıyla verilir.
+            "hava_sinirlari": {
+                "azami_ruzgar_kt": ayar.ucus_azami_ruzgar_kt,
+                "asgari_gorus_m": ayar.asgari_gorus_m,
+                "azami_yagis_mm_saat": ayar.azami_yagis_mm_saat,
+            },
             "noktalar": {ad: [n.x, n.y] for ad, n in baglam.noktalar.items()},
             "guvenli_inis_noktalari": [[n.x, n.y] for n in baglam.guvenli_inis_noktalari],
             "arac": self.arac_turu,
