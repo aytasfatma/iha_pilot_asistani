@@ -574,3 +574,11 @@ html[data-tema="acik"] .leaflet-control-attribution { background: rgba(255, 255,
 .tema-dugme .ay { display: none; }
 html[data-tema="acik"] .tema-dugme .gunes { display: none; }
 html[data-tema="acik"] .tema-dugme .ay { display: inline; }
+
+/* Sol alttaki manzara: koyu temada gece, açık temada gündüz çizimi */
+.sol-alt .manzara.gunduz { display: none; }
+html[data-tema="acik"] .sol-alt .manzara.gece { display: none; }
+html[data-tema="acik"] .sol-alt .manzara.gunduz { display: block; }
+html[data-tema="acik"] .sol-alt::after { background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, .88)); height: 34%; }
+html[data-tema="acik"] .sol-alt p { color: #0f2236; text-shadow: 0 1px 2px rgba(255, 255, 255, .8); }
+html[data-tema="acik"] .sol-alt .surum { color: #3f5870; }
