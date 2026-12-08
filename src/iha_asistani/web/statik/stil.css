@@ -190,7 +190,7 @@ button:disabled { opacity: .45; cursor: default; }
 /* Lejant solda, düğmeler sağda: ikisi hiç üst üste binmez. Sığmazsa lejant iki satıra iner (köşeleri yuvarlak kutu). */
 .lejant {
   position: absolute; z-index: 600; left: 10px; bottom: 26px;
-  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; max-width: calc(100% - 370px);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; max-width: calc(100% - 286px);
   padding: 5px 12px; font-size: 11.5px; background: var(--panel-koyu); border: 1px solid var(--kenar); border-radius: 12px;
   pointer-events: none;
 }
@@ -655,10 +655,14 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 .konum-ara.hata input::placeholder { color: var(--kirmizi); }
 .konum-ara input::placeholder { text-overflow: ellipsis; }
 
-/* Lejant hep en altta kalır; harita dar ise (yan yana sığmıyorsa) sağdaki düğmeler bir sıra yukarı çıkar */
+/* Lejant ve düğmeler en altta aynı sırada. Ölçüler: lejant 517 px (küçük yazıyla 467), düğmeler 204 px.
+   Harita 810 px'ten darsa lejant yazısı küçülür; 760 px'ten de darsa (sığmak imkânsız) düğmeler bir sıra yukarı çıkar. */
 .harita-kutu { container-type: inline-size; }
-@container (max-width: 960px) {
-  .lejant { max-width: calc(100% - 70px); font-size: 10.5px; gap: 3px 9px; padding: 4px 10px; }
+@container (max-width: 809px) {
+  .lejant { font-size: 10.5px; gap: 3px 9px; padding: 4px 10px; }
   .lejant i { margin-right: 4px; }
+}
+@container (max-width: 759px) {
+  .lejant { max-width: calc(100% - 70px); }
   .harita-alt-sag { bottom: 64px; }
 }
