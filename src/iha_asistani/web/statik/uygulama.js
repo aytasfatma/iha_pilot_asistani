@@ -26,7 +26,8 @@ const durum = {
   sunucuBagli: false,
 };
 
-const YON_ADLARI = { 0: "kuzeyden", 90: "doğudan", 180: "güneyden", 270: "batıdan" };
+const YON_ADLARI = ["kuzeyden", "kuzeydoğudan", "doğudan", "güneydoğudan", "güneyden", "güneybatıdan", "batıdan", "kuzeybatıdan"];
+const yonAdi = (derece) => YON_ADLARI[Math.round(((derece % 360) + 360) % 360 / 45) % 8];
 
 const $ = (id) => document.getElementById(id);
 const tuval = $("harita");
@@ -200,9 +201,10 @@ function telemetriGoster(t) {
   $("t-gorev").textContent = aktif ? `${aktif}${kalan}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
   $("t-gorev").title = $("t-gorev").textContent;
   guvenlikGoster(t.guvenlik || []);
+  havaKaynagiGoster(t.hava_kaynagi);
   if (t.hava) {
     const h = t.hava;
-    const yon = YON_ADLARI[h.ruzgar_yonu_derece] || `${h.ruzgar_yonu_derece}°`;
+    const yon = yonAdi(h.ruzgar_yonu_derece);
     $("t-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
     // Ok rüzgârın ESTİĞİ yönü gösterir (geldiği yönün tersi); harf geldiği yön: K, D, G, B.
     const ok = $("ruzgar-ok");
@@ -319,6 +321,35 @@ function guvenlikGoster(satirlar) {
   const ozet = $("guvenlik-ozet");
   ozet.textContent = kotu ? `${kotu} kural aşıldı` : uyari ? `${uyari} uyarı` : "Hepsi yolunda";
   ozet.className = kotu ? "kotu" : uyari ? "uyari" : "iyi";
+}
+
+// Hava panelinin sağ üstü: havanın nereden geldiği (canlı Open-Meteo ya da elle / deney).
+// Open-Meteo verisi gösterildiği yerde kaynağa bağlantı verilmesi lisans gereği (CC BY 4.0).
+function havaKaynagiGoster(k) {
+  durum.havaKaynagi = k;
+  const e = $("hava-kaynak");
+  if (!k) return;
+  let html, sinif = "";
+  if (k.tur === "canli" && k.zaman) {
+    const yas = k.yas_dk == null ? "" : k.yas_dk < 1 ? " · az önce" : ` · ${Math.round(k.yas_dk)} dk önce`;
+    html = `Canlı · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo.com</a>${yas}`;
+    if (k.yas_dk > 30) sinif = "uyari";
+  } else if (k.tur === "canli") {
+    html = "Canlı hava alınamadı"; sinif = "uyari";
+  } else {
+    html = k.canli_var ? "Deney (elle girildi)" : "Elle (canlı hava kapalı)";
+  }
+  if (e.dataset.html !== html) { e.innerHTML = html; e.dataset.html = html; }
+  e.className = sinif;
+  const r = k.ruzgar_kt;
+  e.title = r ? `Rüzgâr 10 m: ${r["10"]} kt · 80 m: ${r["80"]} kt · 120 m: ${r["120"]} kt. `
+    + "Kurallar aracın irtifasındaki rüzgârı kullanır." + (k.hata ? ` Son hata: ${k.hata}` : "")
+    : (k.hata ? `Son hata: ${k.hata}` : "Güvenlik kurallarının kullandığı hava");
+  if (!k.canli_var) {
+    $("d-hava-normal-yazi").textContent = "Hava Normal";
+    $("d-hava-normal").title = "Havayı sakin yapar (rüzgâr 0, görüş 10 km, yağış 0)";
+  }
+  $("s-hamle").textContent = k.tur === "canli" && k.hamle_kt != null ? `${k.hamle_kt.toFixed(0)} kt` : "—";
 }
 
 // Hava paneli: sistemin kullandığı hava ve uçuş sınırlarına göre karar.
@@ -779,9 +810,14 @@ $("d-hava").addEventListener("click", () => havaGonder({
   ruzgar_kt: Number($("d-ruzgar").value), ruzgar_yonu_derece: Number($("d-ruzgar-yon").value),
   gorus_m: Number($("d-gorus").value), yagis_mm_saat: Number($("d-yagis").value),
 }));
-$("d-hava-normal").addEventListener("click", () => {
+$("d-hava-normal").addEventListener("click", async () => {
   $("d-ruzgar").value = 0; $("d-gorus").value = 10000; $("d-yagis").value = 0;
-  havaGonder({ ruzgar_kt: 0, ruzgar_yonu_derece: 0, gorus_m: 10000, yagis_mm_saat: 0 });
+  if (durum.havaKaynagi && durum.havaKaynagi.canli_var) {
+    const v = await senaryo("/api/senaryo/hava/canli");
+    if (v.kaynak) konsolaYaz("bilgi", "Deney:", "Elle girilen hava bırakıldı, canlı havaya (Open-Meteo) dönüldü.");
+  } else {
+    havaGonder({ ruzgar_kt: 0, ruzgar_yonu_derece: 0, gorus_m: 10000, yagis_mm_saat: 0 });
+  }
 });
 $("d-notam").addEventListener("click", async () => {
   if (!durum.secili) return;
@@ -894,7 +930,6 @@ window.addEventListener("resize", boyutla);
   $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}${servis}` : "Model yok")
     + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
     + (durum.harita.kayit_dosyasi ? ` · Kayıt: ${durum.harita.kayit_dosyasi}` : "");
-  $("s-arac").textContent = durum.harita.arac === "sitl" ? "ArduPilot SITL" : "Basit simülatör";
   $("nokta-listesi").replaceChildren(...Object.keys(durum.harita.noktalar).map((ad) => {
     const o = document.createElement("option"); o.value = ad; return o;
   }));

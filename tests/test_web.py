@@ -388,7 +388,7 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     sayfa = istemci.get("/").text
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-ruzgar", "guvenlik-listesi",
                 "guvenlik-ozet", "t-gorev", "t-hava", "t-gorus", "s-ruzgar", "s-gorus", "s-yagis",
-                "s-arac", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
+                "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
                 "yardim-kutusu", "zil", "zil-sayi", "ruzgar-ok",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
                 "nokta-ara", "menu-sohbet", "kalk-gosterge"):

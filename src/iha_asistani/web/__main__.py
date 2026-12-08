@@ -32,11 +32,14 @@ def main() -> None:
     ayristirici.add_argument("--port", type=int, default=8000)
     ayristirici.add_argument("--kayit-yok", action="store_true",
                              help="uçuş kaydını dosyaya yazma (varsayılan: kayitlar/ucuslar/ altına yazar)")
+    ayristirici.add_argument("--canli-hava-yok", action="store_true",
+                             help="Open-Meteo'dan canlı hava çekme; hava yalnız deney panelinden girilir")
     secim = ayristirici.parse_args()
 
     model = "bulut" if secim.model == "bulut" else MODELLER[secim.model]
     try:
-        sunucu = varsayilan_sunucu(model, secim.arac, secim.sitl_adresi, kayit=not secim.kayit_yok)
+        sunucu = varsayilan_sunucu(model, secim.arac, secim.sitl_adresi, kayit=not secim.kayit_yok,
+                                   canli_hava=not secim.canli_hava_yok)
     except BulutAyarHatasi as hata:
         print(f"İnternet modeli ayarlanmamış: {hata}. Bkz. README, 'İnternetteki büyük model'.")
         sys.exit(1)

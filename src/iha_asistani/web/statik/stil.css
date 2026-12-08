@@ -278,6 +278,9 @@ button.buyuk.vurgu svg { color: #fff; }
 .hava-simge { flex: none; }
 .buyuk-deger { display: block; font-size: 26px; font-weight: 650; }
 #hava-karar { font-size: 12px; color: var(--yesil); }
+#hava-kaynak a { color: var(--neon); text-decoration: none; }
+#hava-kaynak a:hover { text-decoration: underline; }
+#hava-kaynak.uyari { color: var(--sari); }
 #hava-karar.uyari { color: var(--kirmizi); }
 .hava-izgara { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
 .hava-izgara span { display: flex; flex-direction: column; min-width: 0; }

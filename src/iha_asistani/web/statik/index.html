@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=26">
+  <link rel="stylesheet" href="/statik/stil.css?v=27">
 </head>
 <body>
 <div class="iskelet">
@@ -215,7 +215,7 @@
             <label>Görüş <span class="birimli"><input id="d-gorus" type="number" value="10000" min="0" step="100"> m</span></label>
             <label>Yağış <span class="birimli"><input id="d-yagis" type="number" value="0" min="0"> mm/sa</span></label>
             <button id="d-hava"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg> Hava Uygula</button>
-            <button id="d-hava-normal"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg> Hava Normal</button>
+            <button id="d-hava-normal" title="Elle girilen havayı bırakıp canlı havaya (Open-Meteo) döner"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg> <span id="d-hava-normal-yazi">Canlı Hava</span></button>
             <button id="d-notam" disabled title="Önce haritada bir nokta seçin">NOTAM aç</button>
             <button id="d-notam-kapat">Son NOTAM'ı kapat</button>
             <button id="d-baglanti-kes">Bağlantıyı kes</button>
@@ -280,7 +280,7 @@
 
       <!-- Hava durumu (sistemin kullandığı) -->
       <div class="alt-panel cam hava-panel">
-        <div class="alt-baslik"><h2>Hava Durumu</h2><small>sistemin kullandığı</small></div>
+        <div class="alt-baslik"><h2>Hava Durumu</h2><small id="hava-kaynak" title="Güvenlik kurallarının kullandığı hava">—</small></div>
         <div class="hava-ust">
           <svg id="hava-simge" class="hava-simge" viewBox="0 0 64 48" width="72" height="54" aria-hidden="true"></svg>
           <div><b id="s-ruzgar" class="buyuk-deger">—</b><small id="hava-karar">—</small></div>
@@ -288,7 +288,7 @@
         <div class="hava-izgara">
           <span><small>Görüş</small><b id="s-gorus">—</b></span>
           <span><small>Yağış</small><b id="s-yagis">—</b></span>
-          <span><small>Araç</small><b id="s-arac">—</b></span>
+          <span title="Ani rüzgâr (son 15 dk en yüksek, 10 m); yalnız gösterilir, kurallara girmez"><small>Hamle</small><b id="s-hamle">—</b></span>
         </div>
         <b id="t-hava" hidden>—</b>
         <span hidden>Oturum: <span id="s-sure">—</span></span>
@@ -317,7 +317,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=26"></script>
-  <script src="/statik/uygulama.js?v=26"></script>
+  <script src="/statik/gercek_harita.js?v=27"></script>
+  <script src="/statik/uygulama.js?v=27"></script>
 </body>
 </html>

@@ -31,6 +31,7 @@ from iha_asistani.anlama import KomutAnlayici, OllamaIstemcisi
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.arac.arayuz import Arac
 from iha_asistani.arac.konum import ev_bilgisi_yukle
+from iha_asistani.canli_hava import KAYNAK_ADI, CanliHava
 from iha_asistani.guvenlik import KALABALIK, GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
 from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
@@ -159,8 +160,13 @@ class Sunucu:
         adim_s: float = 0.1,
         yayin_her_adim: int = 2,
         zamani_otomatik_ilerlet: bool = True,
+        canli_hava: CanliHava | None = None,
     ) -> None:
         self.yonetici = yonetici
+        # Hava kaynağı: "canli" (Open-Meteo) ya da "elle" (deney paneli / varsayılan sabit hava).
+        # Deney panelinden hava girilince "elle"ye geçilir; "Hava Normal" canlıya döndürür.
+        self.canli_hava = canli_hava
+        self.hava_kaynagi = "canli" if canli_hava is not None else "elle"
         self.arac_turu = arac_turu
         self.adim_s = adim_s
         self.yayin_her_adim = yayin_her_adim
@@ -198,8 +204,34 @@ class Sunucu:
             "bekleyen_gorev": y.bekleyen_gorev.model_dump() if y.bekleyen_gorev else None,
             "baglanti_var": getattr(y.arac, "baglanti_var", True),
             "hava": dataclasses.asdict(y.guvenlik.baglam.hava),
-            "guvenlik": guvenlik_ozeti(y),   # Güvenlik Durumu paneli (yalnız okur)
+            "guvenlik": guvenlik_ozeti(y, hava_notu=self._canli_hava_eksigi()),  # yalnız okur
+            "hava_kaynagi": self._hava_kaynagi_json(),
         }
+
+    def _canli_hava_eksigi(self) -> str | None:
+        """Canlı hava seçili ama veri yok ya da 30 dk'dan eski: Güvenlik Durumu'nda sarı uyarı."""
+        c = self.canli_hava
+        if self.hava_kaynagi != "canli" or c is None:
+            return None
+        if c.olcum is None:
+            return "Canlı hava alınamadı (internet?)"
+        if c.bayat_mi():
+            return f"Canlı hava {c.yas_dk():.0f} dk eski"
+        return None
+
+    def _hava_kaynagi_json(self) -> dict[str, Any]:
+        c = self.canli_hava
+        bilgi: dict[str, Any] = {"tur": self.hava_kaynagi, "canli_var": c is not None, "kaynak": KAYNAK_ADI}
+        if c is not None:
+            o = c.olcum
+            yas = c.yas_dk()
+            bilgi.update({
+                "hata": c.hata, "yas_dk": None if yas is None else round(yas, 1),
+                "zaman": o.zaman if o else None,
+                "hamle_kt": o.hamle_kt if o else None,
+                "ruzgar_kt": {"10": o.ruzgar_10m_kt, "80": o.ruzgar_80m_kt, "120": o.ruzgar_120m_kt} if o else None,
+            })
+        return bilgi
 
     def harita(self) -> dict[str, Any]:
         baglam = self.yonetici.guvenlik.baglam
@@ -350,16 +382,58 @@ class Sunucu:
 
     # ------------------------------------------------- deney paneli (senaryolar)
 
+    def _havayi_uygula(self, hava: HavaDurumu) -> None:
+        """Kilit ALTINDA: güvenlik katmanına ve aracın fiziğine (simülatör / SITL) verir."""
+        self.yonetici.guvenlik.baglam.hava = hava
+        ayarla = getattr(self.yonetici.arac, "hava_ayarla", None)
+        if ayarla:
+            ayarla(hava)
+
     def hava_ayarla(self, istek: HavaIstegi) -> dict[str, Any]:
         hava = HavaDurumu(**istek.model_dump())
         with self.kilit:
-            self.yonetici.guvenlik.baglam.hava = hava
-            ayarla = getattr(self.yonetici.arac, "hava_ayarla", None)
-            if ayarla:
-                ayarla(hava)  # simülatörün / SITL'in fiziğine de ver
+            self.hava_kaynagi = "elle"
+            self._havayi_uygula(hava)
             self._kayit("senaryo", olay="hava", **dataclasses.asdict(hava))
             self._izle()
-        return {"hava": dataclasses.asdict(hava)}
+        return {"hava": dataclasses.asdict(hava), "kaynak": "elle"}
+
+    def canli_havaya_don(self) -> dict[str, Any]:
+        if self.canli_hava is None:
+            raise HTTPException(409, "Canlı hava kapalı (sunucu --canli-hava-yok ile başlatıldı).")
+        with self.kilit:
+            self.hava_kaynagi = "canli"
+            self._kayit("senaryo", olay="hava_canli")
+            self._canli_havayi_uygula(zorla=True)
+            self._izle()
+            return {"hava": dataclasses.asdict(self.yonetici.guvenlik.baglam.hava), "kaynak": "canli"}
+
+    def _canli_havayi_uygula(self, zorla: bool = False) -> None:
+        """Kilit ALTINDA, her adımda: canlı ölçümü aracın irtifasına göre uygular.
+        Rüzgâr 0,5 kt'tan az değiştiyse dokunmaz (SITL'e her adımda parametre yazılmasın)."""
+        c = self.canli_hava
+        if self.hava_kaynagi != "canli" or c is None or c.olcum is None:
+            return
+        d = self.yonetici.arac.durum
+        yeni = c.olcum.hava_durumu(d.irtifa_m if d.havada else 0.0)
+        eski = self.yonetici.guvenlik.baglam.hava
+        if (zorla or abs(yeni.ruzgar_kt - eski.ruzgar_kt) >= 0.5 or yeni.ruzgar_yonu_derece != eski.ruzgar_yonu_derece
+                or yeni.gorus_m != eski.gorus_m or yeni.yagis_mm_saat != eski.yagis_mm_saat):
+            self._havayi_uygula(yeni)
+
+    async def canli_hava_dongusu(self) -> None:
+        """Open-Meteo'dan aralıkla çeker. Ağ isteği kilit dışında, ayrı iş parçacığında."""
+        c = self.canli_hava
+        while c is not None:
+            basarili = await asyncio.to_thread(c.yenile)
+            with self.kilit:
+                if basarili and c.olcum is not None:
+                    self._kayit("canli_hava", **dataclasses.asdict(c.olcum))
+                    self._canli_havayi_uygula(zorla=True)
+                    self._izle()
+                else:
+                    self._kayit("canli_hava_hatasi", hata=c.hata)
+            await asyncio.sleep(c.aralik_s if basarili else min(60.0, c.aralik_s))
 
     def notam_ac(self, istek: NotamIstegi) -> dict[str, Any]:
         y = self.yonetici
@@ -429,6 +503,7 @@ class Sunucu:
         """Zaman döngüsünün bir adımı (kilit altında); yayınlanacak mesajları döner."""
         with self.kilit:
             self.yonetici.adim(self.adim_s)
+            self._canli_havayi_uygula()
             self._gorev_olaylarini_yayinla()
             for u in self.izleyici.kontrol_et():
                 self._uyari_ekle(u)
@@ -455,9 +530,13 @@ class Sunucu:
 def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     @contextlib.asynccontextmanager
     async def omur(_: FastAPI):
-        gorev = asyncio.create_task(sunucu.zaman_dongusu()) if sunucu.zamani_otomatik_ilerlet else None
+        gorevler = []
+        if sunucu.zamani_otomatik_ilerlet:
+            gorevler.append(asyncio.create_task(sunucu.zaman_dongusu()))
+            if sunucu.canli_hava is not None:
+                gorevler.append(asyncio.create_task(sunucu.canli_hava_dongusu()))
         yield
-        if gorev:
+        for gorev in gorevler:
             gorev.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await gorev
@@ -544,6 +623,11 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
         """Deney paneli: rüzgâr / görüş / yağış (S3)."""
         return sunucu.hava_ayarla(istek)
 
+    @app.post("/api/senaryo/hava/canli")
+    def senaryo_hava_canli() -> dict[str, Any]:
+        """Deney paneli "Hava Normal": elle girilen havayı bırakıp canlı havaya döner."""
+        return sunucu.canli_havaya_don()
+
     @app.post("/api/senaryo/notam")
     def senaryo_notam_ac(istek: NotamIstegi) -> dict[str, Any]:
         """Deney paneli: verilen noktada kare bir NOTAM açar (S4, dinamik O1)."""
@@ -582,7 +666,7 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
 
 
 def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "tcp:127.0.0.1:5760",
-                      kayit: bool = True) -> Sunucu:
+                      kayit: bool = True, canli_hava: bool = True) -> Sunucu:
     """arac_turu: 'basit' (kendi simülatörümüz) ya da 'sitl' (ArduPilot SITL)."""
     baglam = ornek_baglam()
     guvenlik = GuvenlikKatmani(baglam=baglam)
@@ -614,8 +698,12 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
         anlayici = KomutAnlayici(bulut_istemci, model=bulut_modeli, nokta_adlari=adlar, yedek=yerel)
     else:
         anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=adlar)
+    canli = None
+    if canli_hava:
+        ev = ev_bilgisi_yukle().konum
+        canli = CanliHava(ev.enlem, ev.boylam)
     sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu,
-                    kaydedici=UcusKaydi() if kayit else None)
+                    kaydedici=UcusKaydi() if kayit else None, canli_hava=canli)
     # Isındırma: bilgisayardaki model (doğrudan ya da internet modelinin yedeği) arka planda
     # önceden yüklenir; böylece ilk komut ya da internetsiz ilk komut 30-60 sn beklemez.
     yerel = anlayici if isinstance(anlayici.istemci, OllamaIstemcisi) else anlayici.yedek

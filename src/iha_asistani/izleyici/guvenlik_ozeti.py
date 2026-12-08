@@ -23,7 +23,8 @@ def _satir(ad: str, kodlar: str, durum: str, metin: str) -> dict[str, str]:
     return {"ad": ad, "kodlar": kodlar, "durum": durum, "metin": metin}
 
 
-def guvenlik_ozeti(yonetici: Any) -> list[dict[str, str]]:
+def guvenlik_ozeti(yonetici: Any, hava_notu: str | None = None) -> list[dict[str, str]]:
+    """hava_notu: canlı hava seçili ama alınamadıysa / eskidiyse (sarı uyarı olarak gösterilir)."""
     g = yonetici.guvenlik
     a, baglam = g.ayarlar, g.baglam
     d = yonetici.arac.durum
@@ -45,8 +46,12 @@ def guvenlik_ozeti(yonetici: Any) -> list[dict[str, str]]:
         nedenler.append(f"görüş {h.gorus_m:.0f} m < {a.asgari_gorus_m:.0f}")
     if h.yagis_mm_saat > a.azami_yagis_mm_saat:
         nedenler.append(f"yağış {h.yagis_mm_saat:.0f} > {a.azami_yagis_mm_saat:.0f} mm/sa")
-    satirlar.append(_satir("Hava", "G6 G7 S3", KOTU if nedenler else IYI,
-                           ", ".join(nedenler) if nedenler else "Sınırlar içinde"))
+    if nedenler:
+        satirlar.append(_satir("Hava", "G6 G7 S3", KOTU, ", ".join(nedenler)))
+    elif hava_notu:
+        satirlar.append(_satir("Hava", "G6 G7 S3", UYARI, hava_notu))
+    else:
+        satirlar.append(_satir("Hava", "G6 G7 S3", IYI, "Sınırlar içinde"))
 
     # Pil (G5, G6, S1, S2)
     pil = d.pil_yuzde

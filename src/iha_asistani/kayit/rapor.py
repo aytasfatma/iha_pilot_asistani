@@ -146,6 +146,8 @@ def _senaryo_metni(s: dict[str, Any]) -> str:
         return f"{s.get('ad')} kapatıldı"
     if olay == "baglanti":
         return "Bağlantı geri getirildi" if s.get("var") else "Bağlantı kesildi"
+    if olay == "hava_canli":
+        return "Canlı havaya dönüldü (Open-Meteo)"
     if olay == "pil":
         return f"Pil %{s.get('yuzde')} yapıldı"
     return str(olay)
