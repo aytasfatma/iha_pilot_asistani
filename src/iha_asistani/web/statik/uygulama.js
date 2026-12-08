@@ -196,6 +196,7 @@ function telemetriGoster(t) {
   const cubuk = $("pil-cubuk");
   cubuk.style.width = `${Math.max(0, Math.min(100, t.pil_yuzde))}%`;
   cubuk.style.background = pilRenk || "";
+  ozetKartlari(t);
   const aktif = gorevMetni(t.aktif_gorev), bekleyen = gorevMetni(t.bekleyen_gorev);
   const kalan = aktif && t.hedef ? ` · ${Math.hypot(t.hedef[0] - t.x_m, t.hedef[1] - t.y_m).toFixed(0)} m kaldı` : "";
   $("t-gorev").textContent = aktif ? `${aktif}${kalan}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
@@ -206,16 +207,9 @@ function telemetriGoster(t) {
   if (t.hava) {
     const h = t.hava;
     const yon = yonAdi(h.ruzgar_yonu_derece);
-    $("t-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
-    // Ok rüzgârın ESTİĞİ yönü gösterir (geldiği yönün tersi); harf geldiği yön: K, D, G, B.
-    const ok = $("ruzgar-ok");
-    ok.style.transform = `rotate(${(h.ruzgar_yonu_derece + 180) % 360}deg)`;
-    ok.parentElement.style.visibility = h.ruzgar_kt > 0 ? "visible" : "hidden";
-    $("ruzgar-harf").textContent = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][Math.round(h.ruzgar_yonu_derece / 45) % 8];
-    ok.parentElement.title = `Rüzgâr ${yon} esiyor`;
+    const harf = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][Math.round(h.ruzgar_yonu_derece / 45) % 8];
     const gorus = `${(h.gorus_m / 1000).toFixed(1)} km`;
-    $("t-gorus").textContent = gorus;
-    $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + $("ruzgar-harf").textContent : ""}`;
+    $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + harf : ""}`;
     $("s-gorus").textContent = gorus;
     $("s-yagis").textContent = `${h.yagis_mm_saat} mm/sa`;
     havaPaneli(h);
@@ -523,6 +517,36 @@ $("kalk-azalt").addEventListener("click", () => kalkIrtifasi(-5));
 $("kalk-artir").addEventListener("click", () => kalkIrtifasi(5));
 
 // Kontrol paneli sekmeleri: Kontrol (pilot) | Deney (kriz senaryoları)
+// Üst sıradaki üç kart: kalan uçuş süresi, eve dönüş, güvenlik sayacı (hepsi sunucudan gelir).
+function ozetKartlari(t) {
+  const kalan = $("t-kalan-ucus");
+  if (!t.havada) kalan.textContent = "—";
+  else if (t.kalan_ucus_dk == null) kalan.textContent = "ölçülüyor";
+  else kalan.textContent = `≈ ${Math.max(0, Math.round(t.kalan_ucus_dk))} dk`;
+  kalan.style.color = t.havada && t.kalan_ucus_dk != null && t.kalan_ucus_dk < 3 ? "var(--sari)" : "";
+
+  const eve = t.eve_donus, eveYazi = $("t-eve-donus"), evePil = $("t-eve-pil");
+  if (!eve) {
+    eveYazi.textContent = "—";
+    evePil.textContent = t.havada ? "rüzgâr çok sert" : "";
+  } else {
+    const s = Math.round(eve.sure_s);
+    eveYazi.textContent = s < 90 ? `≈ ${s} sn` : `≈ ${Math.round(s / 60)} dk`;
+    evePil.textContent = `%${Math.ceil(eve.pil_yuzde)} pil`;
+  }
+
+  const k = t.komut_sayaci;
+  if (k) {
+    $("t-komut-sayisi").textContent = `${k.komut} komut`;
+    const engel = $("t-engellenen");
+    engel.textContent = `${k.engellenen} engellendi`;
+    engel.className = k.engellenen > 0 ? "uyari" : "";
+    const kurallar = Object.entries(k.kurallar || {}).map(([kod, n]) => `${kod}: ${n}`).join(", ");
+    $("guvenlik-kart").title = `Bu oturumda pilottan ${k.komut} komut geldi; güvenlik katmanı ${k.engellenen} tanesini engelledi`
+      + (kurallar ? ` (${kurallar})` : "") + `. İzleyici kendiliğinden ${k.otomatik} kez müdahale etti.`;
+  }
+}
+
 function sekmeAc(ad) {
   document.querySelectorAll("[data-sekme]").forEach((b) => {
     const etkin = b.dataset.sekme === ad;

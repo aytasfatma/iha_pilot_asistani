@@ -211,7 +211,64 @@ class Sunucu:
             "guvenlik": guvenlik_ozeti(y, hava_notu=self._canli_hava_eksigi()),  # yalnız okur
             "hava_kaynagi": self._hava_kaynagi_json(),
             "pil_siniri_yuzde": self._pil_siniri(),
+            "kalan_ucus_dk": self._kalan_ucus_dk(),
+            "eve_donus": self._eve_donus(),
+            "komut_sayaci": self._komut_sayaci(),
         }
+
+    def _kalan_ucus_dk(self) -> float | None:
+        """Pilin son ~1 dk'daki gerçek azalma hızına göre eve dönüş sınırına kaç dakika kaldığı.
+        Tahmindir: en az 30 sn kesintisiz uçuş verisi yoksa None. Deney panelinden pilin bir anda
+        değiştirilmesi (saniyede %1'den büyük sıçrama) hıza katılmaz."""
+        sinir = self._pil_siniri()
+        d = self.yonetici.arac.durum
+        if not d.havada or sinir is None:
+            return None
+        son = [o for o in self.gecmis if o["z"] >= d.zaman_s - 90]
+        # yalnız sondaki kesintisiz havada kısmı
+        i = len(son)
+        while i > 0 and son[i - 1]["irtifa"] > 0.5:
+            i -= 1
+        son = son[i:]
+        if len(son) < 2 or son[-1]["z"] - son[0]["z"] < 30:
+            return None
+        harcanan = sum(a["pil"] - b["pil"] for a, b in zip(son, son[1:]) if 0 <= a["pil"] - b["pil"] <= 1.0)
+        hiz = harcanan / (son[-1]["z"] - son[0]["z"])        # % / sn
+        if hiz <= 1e-6:
+            return None
+        return round(max(0.0, d.pil_yuzde - sinir) / hiz / 60, 1)
+
+    def _eve_donus(self) -> dict[str, float] | None:
+        """Şimdi eve dönülse: süre (sn) ve pil (%), güvenlik katmanının G5 hesabıyla (rüzgâr dahil,
+        en kötü durum: tam karşıdan). İniş süresi dahil değil. Yerdeyken ya da ilerlenemiyorsa None."""
+        y = self.yonetici
+        d = y.arac.durum
+        if not d.havada:
+            return None
+        g = y.guvenlik
+        mesafe = y.arac.evden_uzaklik_m()
+        carpan = g.ruzgar_carpani()
+        if math.isinf(carpan):
+            return None
+        return {"sure_s": round(mesafe / g.ayarlar.seyir_hizi_m_s * carpan),
+                "pil_yuzde": round(g.eve_donus_pil_yuzde(Nokta(x=d.x_m, y=d.y_m)), 1)}
+
+    def _komut_sayaci(self) -> dict[str, Any]:
+        """Bu oturumda pilotun komutları, güvenlik katmanının engelledikleri (hangi kurallar)
+        ve sürekli izleyicinin kendi başına yaptıkları."""
+        olaylar = self.yonetici.olaylar
+        if getattr(self, "_sayac_onbellek", (None, None))[0] == len(olaylar):
+            return self._sayac_onbellek[1]
+        pilot = [o for o in olaylar if o.get("kaynak") == "pilot"]
+        engel = [o for o in pilot if o.get("tur") == "reddedildi"]
+        kurallar: dict[str, int] = {}
+        for o in engel:
+            for k in o.get("kurallar") or []:
+                kurallar[k] = kurallar.get(k, 0) + 1
+        sonuc = {"komut": len(pilot), "engellenen": len(engel), "kurallar": kurallar,
+                 "otomatik": sum(1 for o in olaylar if o.get("kaynak") == "izleyici" and o.get("tur") == "uygulandi")}
+        self._sayac_onbellek = (len(olaylar), sonuc)
+        return sonuc
 
     def _pil_siniri(self) -> float | None:
         """Pil grafiğindeki sınır çizgisi: havada eve dönüş sınırı (S1: eve dönüş + yedek),

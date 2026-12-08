@@ -120,15 +120,15 @@ button:disabled { opacity: .45; cursor: default; }
 .ozet-kart b { font-size: 20px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .simge { width: 32px; height: 32px; flex: none; color: var(--neon); }
 .pil-kart .simge { color: var(--yesil); }
-.pil-ic { flex: 1; min-width: 0; }
-.pil-satir { display: flex; align-items: center; gap: 10px; }
-.pil-cubuk { flex: 1; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
+.kart-yan { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.ozet-kart .kart-yan small { font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.kart-yan small.kotu { color: var(--kirmizi); }
+.kart-yan small.uyari { color: var(--sari); }
+.pil-yan { width: 54px; }
+.pil-cubuk { width: 100%; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); overflow: hidden; }
 .pil-cubuk > span { display: block; height: 100%; width: 0; background: var(--yesil); border-radius: 3px; box-shadow: 0 0 8px rgba(52, 211, 153, .7); transition: width .4s; }
 .degisim { margin-left: auto; font-size: 12px; color: var(--yesil); white-space: nowrap; }
 .degisim.dusus { color: var(--sari); }
-.yon-oku { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--neon); }
-.yon-oku svg { fill: rgba(56, 189, 248, .35); transition: transform .4s; }
-.yon-oku small { color: var(--soluk); font-size: 11px; }
 
 /* ================================================================ ORTA: HARİTA + KONTROLLER */
 .orta { display: grid; min-height: 0; }

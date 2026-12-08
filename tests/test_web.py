@@ -386,10 +386,10 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     Ekranda yalnız sistemin ürettiği bilgiler olmalı (sahte sıcaklık, nem, sinyal yok)."""
     istemci, _ = istemci_ve_sunucu
     sayfa = istemci.get("/").text
-    for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-ruzgar", "guvenlik-listesi",
-                "guvenlik-ozet", "t-gorev", "t-hava", "t-gorus", "s-ruzgar", "s-gorus", "s-yagis",
+    for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-kalan-ucus", "guvenlik-listesi",
+                "guvenlik-ozet", "t-gorev", "t-hava", "t-eve-donus", "t-eve-pil", "s-ruzgar", "s-gorus", "s-yagis",
                 "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
-                "yardim-kutusu", "zil", "zil-sayi", "ruzgar-ok",
+                "yardim-kutusu", "zil", "zil-sayi", "t-komut-sayisi", "t-engellenen", "guvenlik-kart",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
                 "nokta-ara", "menu-sohbet", "kalk-azalt", "kalk-artir", "sekme-kontrol", "sekme-deney",
                 "dugme-notu", "s-firtina", "s-pil-kritik", "s-baglanti", "s-notam-rota", "s-normal"):
@@ -434,3 +434,31 @@ def test_grafik_gecmisi_ve_pil_siniri():
         assert set(gecmis[0]) == {"z", "x", "y", "irtifa", "hiz", "pil", "pil_siniri"}
         sinir = istemci.get("/api/durum").json()["pil_siniri_yuzde"]
         assert sinir == 20.0                          # evin üstünde: dönüş 0 + %20 yedek
+
+
+def test_ozet_kartlari_kalan_ucus_eve_donus_komut_sayaci():
+    """Üst kartlar: kalan uçuş (en az 30 sn uçuş verisi gerekir), eve dönüş (havadayken),
+    güvenlik sayacı (pilot komutları, engellenenler ve hangi kurallar)."""
+    sunucu = sunucu_kur()
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        d = istemci.get("/api/durum").json()
+        assert d["kalan_ucus_dk"] is None and d["eve_donus"] is None
+        assert d["komut_sayaci"] == {"komut": 0, "engellenen": 0, "kurallar": {}, "otomatik": 0}
+
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 500})   # G1: 120 m üstü
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+        sayac = istemci.get("/api/durum").json()["komut_sayaci"]
+        assert sayac["komut"] == 2 and sayac["engellenen"] == 1 and "G1" in sayac["kurallar"]
+
+        for i in range(1, 101):                      # 10 sn: henüz tahmin yok
+            sunucu._dongu_adimi(i)
+        d = istemci.get("/api/durum").json()
+        assert d["havada"] and d["kalan_ucus_dk"] is None
+        assert d["eve_donus"] is not None and d["eve_donus"]["sure_s"] >= 0
+
+        istemci.post("/api/dogrudan", json={"eylem": "git", "hedef": {"x": -150, "y": 0}})  # yasak bölgelerden uzak
+        for i in range(101, 601):                    # 50 sn daha
+            sunucu._dongu_adimi(i)
+        d = istemci.get("/api/durum").json()
+        assert d["kalan_ucus_dk"] is not None and d["kalan_ucus_dk"] > 0
+        assert d["eve_donus"]["sure_s"] > 0 and d["eve_donus"]["pil_yuzde"] > 0
