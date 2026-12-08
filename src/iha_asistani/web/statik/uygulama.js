@@ -201,6 +201,7 @@ function telemetriGoster(t) {
   $("t-gorev").textContent = aktif ? `${aktif}${kalan}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
   $("t-gorev").title = $("t-gorev").textContent;
   guvenlikGoster(t.guvenlik || []);
+  dugmeleriGuncelle(t);
   havaKaynagiGoster(t.hava_kaynagi);
   if (t.hava) {
     const h = t.hava;
@@ -347,6 +348,38 @@ function ucusSuresiGuncelle(t) {
     .map((n) => String(n).padStart(2, "0")).join(":");
 }
 
+// Pilot düğmeleri: o an işe yaramayan soluk olur, üstüne gelince (ve altta) nedeni yazar.
+// Yalnız kolaylık içindir: her komut yine güvenlik katmanından geçer.
+function dugmeDurumu(eylem, t) {
+  const gorev = t.aktif_gorev || t.bekleyen_gorev;
+  if (t.baglanti_var === false) return "Araçla bağlantı yok";
+  switch (eylem) {
+    case "kalk": return t.havada ? "Araç zaten havada" : null;
+    case "dur": return t.havada ? null : "Araç yerde";
+    case "devam": return t.bekleyen_gorev ? null : "Duraklatılmış görev yok";
+    case "iptal": return gorev ? null : "İptal edilecek görev yok";
+    case "eve_don": return !t.havada ? "Araç yerde" : t.mod === "EVE_DON" ? "Zaten eve dönülüyor" : null;
+    case "in": return !t.havada ? "Araç yerde" : t.mod === "INIS" ? "Zaten iniliyor" : null;
+    default: return null;
+  }
+}
+const DUGME_IPUCU = { kalk: "Kalkış", dur: "Olduğu yerde dur (görev duraklar)", devam: "Duraklatılan göreve devam",
+  iptal: "Görevi iptal et, olduğu yerde bekle", eve_don: "Eve dön ve in", in: "Olduğu yere in" };
+function dugmeleriGuncelle(t) {
+  document.querySelectorAll("[data-komut]").forEach((d) => {
+    const neden = dugmeDurumu(d.dataset.komut, t);
+    d.disabled = !!neden;
+    d.title = neden ? `${DUGME_IPUCU[d.dataset.komut]}: ${neden}` : DUGME_IPUCU[d.dataset.komut];
+  });
+  $("kalk-azalt").disabled = $("kalk-artir").disabled = $("kalk-irtifa").disabled = t.havada;
+  const notlar = { YERDE: "Araç yerde: kalkış irtifasını seçip Kalkış'a basın.",
+    BEKLE: t.bekleyen_gorev ? "Görev duraklatıldı: Devam ya da İptal." : "Havada bekliyor: haritadan nokta seçin ya da sohbete yazın.",
+    GIT: "Hedefe gidiyor: Dur ile duraklatabilirsiniz.", KALKIS: "Kalkıyor…",
+    EVE_DON: "Eve dönüyor; varınca inecek.", INIS: "İniyor…" };
+  $("dugme-notu").textContent = t.baglanti_var === false ? "Araçla bağlantı yok: otopilot kendi başına iner (S5)."
+    : notlar[t.mod] || "";
+}
+
 // Güvenlik Durumu paneli: sunucunun her telemetride gönderdiği kural özeti (yalnız gösterir).
 function guvenlikGoster(satirlar) {
   const liste = $("guvenlik-listesi");
@@ -456,8 +489,8 @@ setInterval(saatiGoster, 10000);
 // Sol menü: "Deney" deney panelini açar; "Yardım" örnek komutları gösterir.
 $("menu-deney").addEventListener("click", () => {
   $("kontrol-paneli").open = true;
-  $("deney-paneli").open = true;
-  $("deney-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
+  sekmeAc("deney");
+  $("kontrol-paneli").scrollIntoView({ behavior: "smooth", block: "start" });
 });
 $("menu-sohbet").addEventListener("click", () => {
   $("sohbet-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
@@ -480,7 +513,26 @@ $("nokta-ara").addEventListener("change", (e) => {
   noktaSec(Math.round(x), Math.round(y));
   e.target.value = "";
 });
-$("kalk-irtifa").addEventListener("input", (e) => { $("kalk-gosterge").textContent = e.target.value || "—"; });
+// Kalkış irtifası: − / + 5 m (5–120 m); kutuya elle de yazılabilir.
+function kalkIrtifasi(degisim) {
+  const k = $("kalk-irtifa");
+  const v = Math.round((Number(k.value) || 30) / 5) * 5 + degisim;
+  k.value = Math.min(120, Math.max(5, v));
+}
+$("kalk-azalt").addEventListener("click", () => kalkIrtifasi(-5));
+$("kalk-artir").addEventListener("click", () => kalkIrtifasi(5));
+
+// Kontrol paneli sekmeleri: Kontrol (pilot) | Deney (kriz senaryoları)
+function sekmeAc(ad) {
+  document.querySelectorAll("[data-sekme]").forEach((b) => {
+    const etkin = b.dataset.sekme === ad;
+    b.classList.toggle("etkin", etkin);
+    b.setAttribute("aria-selected", etkin);
+  });
+  $("sekme-kontrol").hidden = ad !== "kontrol";
+  $("sekme-deney").hidden = ad !== "deney";
+}
+document.querySelectorAll("[data-sekme]").forEach((b) => b.addEventListener("click", () => sekmeAc(b.dataset.sekme)));
 function yardimGoster(acik) {
   $("yardim-kutusu").hidden = !acik;
   $("menu-yardim").setAttribute("aria-expanded", String(acik));
@@ -883,6 +935,33 @@ $("d-baglanti-kes").addEventListener("click", () => {
 $("d-baglanti-kur").addEventListener("click", () => {
   konsolaYaz("bilgi", "Deney:", "Bağlantı geri getirildi.");
   senaryo("/api/senaryo/baglanti", { var: true });
+});
+// Hazır kriz senaryoları (Deney sekmesi)
+$("s-firtina").addEventListener("click", () => {
+  $("d-ruzgar").value = 30;
+  havaGonder({ ruzgar_kt: 30, ruzgar_yonu_derece: Number($("d-ruzgar-yon").value), gorus_m: 10000, yagis_mm_saat: 0 });
+});
+$("s-pil-kritik").addEventListener("click", () => {
+  konsolaYaz("bilgi", "Deney:", "Pil %15 yapıldı.");
+  senaryo("/api/senaryo/pil", { yuzde: 15 });
+});
+$("s-baglanti").addEventListener("click", () => $("d-baglanti-kes").click());
+$("s-notam-rota").addEventListener("click", async () => {
+  const t = durum.telemetri;
+  if (!t || !t.hedef || !t.havada) {
+    konsolaYaz("reddedildi", "Deney:", "Önce drone'u bir hedefe gönderin; NOTAM gittiği yolun ortasına açılır.");
+    return;
+  }
+  const x = Math.round((t.x_m + t.hedef[0]) / 2), y = Math.round((t.y_m + t.hedef[1]) / 2);
+  const v = await senaryo("/api/senaryo/notam", { x, y, boyut_m: 100 });
+  if (v.ad) konsolaYaz("bilgi", "Deney:", `${v.ad} rotanın üstüne açıldı (${x}, ${y}), 100 m × 100 m.`);
+});
+$("s-normal").addEventListener("click", async () => {
+  $("d-hava-normal").click();
+  await senaryo("/api/senaryo/baglanti", { var: true });
+  const c = await fetch("/api/senaryo/notam", { method: "DELETE" });   // açık NOTAM yoksa 404: sessiz geç
+  const v = c.ok ? await c.json() : {};
+  konsolaYaz("bilgi", "Deney:", `Normale dönüldü: hava, bağlantı${v.ad ? `, ${v.ad} kapatıldı` : ""}.`);
 });
 $("d-pil-ayarla").addEventListener("click", () => {
   const yuzde = Number($("d-pil").value);

@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=29">
+  <link rel="stylesheet" href="/statik/stil.css?v=30">
 </head>
 <body>
 <div class="iskelet">
@@ -174,11 +174,25 @@
           <span class="hazir-hap"><span id="s-isik" class="s-isik" aria-hidden="true"></span><span id="s-durum">Bağlanıyor…</span></span>
         </summary>
         <div class="kontrol-icerik">
+        <div class="sekmeler panel-sekmeleri" role="tablist">
+          <button type="button" class="sekme etkin" data-sekme="kontrol" role="tab" aria-selected="true">Kontrol</button>
+          <button type="button" class="sekme" data-sekme="deney" role="tab" aria-selected="false">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg> Deney</button>
+        </div>
+
+        <!-- Kontrol: pilotun düğmeleri (o an işe yaramayanlar soluk, üstüne gelince nedeni yazar) -->
+        <div class="sekme-icerik" id="sekme-kontrol" role="tabpanel">
         <div class="dugmeler">
-          <button data-komut="kalk" class="buyuk">
-            <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>
-            <b>Kalkış</b><small>(İrtifa: <span id="kalk-gosterge">30</span> m)</small>
-          </button>
+          <div class="kalk-hucre">
+            <button data-komut="kalk" class="buyuk">
+              <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg><b>Kalkış</b>
+            </button>
+            <div class="kalk-ayar" title="Kalkış irtifası">
+              <button type="button" id="kalk-azalt" aria-label="Kalkış irtifasını 5 m azalt">−</button>
+              <label><input id="kalk-irtifa" type="number" value="30" min="5" max="120" step="5" aria-label="Kalkış irtifası (m)"> m</label>
+              <button type="button" id="kalk-artir" aria-label="Kalkış irtifasını 5 m artır">+</button>
+            </div>
+          </div>
           <button data-komut="dur" class="buyuk">
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><b>Dur</b>
           </button>
@@ -195,35 +209,42 @@
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg><b>İniş</b>
           </button>
         </div>
-        <label class="kalk-satir">Kalkış irtifası
-          <input id="kalk-irtifa" type="number" value="30" min="1" step="1"> m
-        </label>
+        <p class="dugme-notu" id="dugme-notu" aria-live="polite"></p>
+        </div>
 
-        <details class="deney" id="deney-paneli" open>
-          <summary>
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>
-            Deney Paneli (Kriz Senaryoları)
-          </summary>
-          <div class="deney-izgara">
-            <label>Rüzgâr <span class="birimli"><input id="d-ruzgar" type="number" value="0" min="0" max="100"> kt</span></label>
-            <label>Yönü
-              <select id="d-ruzgar-yon">
-                <option value="0">Kuzeyden</option><option value="90">Doğudan</option>
-                <option value="180">Güneyden</option><option value="270">Batıdan</option>
-              </select>
-            </label>
-            <label>Görüş <span class="birimli"><input id="d-gorus" type="number" value="10000" min="0" step="100"> m</span></label>
-            <label>Yağış <span class="birimli"><input id="d-yagis" type="number" value="0" min="0"> mm/sa</span></label>
-            <button id="d-hava"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg> Hava Uygula</button>
-            <button id="d-hava-normal" title="Elle girilen havayı bırakıp canlı havaya (Open-Meteo) döner"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg> <span id="d-hava-normal-yazi">Canlı Hava</span></button>
-            <button id="d-notam" disabled title="Önce haritada bir nokta seçin">NOTAM aç</button>
-            <button id="d-notam-kapat">Son NOTAM'ı kapat</button>
-            <button id="d-baglanti-kes">Bağlantıyı kes</button>
-            <button id="d-baglanti-kur">Bağlantıyı getir</button>
-            <label>Pil <span class="birimli"><input id="d-pil" type="number" value="25" min="0" max="100"> %</span></label>
-            <button id="d-pil-ayarla">Pili ayarla</button>
+        <!-- Deney: kriz senaryoları (tez deneyleri ve demo için) -->
+        <div class="sekme-icerik" id="sekme-deney" role="tabpanel" hidden>
+          <p class="deney-not">Tek tıkla kriz: sistemin nasıl tepki verdiğini izleyin.</p>
+          <div class="hazir-senaryolar">
+            <button type="button" id="s-firtina" title="Rüzgâr 30 kt (fırtına sınırı 28 kt): S3">🌪 Fırtına</button>
+            <button type="button" id="s-pil-kritik" title="Pil %15: S1 / S2">🔋 Pil kritik</button>
+            <button type="button" id="s-baglanti" title="Yer istasyonu bağlantısı kopar: S5">📡 Bağlantı kopsun</button>
+            <button type="button" id="s-notam-rota" title="Drone'un gittiği yolun ortasına yasak bölge açılır: S4">⛔ Rotaya NOTAM</button>
           </div>
-        </details>
+          <button type="button" id="s-normal" class="normale-don" title="Canlı hava, bağlantı geri, son NOTAM kapalı">↺ Her şeyi normale döndür</button>
+          <details class="deney" id="deney-paneli">
+            <summary>Ayrıntılı (değerleri elle gir)</summary>
+            <div class="deney-izgara">
+              <label>Rüzgâr <span class="birimli"><input id="d-ruzgar" type="number" value="0" min="0" max="100"> kt</span></label>
+              <label>Yönü
+                <select id="d-ruzgar-yon">
+                  <option value="0">Kuzeyden</option><option value="90">Doğudan</option>
+                  <option value="180">Güneyden</option><option value="270">Batıdan</option>
+                </select>
+              </label>
+              <label>Görüş <span class="birimli"><input id="d-gorus" type="number" value="10000" min="0" step="100"> m</span></label>
+              <label>Yağış <span class="birimli"><input id="d-yagis" type="number" value="0" min="0"> mm/sa</span></label>
+              <button id="d-hava"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.5 3.5 0 0 0 7 18z"/></svg> Hava Uygula</button>
+              <button id="d-hava-normal" title="Elle girilen havayı bırakıp canlı havaya (Open-Meteo) döner"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg> <span id="d-hava-normal-yazi">Canlı Hava</span></button>
+              <button id="d-notam" disabled title="Önce haritada bir nokta seçin">Seçili noktaya NOTAM</button>
+              <button id="d-notam-kapat">Son NOTAM'ı kapat</button>
+              <button id="d-baglanti-kes">Bağlantıyı kes</button>
+              <button id="d-baglanti-kur">Bağlantıyı getir</button>
+              <label>Pil <span class="birimli"><input id="d-pil" type="number" value="25" min="0" max="100"> %</span></label>
+              <button id="d-pil-ayarla">Pili ayarla</button>
+            </div>
+          </details>
+        </div>
         </div>
       </details>
 
@@ -317,7 +338,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=29"></script>
-  <script src="/statik/uygulama.js?v=29"></script>
+  <script src="/statik/gercek_harita.js?v=30"></script>
+  <script src="/statik/uygulama.js?v=30"></script>
 </body>
 </html>

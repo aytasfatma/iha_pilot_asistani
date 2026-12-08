@@ -391,7 +391,8 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
                 "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
                 "yardim-kutusu", "zil", "zil-sayi", "ruzgar-ok",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
-                "nokta-ara", "menu-sohbet", "kalk-gosterge"):
+                "nokta-ara", "menu-sohbet", "kalk-azalt", "kalk-artir", "sekme-kontrol", "sekme-deney",
+                "dugme-notu", "s-firtina", "s-pil-kritik", "s-baglanti", "s-notam-rota", "s-normal"):
         assert f'id="{oge}"' in sayfa, oge
     for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs", "Görevler", "Ayarlar"):
         assert sahte not in sayfa, sahte
