@@ -171,7 +171,7 @@ button:disabled { opacity: .45; cursor: default; }
 }
 .lejant i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
 .l-ev { background: var(--yesil); }
-.l-sinir { background: var(--mavi); }
+.l-sinir { background: transparent; border: 1.5px dashed rgba(255, 255, 255, .75); box-sizing: border-box; }
 .l-yasak { background: var(--kirmizi); }
 .l-kalabalik { background: #fb923c; }
 .l-nokta { background: var(--mor); }

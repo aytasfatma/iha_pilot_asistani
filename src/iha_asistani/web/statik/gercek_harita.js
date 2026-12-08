@@ -118,8 +118,13 @@
   function bolgeleriCiz(H) {
     if (!katman) return;
     katman.clearLayers();
+    // Uçuş alanı sınırı: koyu gölge üstünde beyaz kesik çizgi (açık çatılarda da koyu zeminde de okunur;
+    // rotaların kırmızı / yeşil / mavisiyle karışmaz).
+    const yaricap = H.ev_yaricapi_m || 500;
+    L.circle(kuresele(0, 0), { radius: yaricap, color: "#05101c", opacity: 0.55, weight: 4.5, fill: false, interactive: false })
+      .addTo(katman);
     L.circle(kuresele(0, 0), {
-      radius: H.ev_yaricapi_m || 500, color: "#22d3ee", weight: 2, dashArray: "8 6", fill: false, interactive: false,
+      radius: yaricap, color: "#ffffff", opacity: 0.95, weight: 1.8, dashArray: "7 6", fill: false, interactive: false,
     }).addTo(katman);
     for (const b of H.yasak_bolgeler) {
       const kalabalik = b.tur === "kalabalik", renk = kalabalik ? "#fb923c" : "#f87171";
