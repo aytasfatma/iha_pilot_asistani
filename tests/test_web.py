@@ -389,7 +389,7 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-kalan-ucus", "guvenlik-listesi",
                 "guvenlik-ozet", "t-gorev", "t-hava", "t-eve-donus", "t-eve-pil", "s-ruzgar", "s-gorus", "s-yagis",
                 "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
-                "yardim-kutusu", "zil", "zil-sayi", "t-son-karar", "t-son-komut", "t-engellenen", "guvenlik-kart",
+                "yardim-kutusu", "zil", "zil-sayi", "t-son-karar", "t-son-komut", "oneri-uygula", "guvenlik-kart",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
                 "nokta-ara", "menu-sohbet", "kalk-azalt", "kalk-artir", "sekme-kontrol", "sekme-deney",
                 "dugme-notu", "s-firtina", "s-pil-kritik", "s-baglanti", "s-notam-rota", "s-normal"):
@@ -466,3 +466,21 @@ def test_ozet_kartlari_kalan_ucus_eve_donus_komut_sayaci():
         d = istemci.get("/api/durum").json()
         assert d["kalan_ucus_dk"] is not None and d["kalan_ucus_dk"] > 0
         assert d["eve_donus"]["sure_s"] > 0 and d["eve_donus"]["pil_yuzde"] > 0
+
+
+def test_son_karar_karti_bekleyen_oneri():
+    """Güvenlik katmanı komutu reddedip düzeltilmiş komut önerirse (ör. 500 m yerine 120 m)
+    telemetri öneriyi taşır (Son karar kartındaki "Öneriyi uygula"); "evet" ile uygulanınca düşer."""
+    sunucu = sunucu_kur()
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        assert istemci.get("/api/durum").json()["bekleyen_oneri"] is None
+        y = istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 500}).json()
+        assert y["tur"] == "reddedildi" and "G1" in y["kurallar"] and y["oneri_var"]
+        d = istemci.get("/api/durum").json()
+        assert d["komut_sayaci"]["son"]["tur"] == "reddedildi"
+        assert d["bekleyen_oneri"]["eylem"] == "kalk" and d["bekleyen_oneri"]["irtifa_m"] == 120
+        with sunucu.kilit:
+            cevap = sunucu.yonetici.oneri_cevabi("evet")
+        assert cevap is not None and cevap.tur.value == "uygulandi"
+        d = istemci.get("/api/durum").json()
+        assert d["bekleyen_oneri"] is None and d["komut_sayaci"]["son"]["tur"] == "uygulandi"

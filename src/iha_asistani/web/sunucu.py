@@ -214,6 +214,8 @@ class Sunucu:
             "kalan_ucus_dk": self._kalan_ucus_dk(),
             "eve_donus": self._eve_donus(),
             "komut_sayaci": self._komut_sayaci(),
+            # Güvenlik katmanının reddedip yerine önerdiği komut (pilot "evet" derse uygulanır).
+            "bekleyen_oneri": (lambda o: o.model_dump() if o is not None else None)(self.yonetici.bekleyen_oneri()),
         }
 
     def _kalan_ucus_dk(self) -> float | None:

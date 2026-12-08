@@ -543,13 +543,13 @@ function ozetKartlari(t) {
 
   const k = t.komut_sayaci;
   if (!k) return;
-  const engel = $("t-engellenen");
-  engel.textContent = k.engellenen > 0 ? `${k.engellenen} engel` : "";
-  engel.className = k.engellenen > 0 ? "uyari" : "";
   const kurallar = Object.entries(k.kurallar || {}).map(([kod, n]) => `${kod}: ${n}`).join(", ");
   const ozet = `Bu oturumda pilottan ${k.komut} komut geldi; güvenlik katmanı ${k.engellenen} tanesini engelledi`
     + (kurallar ? ` (${kurallar})` : "") + `. İzleyici kendiliğinden ${k.otomatik} kez müdahale etti.`;
-  const karar = $("t-son-karar"), baslik = $("t-son-komut"), s = k.son;
+  const karar = $("t-son-karar"), baslik = $("t-son-komut"), s = k.son, dugme = $("oneri-uygula");
+  const oneri = t.bekleyen_oneri && s && s.tur === "reddedildi" ? t.bekleyen_oneri : null;
+  dugme.hidden = !oneri;
+  if (oneri) dugme.title = `Güvenlik katmanının önerisi: ${gorevMetni(oneri) || oneri.eylem} (yine güvenlik denetiminden geçer)`;
   if (!s) {
     karar.textContent = "Henüz komut yok";
     karar.className = "soluk";
@@ -558,20 +558,30 @@ function ozetKartlari(t) {
     return;
   }
   const komut = s.komut ? (gorevMetni(s.komut) || s.komut.eylem) : null;
-  baslik.textContent = komut ? `Son komut · ${komut}` : "Son karar";
+  const sade = (s.mesaj || "").replace(/\.$/, "");
   const kodlar = (s.kurallar || []).join(" ");
+  // Büyük yazı: kabul edildiyse "Uygulandı", reddedildiyse nedeni (güvenlik katmanının kendi cümlesi).
   const SONUC = {
-    uygulandi: ["Uygulandı", "iyi"],
-    reddedildi: [kodlar ? `Reddedildi · ${kodlar}` : "Reddedildi", "uyari"],
-    model_reddi: ["Model reddetti", "uyari"],
-    anlasilamadi: ["Anlaşılamadı", "soluk"],
-    soru: ["Soru soruldu", "soluk"],
+    uygulandi: ["Uygulandı", "iyi", "Uygulandı"],
+    reddedildi: [sade || "Reddedildi", "uyari", "Reddedildi"],
+    model_reddi: ["Model reddetti", "uyari", "Reddedildi"],
+    anlasilamadi: ["Anlaşılamadı", "soluk", "Sonuç"],
+    soru: ["Model soru sordu", "soluk", "Sonuç"],
   };
-  const [yazi, sinif] = SONUC[s.tur] || [s.tur, ""];
+  const [yazi, sinif, etiket] = SONUC[s.tur] || [s.tur, "", "Sonuç"];
   karar.textContent = yazi;
   karar.className = sinif;
-  $("guvenlik-kart").title = (s.metin ? `Pilot: "${s.metin}"\n` : "") + (s.mesaj ? `Sonuç: ${s.mesaj}\n\n` : "") + ozet;
+  baslik.textContent = komut ? `${etiket} · ${komut}` : "Son karar";
+  $("guvenlik-kart").title = (s.metin ? `Pilot: "${s.metin}"\n` : "")
+    + (s.mesaj ? `Sonuç: ${s.mesaj}${kodlar ? ` (kural ${kodlar})` : ""}\n\n` : "") + ozet;
 }
+
+// Son karar kartındaki "Öneriyi uygula": sohbete "evet" yazmakla aynı (sohbette görünür, kayda geçer).
+$("oneri-uygula").addEventListener("click", () => {
+  if (durum.mesgul) return;
+  $("oneri-uygula").hidden = true;
+  metinGonder("evet");
+});
 
 function sekmeAc(ad) {
   document.querySelectorAll("[data-sekme]").forEach((b) => {

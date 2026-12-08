@@ -111,7 +111,7 @@ button:disabled { opacity: .45; cursor: default; }
 .saat small { font-size: 10.5px; color: var(--soluk); }
 
 /* ================================================================ BİLGİ KARTLARI */
-.ozet-kartlar { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ozet-kartlar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.8fr); gap: 8px; }
 .ozet-kart {
   display: flex; align-items: center; gap: 12px; padding: 9px 14px; min-width: 0;
   background: var(--panel); border: 1px solid var(--kenar); border-radius: 12px;
@@ -127,7 +127,9 @@ button:disabled { opacity: .45; cursor: default; }
 .pil-yan { width: 54px; }
 .son-karar { min-width: 0; }
 .son-karar small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#t-son-karar { font-size: 17px; }
+#t-son-karar { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+.oneri-uygula { padding: 4px 9px; font-size: 12px; border-radius: 8px; white-space: nowrap;
+  color: var(--neon); border: 1px solid rgba(56, 189, 248, .55); background: rgba(56, 189, 248, .1); }
 #t-son-karar.iyi { color: var(--yesil); }
 #t-son-karar.uyari { color: var(--sari); }
 .ozet-kart b.soluk { color: var(--soluk); font-size: 15px; font-weight: 500; }
