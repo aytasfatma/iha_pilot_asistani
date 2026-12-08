@@ -9,7 +9,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- Seçilen tema (açık/koyu) sayfa çizilmeden uygulanır, ekran bir an yanıp sönmesin; ?tema=acik / ?tema=koyu ile de seçilebilir (tez görüntüleri için) -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/stil.css?v=69">
+  <link rel="stylesheet" href="/statik/stil.css?v=70">
 </head>
 <body>
 <div class="iskelet">
@@ -88,11 +88,13 @@
         <span id="t-irtifa-degisim" class="degisim" title="Son 5 saniyedeki irtifa değişimi"></span>
       </div>
       <div class="ozet-kart">
-        <svg class="simge" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0M12 16l4-5"/><circle cx="12" cy="16" r="1.4"/></svg>
+        <!-- Hız göstergesi: ibre ve dolan yay o anki hıza göre döner (0–10 m/s; seyir hızı 5 m/s = tam yukarı) -->
+        <svg class="simge hiz-simge" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><path class="yay-zemin" d="M4 16a8 8 0 1 1 16 0"/><path id="hiz-yay" class="yay-dolu" d="M4 16a8 8 0 1 1 16 0" pathLength="100" stroke-dasharray="0 100"/><path d="M5.5 16h1.2M17.3 16h1.2M12 8.5v1.2" class="cizik"/><g id="hiz-ibre"><path d="M12 16H6.5"/></g><circle cx="12" cy="16" r="1.4"/></svg>
         <div><small title="Konum değişiminden hesaplanır">Hız</small><b id="t-hiz">—</b></div>
       </div>
       <div class="ozet-kart pil-kart" title="Son 90 saniyedeki pil tüketimine göre, eve dönüş sınırına kadar kalan süre">
-        <svg class="simge" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><rect x="7" y="4" width="10" height="17" rx="2"/><path d="M10 2h4"/></svg>
+        <!-- Pil simgesi: içi pil yüzdesine göre dolar; renk %40 altında sarı, %25 altında kırmızı -->
+        <svg class="simge pil-simge" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true"><rect x="7" y="4" width="10" height="17" rx="2"/><path d="M10 2h4"/><rect id="pil-dolu" class="pil-dolu" x="9" y="19" width="6" height="0" rx="1"/></svg>
         <div><small>Kalan uçuş</small><b id="t-kalan-ucus">—</b></div>
         <span class="kart-yan pil-yan"><small id="t-pil">—</small><span class="pil-cubuk" aria-hidden="true"><span id="pil-cubuk"></span></span></span>
       </div>
@@ -322,7 +324,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=69"></script>
-  <script src="/statik/uygulama.js?v=69"></script>
+  <script src="/statik/gercek_harita.js?v=70"></script>
+  <script src="/statik/uygulama.js?v=70"></script>
 </body>
 </html>

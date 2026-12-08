@@ -666,3 +666,17 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
   .lejant { max-width: calc(100% - 70px); }
   .harita-alt-sag { bottom: 64px; }
 }
+
+/* Hız göstergesi ve pil simgesi değerle birlikte hareket eder */
+.hiz-simge .yay-zemin { opacity: .3; }
+.hiz-simge .yay-dolu { stroke-width: 2.4; transition: stroke-dasharray .6s ease; filter: drop-shadow(0 0 2px currentColor); }
+.hiz-simge .cizik { opacity: .55; stroke-width: 1.2; }
+#hiz-ibre { transform-origin: 12px 16px; transition: transform .6s ease; }
+.pil-simge .pil-dolu { fill: currentColor; stroke: none; transition: height .6s ease, y .6s ease; }
+.pil-simge .pil-dolu.dusuk { fill: var(--sari); }
+.pil-simge .pil-dolu.kritik { fill: var(--kirmizi); animation: pil-yanip 1s ease-in-out infinite; }
+@keyframes pil-yanip { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .hiz-simge .yay-dolu, #hiz-ibre, .pil-simge .pil-dolu { transition: none; }
+  .pil-simge .pil-dolu.kritik { animation: none; }
+}

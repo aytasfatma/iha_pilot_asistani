@@ -189,6 +189,7 @@ function telemetriGoster(t) {
   gecmisEkle(t);
   ucusSuresiGuncelle(t);
   $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
+  simgeleriGuncelle(durum.yerHizi || 0, t.pil_yuzde);
   const pil = $("t-pil");
   const pilRenk = t.pil_yuzde < 25 ? "var(--kirmizi)" : t.pil_yuzde < 40 ? "var(--sari)" : "";
   pil.textContent = `%${t.pil_yuzde.toFixed(0)}`;
@@ -518,6 +519,20 @@ document.addEventListener("click", () => { if (!$("uyari-listesi").hidden) uyari
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("uyari-listesi").hidden) uyariListesiAc(false); });
 
 // Yer hızı: sunucu hız göndermez; ardışık iki telemetrinin konum farkı / zaman farkı (yumuşatılmış).
+// Hız ibresi (0–10 m/s → soldan sağa 180°) ve pil simgesinin doluluğu (iç yükseklik 13 birim)
+const HIZ_OLCEK_M_S = 10;
+function simgeleriGuncelle(hiz, pilYuzde) {
+  const oran = Math.max(0, Math.min(1, hiz / HIZ_OLCEK_M_S));
+  $("hiz-ibre").style.transform = `rotate(${(oran * 180).toFixed(1)}deg)`;
+  $("hiz-yay").setAttribute("stroke-dasharray", `${(oran * 100).toFixed(1)} 100`);
+  const p = Math.max(0, Math.min(100, pilYuzde ?? 0)) / 100, h = 13 * p;
+  const dolu = $("pil-dolu");
+  dolu.setAttribute("height", h.toFixed(2));
+  dolu.setAttribute("y", (19 - h).toFixed(2));
+  dolu.classList.toggle("dusuk", pilYuzde < 40 && pilYuzde >= 25);
+  dolu.classList.toggle("kritik", pilYuzde < 25);
+}
+
 function yerHiziGuncelle(t) {
   const o = durum.oncekiKonum;
   durum.oncekiKonum = [t.x_m, t.y_m, t.zaman_s];
