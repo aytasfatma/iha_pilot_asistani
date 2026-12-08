@@ -582,3 +582,70 @@ html[data-tema="acik"] .sol-alt .manzara.gunduz { display: block; }
 html[data-tema="acik"] .sol-alt::after { background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, .88)); height: 34%; }
 html[data-tema="acik"] .sol-alt p { color: #0f2236; text-shadow: 0 1px 2px rgba(255, 255, 255, .8); }
 html[data-tema="acik"] .sol-alt .surum { color: #3f5870; }
+
+/* ---------------------------------------------------------------- AÇIK TEMA: buzlu cam görünümü
+   Renkli, yumuşak bir arka plan üstünde yarı saydam, bulanık cam paneller; vurgular canlı mavi. */
+html[data-tema="acik"] {
+  --zemin: #dfe7f2; --zemin2: #f2f6fc;
+  --yazi: #0b1f3a; --soluk: #61738a;
+  --kenar: rgba(255, 255, 255, .75); --kenar-guclu: rgba(37, 99, 235, .55);
+  --mavi: #2563eb; --neon: #1d72e8;
+  --panel-koyu: rgba(255, 255, 255, .72);
+  --dugme-zemin: rgba(255, 255, 255, .7);
+}
+html[data-tema="acik"] body {
+  background:
+    radial-gradient(800px 560px at 8% 0%, rgba(147, 197, 253, .55), transparent 60%),
+    radial-gradient(700px 520px at 100% 8%, rgba(165, 243, 252, .5), transparent 62%),
+    radial-gradient(900px 640px at 85% 105%, rgba(199, 210, 254, .65), transparent 60%),
+    radial-gradient(700px 500px at 20% 100%, rgba(186, 230, 253, .55), transparent 60%),
+    linear-gradient(160deg, #f4f8fd, #e3ebf6);
+  background-attachment: fixed;
+}
+html[data-tema="acik"] .cam, html[data-tema="acik"] .ozet-kart {
+  background: linear-gradient(155deg, rgba(255, 255, 255, .86), rgba(255, 255, 255, .58));
+  border: 1px solid rgba(255, 255, 255, .85);
+  box-shadow: 0 10px 30px rgba(30, 64, 120, .10), 0 1px 3px rgba(30, 64, 120, .08), inset 0 1px 0 #fff;
+  -webkit-backdrop-filter: blur(16px) saturate(1.5); backdrop-filter: blur(16px) saturate(1.5);
+}
+/* bulanık camlar üst üste binerken uyarı listesi panellerin altında kalmasın */
+html[data-tema="acik"] .ust-cubuk { z-index: 50; }
+html[data-tema="acik"] .sol-menu {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .78), rgba(255, 255, 255, .5));
+  border-right: 1px solid rgba(255, 255, 255, .9); box-shadow: 4px 0 24px rgba(30, 64, 120, .08);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+}
+html[data-tema="acik"] .menu-oge { color: #52667e; }
+html[data-tema="acik"] .menu-oge:hover { color: var(--mavi); background: rgba(37, 99, 235, .07); }
+html[data-tema="acik"] .menu-oge.etkin {
+  color: #fff; background: linear-gradient(135deg, #3b82f6, #1d4ed8); border-color: transparent;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, .35);
+}
+html[data-tema="acik"] .marka b { color: #0b2545; }
+html[data-tema="acik"] .ust-cubuk::before { opacity: .5; filter: invert(1) hue-rotate(180deg) saturate(1.6); }
+html[data-tema="acik"] .ozet-kart b { color: #0b2545; }
+html[data-tema="acik"] .simge {
+  color: var(--mavi); padding: 6px; border-radius: 10px; box-sizing: content-box; width: 24px; height: 24px;
+  background: linear-gradient(135deg, rgba(59, 130, 246, .14), rgba(14, 165, 233, .08));
+}
+html[data-tema="acik"] .pil-kart .simge { color: var(--yesil); background: rgba(5, 150, 105, .1); }
+html[data-tema="acik"] .pil-cubuk > span { box-shadow: none; }
+html[data-tema="acik"] button.buyuk {
+  background: linear-gradient(180deg, rgba(255, 255, 255, .95), rgba(239, 245, 252, .85));
+  border: 1px solid rgba(203, 216, 232, .9); box-shadow: 0 2px 6px rgba(30, 64, 120, .06);
+}
+html[data-tema="acik"] button.buyuk:hover:not(:disabled) { box-shadow: 0 6px 16px rgba(37, 99, 235, .18); border-color: rgba(37, 99, 235, .45); }
+html[data-tema="acik"] button.buyuk.vurgu {
+  background: linear-gradient(135deg, #3b82f6, #1d4ed8); border-color: transparent; box-shadow: 0 8px 20px rgba(37, 99, 235, .4);
+}
+html[data-tema="acik"] .sekme.etkin, html[data-tema="acik"] button.gonder { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 4px 12px rgba(37, 99, 235, .35); }
+html[data-tema="acik"] .hazir-hap, html[data-tema="acik"] .rozet { background: rgba(255, 255, 255, .7); }
+html[data-tema="acik"] .rozet.iyi, html[data-tema="acik"] .hazir-hap:has(.s-isik.iyi) { background: rgba(5, 150, 105, .08); border-color: rgba(5, 150, 105, .35); }
+html[data-tema="acik"] .zil { background: rgba(255, 255, 255, .75); border-color: rgba(203, 216, 232, .9); }
+html[data-tema="acik"] .satir { background: rgba(255, 255, 255, .8); border-color: rgba(203, 216, 232, .8); box-shadow: 0 2px 6px rgba(30, 64, 120, .05); }
+html[data-tema="acik"] .satir.pilot { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; border-color: transparent; }
+html[data-tema="acik"] .satir.pilot .kim { color: #dbeafe; }
+html[data-tema="acik"] .komut-formu input { background: rgba(255, 255, 255, .85); border-color: rgba(203, 216, 232, .9); }
+html[data-tema="acik"] .harita-alani { border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 12px 34px rgba(30, 64, 120, .16); }
+html[data-tema="acik"] .grafik .cizgi { stroke: #2563eb; filter: drop-shadow(0 2px 3px rgba(37, 99, 235, .35)); }
+html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
