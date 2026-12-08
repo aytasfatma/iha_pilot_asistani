@@ -578,8 +578,9 @@ function araNotu(yazi, hata) {
   const k = $("nokta-ara");
   k.placeholder = yazi;
   k.closest(".konum-ara").classList.toggle("hata", !!hata);
+  k.closest(".konum-ara").classList.add("not-var");
   clearTimeout(araNotuSayaci);
-  araNotuSayaci = setTimeout(() => { k.placeholder = ARA_IPUCU; k.closest(".konum-ara").classList.remove("hata"); }, 3500);
+  araNotuSayaci = setTimeout(() => { k.placeholder = ARA_IPUCU; k.closest(".konum-ara").classList.remove("hata", "not-var"); }, 3500);
 }
 function konumAra(metin) {
   const ad = metin.trim().toLocaleLowerCase("tr-TR");

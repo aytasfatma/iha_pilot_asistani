@@ -170,7 +170,7 @@ button:disabled { opacity: .45; cursor: default; }
 #harita { background: radial-gradient(circle at 50% 50%, #0d2133, #07111b); cursor: crosshair; }
 
 .konum-ara {
-  position: absolute; z-index: 600; top: 10px; left: 10px; width: min(320px, 50%);
+  position: absolute; z-index: 600; top: 10px; left: 10px; width: min(210px, 45%); transition: width .2s ease;
   display: flex; align-items: center; gap: 6px; padding: 5px 10px;
   background: var(--panel-koyu); border: 1px solid var(--kenar); border-radius: 8px; color: var(--soluk);
 }
@@ -680,3 +680,5 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
   .hiz-simge .yay-dolu, #hiz-ibre, .pil-simge .pil-dolu { transition: none; }
   .pil-simge .pil-dolu.kritik { animation: none; }
 }
+/* Arama kutusu kısa durur; yazarken ya da not gösterirken genişler */
+.konum-ara:focus-within, .konum-ara.not-var { width: min(340px, 60%); }
