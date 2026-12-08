@@ -108,8 +108,8 @@ button:disabled { opacity: .45; cursor: default; }
 /* Üst çubuğun solunda, sağ ucu kıvrılan parlak şerit (örnek tasarımdaki küçük ayrıntı) */
 .ust-cubuk { position: relative; }
 .ust-cubuk::before {
-  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 58%; pointer-events: none; border-radius: 12px 0 0 12px;
-  background: url("/statik/ust_serit.svg?v=1") no-repeat left top / 100% 100%;
+  content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 12px; overflow: hidden;
+  background: url("/statik/ust_serit.svg?v=3") no-repeat left top / 100% 100%;
 }
 .ust-cubuk > * { position: relative; }
 .durum-hap { display: inline-flex; align-items: center; gap: 7px; font-size: 14px; }
