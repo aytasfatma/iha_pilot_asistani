@@ -503,6 +503,15 @@ function uyariListesiAc(ac) {
   uyarilariYukle();
 }
 
+// Açık / koyu tema: düğme değiştirir, seçim tarayıcıda saklanır (sayfa başındaki küçük betik yüklerken uygular)
+function temaUygula(acik) {
+  if (acik) document.documentElement.dataset.tema = "acik"; else delete document.documentElement.dataset.tema;
+  $("tema-dugme").title = acik ? "Koyu temaya geç" : "Açık temaya geç";
+  try { localStorage.setItem("tema", acik ? "acik" : "koyu"); } catch (e) { /* saklanamazsa yalnız bu oturumda geçerli */ }
+}
+$("tema-dugme").addEventListener("click", () => temaUygula(document.documentElement.dataset.tema !== "acik"));
+if (document.documentElement.dataset.tema === "acik") $("tema-dugme").title = "Koyu temaya geç";
+
 $("zil").addEventListener("click", (e) => { e.stopPropagation(); uyariListesiAc($("uyari-listesi").hidden); });
 $("uyari-listesi").addEventListener("click", (e) => e.stopPropagation());
 document.addEventListener("click", () => { if (!$("uyari-listesi").hidden) uyariListesiAc(false); });

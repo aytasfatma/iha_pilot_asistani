@@ -40,7 +40,7 @@ body::before {
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 h2 { font-size: 14px; margin: 0; font-weight: 600; }
 button, input, select {
-  font: inherit; color: var(--yazi); background: rgba(9, 22, 37, 0.95);
+  font: inherit; color: var(--yazi); background: var(--dugme-zemin, rgba(9, 22, 37, 0.95));
   border: 1px solid var(--kenar); border-radius: 8px; padding: 6px 9px;
 }
 button { cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
@@ -494,3 +494,83 @@ button.ses.dinliyor { color: #fff; background: var(--kirmizi); border-color: var
 #uyari-satirlari .bilgi .u-mesaj { color: var(--soluk); }
 #uyari-satirlari .u-yapilan { grid-column: 3; color: var(--yesil); font-weight: 600; font-size: 12px; }
 #uyari-satirlari .u-bos { display: block; color: var(--soluk); padding: 14px; }
+
+/* ================================================================ AÇIK TEMA
+   Üst çubuktaki güneş/ay düğmesiyle seçilir (html[data-tema="acik"]); seçim tarayıcıda saklanır.
+   Harita (uydu/basit) ve sol alttaki gece manzarası iki temada da aynı kalır. */
+html[data-tema="acik"] {
+  --zemin: #e9eff6;
+  --zemin2: #f5f8fc;
+  --panel: rgba(255, 255, 255, 0.9);
+  --panel-koyu: rgba(255, 255, 255, 0.94);
+  --kenar: rgba(37, 99, 160, 0.2);
+  --kenar-guclu: rgba(37, 120, 220, 0.6);
+  --yazi: #0f2236;
+  --soluk: #5b6f84;
+  --mavi: #2563eb;
+  --neon: #0284c7;
+  --yesil: #059669;
+  --sari: #b45309;
+  --kirmizi: #dc2626;
+  --mor: #7c3aed;
+  --dugme-zemin: rgba(255, 255, 255, .95);
+  color-scheme: light;
+}
+html[data-tema="acik"] body {
+  background: radial-gradient(900px 520px at 22% -12%, rgba(56, 189, 248, 0.18), transparent 62%),
+              radial-gradient(700px 480px at 102% 4%, rgba(59, 130, 246, 0.16), transparent 60%),
+              linear-gradient(180deg, var(--zemin2), var(--zemin));
+  background-attachment: fixed;
+}
+html[data-tema="acik"] body::before {
+  background:
+    linear-gradient(115deg, transparent 18%, rgba(255, 255, 255, .55) 24%, transparent 31%),
+    linear-gradient(115deg, transparent 46%, rgba(255, 255, 255, .4) 53%, transparent 61%),
+    linear-gradient(115deg, transparent 72%, rgba(255, 255, 255, .45) 78%, transparent 83%);
+}
+html[data-tema="acik"] .cam, html[data-tema="acik"] .ozet-kart {
+  background: linear-gradient(160deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 45%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(244, 248, 252, .9));
+  box-shadow: 0 6px 20px rgba(30, 64, 110, .1), inset 0 1px 0 #fff;
+}
+
+html[data-tema="acik"] .sol-menu { background: linear-gradient(180deg, #ffffff, #eef3f9); }
+html[data-tema="acik"] .menu-oge.etkin { color: #0b3a75; background: linear-gradient(90deg, rgba(37, 99, 235, .16), rgba(37, 99, 235, .04)); }
+html[data-tema="acik"] .ust-cubuk::before { opacity: .3; }
+html[data-tema="acik"] button.buyuk { background: linear-gradient(180deg, #ffffff, #e8f0f9); }
+html[data-tema="acik"] button.buyuk svg { color: var(--mavi); }
+html[data-tema="acik"] button.buyuk.vurgu { color: #fff; background: linear-gradient(180deg, #3b82f6, #1d4ed8); }
+html[data-tema="acik"] button.buyuk.vurgu small { color: #dbeafe; }
+html[data-tema="acik"] .hazir-senaryolar button { color: #991b1b; background: linear-gradient(180deg, #fff5f5, #fde2e2); }
+html[data-tema="acik"] .pil-cubuk, html[data-tema="acik"] .anahtar-iz { background: rgba(15, 34, 54, .1); }
+html[data-tema="acik"] .anahtar input:checked + .anahtar-iz { background: rgba(5, 150, 105, .35); }
+html[data-tema="acik"] .guvenlik-listesi li.uyari span { color: #92400e; }
+html[data-tema="acik"] .guvenlik-listesi li.kotu span { color: #991b1b; }
+html[data-tema="acik"] .grafik .eksen { stroke: rgba(15, 34, 54, .12); }
+html[data-tema="acik"] .grafik .eksen.dikey { stroke: rgba(15, 34, 54, .06); }
+html[data-tema="acik"] .grafik .cizgi { stroke: #2563eb; filter: none; }
+html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .1); }
+html[data-tema="acik"] .grafik .son-nokta { fill: #2563eb; }
+html[data-tema="acik"] .grafik .son-etiket { fill: #fff; stroke: #2563eb; }
+html[data-tema="acik"] .grafik .son-yazi { fill: #0f2236; }
+html[data-tema="acik"] .grafik .sinir-etiket.kirmizi { fill: #b91c1c; }
+html[data-tema="acik"] .grafik .sinir-etiket.sari { fill: #92400e; }
+html[data-tema="acik"] .satir { background: #eef4fb; }
+html[data-tema="acik"] .satir.pilot { background: #dbeafe; border-color: rgba(37, 99, 235, .35); }
+html[data-tema="acik"] .satir.pilot .kim { color: #1d4ed8; }
+html[data-tema="acik"] .satir.uygulandi { color: #047857; }
+html[data-tema="acik"] .satir.reddedildi, html[data-tema="acik"] .satir.uyari-kritik { color: #b91c1c; }
+html[data-tema="acik"] .satir.uyari-kritik { background: #fee2e2; }
+html[data-tema="acik"] .satir.anlasilamadi, html[data-tema="acik"] .satir.model_reddi, html[data-tema="acik"] .satir.uyari-uyari { color: #92400e; }
+html[data-tema="acik"] .satir.soru { color: #6d28d9; }
+html[data-tema="acik"] .satir.uyari-bilgi { color: #0369a1; }
+html[data-tema="acik"] .uyari-listesi, html[data-tema="acik"] .harita-bilgi-kutusu, html[data-tema="acik"] .yardim-kutusu { background: rgba(255, 255, 255, .98); box-shadow: 0 14px 40px rgba(30, 64, 110, .2); }
+html[data-tema="acik"] #uyari-satirlari li + li { border-top-color: rgba(15, 34, 54, .07); }
+html[data-tema="acik"] #uyari-satirlari .bilgi .u-kod { background: rgba(15, 34, 54, .07); }
+html[data-tema="acik"] .pusula svg { fill: rgba(15, 34, 54, .2); }
+html[data-tema="acik"] .leaflet-control-layers-toggle { filter: none; }
+html[data-tema="acik"] .leaflet-control-attribution { background: rgba(255, 255, 255, .75) !important; }
+
+/* Tema düğmesi: koyu temada güneş (açığa geç), açık temada ay (koyuya geç) görünür */
+.tema-dugme .ay { display: none; }
+html[data-tema="acik"] .tema-dugme .gunes { display: none; }
+html[data-tema="acik"] .tema-dugme .ay { display: inline; }
