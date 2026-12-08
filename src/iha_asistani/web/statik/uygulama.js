@@ -365,6 +365,7 @@ setInterval(saatiGoster, 10000);
 
 // Sol menü: "Deney" deney panelini açar; "Yardım" örnek komutları gösterir.
 $("menu-deney").addEventListener("click", () => {
+  $("kontrol-paneli").open = true;
   $("deney-paneli").open = true;
   $("deney-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
 });

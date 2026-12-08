@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=20">
+  <link rel="stylesheet" href="/statik/stil.css?v=21">
 </head>
 <body>
 <div class="iskelet">
@@ -159,17 +159,20 @@
           </div>
         </div>
       </section>
+    </main>
 
-      <!-- Uçuş kontrolleri -->
-      <aside class="kontroller cam" aria-label="Uçuş kontrolleri">
-        <div class="panel-baslik">
+    <!-- Sağ sütun: uçuş kontrolleri (açılır kapanır) ve altında sohbet; kontroller kapanınca sohbet uzar -->
+    <div class="sag-sutun">
+      <details class="kontroller cam" id="kontrol-paneli" aria-label="Uçuş kontrolleri" open>
+        <summary class="panel-baslik" title="Uçuş kontrollerini aç / kapat">
           <svg viewBox="0 0 80 46" width="34" height="20" aria-hidden="true">
             <ellipse cx="14" cy="8" rx="12" ry="3" class="pervane"/><ellipse cx="66" cy="8" rx="12" ry="3" class="pervane"/>
             <path d="M14 11v3l14 6M66 11v3l-14 6" class="kol"/><rect x="27" y="16" width="26" height="12" rx="5" class="govde"/>
           </svg>
           <h2>Uçuş Kontrolleri</h2>
           <span class="hazir-hap"><span id="s-isik" class="s-isik" aria-hidden="true"></span><span id="s-durum">Bağlanıyor…</span></span>
-        </div>
+        </summary>
+        <div class="kontrol-icerik">
         <div class="dugmeler">
           <button data-komut="kalk" class="buyuk">
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 20V5M6 11l6-6 6 6"/></svg>
@@ -220,10 +223,37 @@
             <button id="d-pil-ayarla">Pili ayarla</button>
           </div>
         </details>
-      </aside>
-    </main>
+        </div>
+      </details>
 
-    <!-- Alt sıra: yandan görünüm, telemetri grafiği, hava durumu, sohbet -->
+      <!-- Sohbet -->
+      <div class="alt-panel cam sohbet" id="sohbet-paneli">
+        <div class="alt-baslik">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+          <h2>Sohbet</h2>
+          <label class="anahtar" title="Sesli yanıt: asistanın cevaplarını, uyarıları ve görev mesajlarını sesli okur">
+            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg>
+            <input id="sesli-yanit" type="checkbox" role="switch"><span class="anahtar-iz" aria-hidden="true"></span>
+          </label>
+        </div>
+        <div id="konsol" class="konsol" aria-live="polite"></div>
+        <form id="komut-formu" class="komut-formu">
+          <button id="ses-dugmesi" type="button" class="ses" aria-label="Sesli komut"
+                  title="Sesli komut: tıklayın ve konuşun (Chrome ya da Edge, internet gerekir)">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
+              <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </svg>
+          </button>
+          <input id="komut-metni" type="text" autocomplete="off" placeholder="Mesajınızı yazın…" maxlength="500">
+          <button type="submit" class="gonder" aria-label="Gönder">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"/></svg>
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Alt sıra: yandan görünüm, telemetri grafiği, hava durumu -->
     <section class="alt-sira">
       <!-- Canlı görüntü yerine: gerçek irtifayla hareket eden yandan görünüm (sistemde kamera yok) -->
       <div class="alt-panel cam yan-gorunum">
@@ -282,31 +312,6 @@
         <span hidden>Oturum: <span id="s-sure">—</span></span>
       </div>
 
-      <!-- Sohbet -->
-      <div class="alt-panel cam sohbet" id="sohbet-paneli">
-        <div class="alt-baslik">
-          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
-          <h2>Sohbet</h2>
-          <label class="anahtar" title="Sesli yanıt: asistanın cevaplarını, uyarıları ve görev mesajlarını sesli okur">
-            <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4zM16 9a4 4 0 0 1 0 6"/></svg>
-            <input id="sesli-yanit" type="checkbox" role="switch"><span class="anahtar-iz" aria-hidden="true"></span>
-          </label>
-        </div>
-        <div id="konsol" class="konsol" aria-live="polite"></div>
-        <form id="komut-formu" class="komut-formu">
-          <button id="ses-dugmesi" type="button" class="ses" aria-label="Sesli komut"
-                  title="Sesli komut: tıklayın ve konuşun (Chrome ya da Edge, internet gerekir)">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/>
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
-            </svg>
-          </button>
-          <input id="komut-metni" type="text" autocomplete="off" placeholder="Mesajınızı yazın…" maxlength="500">
-          <button type="submit" class="gonder" aria-label="Gönder">
-            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"/></svg>
-          </button>
-        </form>
-      </div>
     </section>
   </div>
 </div>
@@ -330,7 +335,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=20"></script>
-  <script src="/statik/uygulama.js?v=20"></script>
+  <script src="/statik/gercek_harita.js?v=21"></script>
+  <script src="/statik/uygulama.js?v=21"></script>
 </body>
 </html>
