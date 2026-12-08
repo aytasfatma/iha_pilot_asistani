@@ -389,7 +389,7 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-kalan-ucus", "guvenlik-listesi",
                 "guvenlik-ozet", "t-gorev", "t-hava", "t-eve-donus", "t-eve-pil", "s-ruzgar", "s-gorus", "s-yagis",
                 "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
-                "yardim-kutusu", "zil", "zil-sayi", "t-komut-sayisi", "t-engellenen", "guvenlik-kart",
+                "yardim-kutusu", "zil", "zil-sayi", "t-son-karar", "t-son-komut", "t-engellenen", "guvenlik-kart",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
                 "nokta-ara", "menu-sohbet", "kalk-azalt", "kalk-artir", "sekme-kontrol", "sekme-deney",
                 "dugme-notu", "s-firtina", "s-pil-kritik", "s-baglanti", "s-notam-rota", "s-normal"):
@@ -443,12 +443,16 @@ def test_ozet_kartlari_kalan_ucus_eve_donus_komut_sayaci():
     with TestClient(uygulama_olustur(sunucu)) as istemci:
         d = istemci.get("/api/durum").json()
         assert d["kalan_ucus_dk"] is None and d["eve_donus"] is None
-        assert d["komut_sayaci"] == {"komut": 0, "engellenen": 0, "kurallar": {}, "otomatik": 0}
+        assert d["komut_sayaci"] == {"komut": 0, "engellenen": 0, "kurallar": {}, "otomatik": 0, "son": None}
 
         istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 500})   # G1: 120 m üstü
         istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
         sayac = istemci.get("/api/durum").json()["komut_sayaci"]
         assert sayac["komut"] == 2 and sayac["engellenen"] == 1 and "G1" in sayac["kurallar"]
+        assert sayac["son"]["tur"] == "uygulandi" and sayac["son"]["komut"]["eylem"] == "kalk"
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})   # havadayken tekrar kalk
+        son = istemci.get("/api/durum").json()["komut_sayaci"]["son"]
+        assert son["tur"] == "reddedildi" and son["kurallar"] and son["mesaj"]
 
         for i in range(1, 101):                      # 10 sn: henüz tahmin yok
             sunucu._dongu_adimi(i)

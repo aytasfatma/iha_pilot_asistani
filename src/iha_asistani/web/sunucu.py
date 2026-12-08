@@ -254,8 +254,8 @@ class Sunucu:
                 "pil_yuzde": round(g.eve_donus_pil_yuzde(Nokta(x=d.x_m, y=d.y_m)), 1)}
 
     def _komut_sayaci(self) -> dict[str, Any]:
-        """Bu oturumda pilotun komutları, güvenlik katmanının engelledikleri (hangi kurallar)
-        ve sürekli izleyicinin kendi başına yaptıkları."""
+        """Bu oturumda pilotun komutları, güvenlik katmanının engelledikleri (hangi kurallar),
+        sürekli izleyicinin kendi başına yaptıkları ve pilotun son komutunun sonucu."""
         olaylar = self.yonetici.olaylar
         if getattr(self, "_sayac_onbellek", (None, None))[0] == len(olaylar):
             return self._sayac_onbellek[1]
@@ -265,8 +265,11 @@ class Sunucu:
         for o in engel:
             for k in o.get("kurallar") or []:
                 kurallar[k] = kurallar.get(k, 0) + 1
+        # Son karar kartı: pilotun son komutu ve sonucu (durum soruları hariç).
+        son = next((o for o in reversed(pilot) if o.get("tur") != "bilgi"), None)
         sonuc = {"komut": len(pilot), "engellenen": len(engel), "kurallar": kurallar,
-                 "otomatik": sum(1 for o in olaylar if o.get("kaynak") == "izleyici" and o.get("tur") == "uygulandi")}
+                 "otomatik": sum(1 for o in olaylar if o.get("kaynak") == "izleyici" and o.get("tur") == "uygulandi"),
+                 "son": None if son is None else {k: son.get(k) for k in ("tur", "komut", "kurallar", "mesaj", "metin")}}
         self._sayac_onbellek = (len(olaylar), sonuc)
         return sonuc
 

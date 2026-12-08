@@ -6,7 +6,7 @@ const MOD_ADLARI = {
   YERDE: "Yerde", KALKIS: "Kalkış", BEKLE: "Bekliyor",
   GIT: "Gidiyor", EVE_DON: "Eve dönüyor", INIS: "İniyor",
 };
-const EYLEM_ADLARI = { kalk: "Kalkış", git: "Git", eve_don: "Eve dönüş", in: "İniş" };
+const EYLEM_ADLARI = { kalk: "Kalkış", git: "Git", eve_don: "Eve dönüş", in: "İniş", yuksel: "Yüksel", alcal: "Alçal", dur: "Dur", devam: "Devam", iptal: "İptal" };
 
 const durum = {
   harita: null,       // sunucudan gelen sabit harita bilgisi
@@ -520,15 +520,21 @@ $("kalk-artir").addEventListener("click", () => kalkIrtifasi(5));
 // Üst sıradaki üç kart: kalan uçuş süresi, eve dönüş, güvenlik sayacı (hepsi sunucudan gelir).
 function ozetKartlari(t) {
   const kalan = $("t-kalan-ucus");
-  if (!t.havada) kalan.textContent = "—";
+  kalan.classList.toggle("soluk", !t.havada);
+  if (!t.havada) kalan.textContent = t.pil_siniri_yuzde != null && t.pil_yuzde < t.pil_siniri_yuzde ? "Pil yetersiz" : "Kalkışa hazır";
   else if (t.kalan_ucus_dk == null) kalan.textContent = "ölçülüyor";
   else kalan.textContent = `≈ ${Math.max(0, Math.round(t.kalan_ucus_dk))} dk`;
-  kalan.style.color = t.havada && t.kalan_ucus_dk != null && t.kalan_ucus_dk < 3 ? "var(--sari)" : "";
+  kalan.style.color = !t.havada && kalan.textContent === "Pil yetersiz" ? "var(--sari)"
+    : t.havada && t.kalan_ucus_dk != null && t.kalan_ucus_dk < 3 ? "var(--sari)" : "";
 
   const eve = t.eve_donus, eveYazi = $("t-eve-donus"), evePil = $("t-eve-pil");
-  if (!eve) {
+  eveYazi.classList.toggle("soluk", !t.havada);
+  if (!t.havada) {
+    eveYazi.textContent = "Evde";
+    evePil.textContent = "";
+  } else if (!eve) {
     eveYazi.textContent = "—";
-    evePil.textContent = t.havada ? "rüzgâr çok sert" : "";
+    evePil.textContent = "rüzgâr çok sert";
   } else {
     const s = Math.round(eve.sure_s);
     eveYazi.textContent = s < 90 ? `≈ ${s} sn` : `≈ ${Math.round(s / 60)} dk`;
@@ -536,15 +542,35 @@ function ozetKartlari(t) {
   }
 
   const k = t.komut_sayaci;
-  if (k) {
-    $("t-komut-sayisi").textContent = `${k.komut} komut`;
-    const engel = $("t-engellenen");
-    engel.textContent = `${k.engellenen} engellendi`;
-    engel.className = k.engellenen > 0 ? "uyari" : "";
-    const kurallar = Object.entries(k.kurallar || {}).map(([kod, n]) => `${kod}: ${n}`).join(", ");
-    $("guvenlik-kart").title = `Bu oturumda pilottan ${k.komut} komut geldi; güvenlik katmanı ${k.engellenen} tanesini engelledi`
-      + (kurallar ? ` (${kurallar})` : "") + `. İzleyici kendiliğinden ${k.otomatik} kez müdahale etti.`;
+  if (!k) return;
+  const engel = $("t-engellenen");
+  engel.textContent = k.engellenen > 0 ? `${k.engellenen} engel` : "";
+  engel.className = k.engellenen > 0 ? "uyari" : "";
+  const kurallar = Object.entries(k.kurallar || {}).map(([kod, n]) => `${kod}: ${n}`).join(", ");
+  const ozet = `Bu oturumda pilottan ${k.komut} komut geldi; güvenlik katmanı ${k.engellenen} tanesini engelledi`
+    + (kurallar ? ` (${kurallar})` : "") + `. İzleyici kendiliğinden ${k.otomatik} kez müdahale etti.`;
+  const karar = $("t-son-karar"), baslik = $("t-son-komut"), s = k.son;
+  if (!s) {
+    karar.textContent = "Henüz komut yok";
+    karar.className = "soluk";
+    baslik.textContent = "Son karar";
+    $("guvenlik-kart").title = ozet;
+    return;
   }
+  const komut = s.komut ? (gorevMetni(s.komut) || s.komut.eylem) : null;
+  baslik.textContent = komut ? `Son komut · ${komut}` : "Son karar";
+  const kodlar = (s.kurallar || []).join(" ");
+  const SONUC = {
+    uygulandi: ["Uygulandı", "iyi"],
+    reddedildi: [kodlar ? `Reddedildi · ${kodlar}` : "Reddedildi", "uyari"],
+    model_reddi: ["Model reddetti", "uyari"],
+    anlasilamadi: ["Anlaşılamadı", "soluk"],
+    soru: ["Soru soruldu", "soluk"],
+  };
+  const [yazi, sinif] = SONUC[s.tur] || [s.tur, ""];
+  karar.textContent = yazi;
+  karar.className = sinif;
+  $("guvenlik-kart").title = (s.metin ? `Pilot: "${s.metin}"\n` : "") + (s.mesaj ? `Sonuç: ${s.mesaj}\n\n` : "") + ozet;
 }
 
 function sekmeAc(ad) {
