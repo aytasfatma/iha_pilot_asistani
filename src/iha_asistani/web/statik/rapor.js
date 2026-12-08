@@ -431,3 +431,17 @@ window.addEventListener("beforeprint", grafikleriCiz);
   sec.addEventListener("change", () => raporYukle(sec.value));
   await raporYukle(sec.value);
 })();
+
+// Açık / koyu tema düğmesi (pilot ekranıyla aynı seçim; tarayıcıda saklanır)
+(() => {
+  const d = document.getElementById("tema-dugme");
+  if (!d) return;
+  const baslik = () => { d.title = document.documentElement.dataset.tema === "acik" ? "Koyu temaya geç" : "Açık temaya geç"; };
+  d.addEventListener("click", () => {
+    const acik = document.documentElement.dataset.tema !== "acik";
+    if (acik) document.documentElement.dataset.tema = "acik"; else delete document.documentElement.dataset.tema;
+    try { localStorage.setItem("tema", acik ? "acik" : "koyu"); } catch (e) { /* yalnız bu sayfada geçerli */ }
+    baslik();
+  });
+  baslik();
+})();
