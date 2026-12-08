@@ -643,14 +643,13 @@ function ozetKartlari(t) {
   kalan.classList.toggle("soluk", !t.havada);
   if (!t.havada) kalan.textContent = t.pil_siniri_yuzde != null && t.pil_yuzde < t.pil_siniri_yuzde ? "Pil yetersiz" : "Kalkışa hazır";
   else if (t.kalan_ucus_dk == null) kalan.textContent = "ölçülüyor";
-  else if (t.kalan_ucus_dk <= 0) kalan.textContent = "Şimdi eve dön";
+  else if (t.kalan_ucus_dk <= 0) kalan.textContent = "Eve dön!";
   else kalan.textContent = t.kalan_ucus_dk < 1 ? "< 1 dk" : `≈ ${Math.round(t.kalan_ucus_dk)} dk`;
   kalan.style.color = !t.havada && kalan.textContent === "Pil yetersiz" ? "var(--sari)"
     : t.havada && t.kalan_ucus_dk != null && t.kalan_ucus_dk <= 0 ? "var(--kirmizi)"
     : t.havada && t.kalan_ucus_dk != null && t.kalan_ucus_dk < 3 ? "var(--sari)" : "";
   // Alttaki küçük satır: aynı harcama hızıyla pilin tamamen bitmesine kalan süre
   const bitim = t.pil_bitimine_dk;
-  $("t-kalan-ek").hidden = !(t.havada && t.kalan_ucus_dk != null && t.kalan_ucus_dk > 0);
   $("t-pil-bitimi").textContent = t.havada && bitim != null
     ? (bitim < 1 ? "pil bitimine < 1 dk" : `pil bitimine ≈ ${Math.round(bitim)} dk`) : "";
 

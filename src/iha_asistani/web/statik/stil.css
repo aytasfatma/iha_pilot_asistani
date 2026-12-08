@@ -699,3 +699,26 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 .deger-satir .ek-not { font-size: 11px; color: var(--soluk); }
 .ozet-kart small.alt-not { font-size: 11px; margin-top: 1px; white-space: nowrap; }
 .ozet-kart small.alt-not:empty { display: none; }
+/* Kart içindeki yazı uzarsa sağdaki pil yüzdesini itmesin: yazı kısalır (…), yüzde yerinde kalır */
+.pil-kart > div { min-width: 0; flex: 1 1 auto; }
+.pil-kart .deger-satir, .pil-kart small.alt-not { overflow: hidden; text-overflow: ellipsis; }
+.pil-kart .deger-satir b { overflow: hidden; text-overflow: ellipsis; }
+.pil-kart .kart-yan { flex: none; }
+/* Dar ekranda kalan süre kartı sıkışmasın: büyük yazı ekranla birlikte küçülür, pil çubuğu daralır */
+.pil-kart { gap: 10px; }
+.pil-kart .pil-yan { width: 44px; }
+.pil-kart .deger-satir b { font-size: clamp(15px, 1.3vw, 20px); }
+.pil-kart .deger-satir .ek-not { font-size: clamp(9.5px, .72vw, 11px); }
+.pil-kart small.alt-not { font-size: clamp(9.5px, .72vw, 11px); }
+@media (max-width: 1400px) {
+  /* Dar ekranda: son karar kartı biraz daralır; pil çubuğu gizlenir (pil simgesi zaten doluluğu gösteriyor), yüzde kalır */
+  .ozet-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); }
+  .pil-kart .pil-yan { width: auto; }
+  .pil-kart .pil-cubuk { display: none; }
+}
+.pil-kart small.kart-baslik { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1150px) {
+  /* Çok dar ekranda 5 kart tek sıraya sığmaz: üstte 3, altta 2 (son karar kartı geniş) */
+  .ozet-kartlar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ozet-kartlar > #guvenlik-kart { grid-column: span 2; }
+}
