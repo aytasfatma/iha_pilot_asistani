@@ -213,7 +213,9 @@ class Sunucu:
             "guvenlik": guvenlik_ozeti(y, hava_notu=self._canli_hava_eksigi()),  # yalnız okur
             "hava_kaynagi": self._hava_kaynagi_json(),
             "pil_siniri_yuzde": self._pil_siniri(),
+            # Kalan süre kartı: eve dönüş sınırına (büyük yazı) ve pilin bitmesine (küçük yazı)
             "kalan_ucus_dk": self._kalan_ucus_dk(),
+            "pil_bitimine_dk": self._pil_bitimine_dk(),
             "eve_donus": self._eve_donus(),
             "komut_sayaci": self._komut_sayaci(),
             # Güvenlik katmanının reddedip yerine önerdiği komut (pilot "evet" derse uygulanır).
@@ -222,13 +224,12 @@ class Sunucu:
             "rota_kalan": [n for n in (self._komut_noktasi(k) for k in self.yonetici.rota_kalan) if n],
         }
 
-    def _kalan_ucus_dk(self) -> float | None:
-        """Pilin son ~1 dk'daki gerçek azalma hızına göre eve dönüş sınırına kaç dakika kaldığı.
-        Tahmindir: en az 30 sn kesintisiz uçuş verisi yoksa None. Deney panelinden pilin bir anda
-        değiştirilmesi (saniyede %1'den büyük sıçrama) hıza katılmaz."""
-        sinir = self._pil_siniri()
+    def _pil_harcama_hizi(self) -> float | None:
+        """Pilin son ~90 sn'deki gerçek azalma hızı (% / sn). Tahmindir: en az 30 sn kesintisiz
+        uçuş verisi yoksa None. Deney panelinden pilin bir anda değiştirilmesi (saniyede %1'den
+        büyük sıçrama ya da artış) hıza katılmaz."""
         d = self.yonetici.arac.durum
-        if not d.havada or sinir is None:
+        if not d.havada:
             return None
         son = [o for o in self.gecmis if o["z"] >= d.zaman_s - 90]
         # yalnız sondaki kesintisiz havada kısmı
@@ -238,11 +239,30 @@ class Sunucu:
         son = son[i:]
         if len(son) < 2 or son[-1]["z"] - son[0]["z"] < 30:
             return None
-        harcanan = sum(a["pil"] - b["pil"] for a, b in zip(son, son[1:]) if 0 <= a["pil"] - b["pil"] <= 1.0)
-        hiz = harcanan / (son[-1]["z"] - son[0]["z"])        # % / sn
-        if hiz <= 1e-6:
+        # Sıçramalı aralıklar hem harcamadan hem süreden çıkarılır (yoksa hız düşük çıkar).
+        gecerli = [(a["pil"] - b["pil"], b["z"] - a["z"]) for a, b in zip(son, son[1:])
+                   if 0 <= a["pil"] - b["pil"] <= 1.0 and b["z"] > a["z"]]
+        sure = sum(dt for _, dt in gecerli)
+        if sure < 30:
             return None
-        return round(max(0.0, d.pil_yuzde - sinir) / hiz / 60, 1)
+        hiz = sum(dp for dp, _ in gecerli) / sure
+        return hiz if hiz > 1e-6 else None
+
+    def _kalan_ucus_dk(self) -> float | None:
+        """Bu harcama hızıyla eve dönüş sınırına (eve dönüş pili + yedek) kaç dakika kaldığı:
+        pilotun en geç ne zaman eve dönmeye başlaması gerektiği."""
+        sinir = self._pil_siniri()
+        hiz = self._pil_harcama_hizi()
+        if sinir is None or hiz is None:
+            return None
+        return round(max(0.0, self.yonetici.arac.durum.pil_yuzde - sinir) / hiz / 60, 1)
+
+    def _pil_bitimine_dk(self) -> float | None:
+        """Bu harcama hızıyla pilin tamamen bitmesine (%0) kaç dakika kaldığı."""
+        hiz = self._pil_harcama_hizi()
+        if hiz is None:
+            return None
+        return round(max(0.0, self.yonetici.arac.durum.pil_yuzde) / hiz / 60, 1)
 
     def _eve_donus(self) -> dict[str, float] | None:
         """Şimdi eve dönülse: süre (sn) ve pil (%), güvenlik katmanının G5 hesabıyla (rüzgâr dahil,
@@ -329,7 +349,7 @@ class Sunucu:
                 hiz = math.hypot(d.x_m - o["x"], d.y_m - o["y"]) / dt
         self.gecmis.append({"z": round(d.zaman_s, 1), "x": round(d.x_m, 1), "y": round(d.y_m, 1),
                             "irtifa": round(d.irtifa_m, 1), "hiz": round(hiz, 2),
-                            "pil": round(d.pil_yuzde, 1), "pil_siniri": self._pil_siniri()})
+                            "pil": round(d.pil_yuzde, 2), "pil_siniri": self._pil_siniri()})
 
     def _canli_hava_eksigi(self) -> str | None:
         """Canlı hava seçili ama veri yok ya da 30 dk'dan eski: Güvenlik Durumu'nda sarı uyarı."""

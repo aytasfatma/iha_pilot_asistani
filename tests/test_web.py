@@ -442,7 +442,7 @@ def test_ozet_kartlari_kalan_ucus_eve_donus_komut_sayaci():
     sunucu = sunucu_kur()
     with TestClient(uygulama_olustur(sunucu)) as istemci:
         d = istemci.get("/api/durum").json()
-        assert d["kalan_ucus_dk"] is None and d["eve_donus"] is None
+        assert d["kalan_ucus_dk"] is None and d["pil_bitimine_dk"] is None and d["eve_donus"] is None
         assert d["komut_sayaci"] == {"komut": 0, "engellenen": 0, "kurallar": {}, "otomatik": 0, "son": None}
 
         istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 500})   # G1: 120 m üstü
@@ -466,6 +466,19 @@ def test_ozet_kartlari_kalan_ucus_eve_donus_komut_sayaci():
         d = istemci.get("/api/durum").json()
         assert d["kalan_ucus_dk"] is not None and d["kalan_ucus_dk"] > 0
         assert d["eve_donus"]["sure_s"] > 0 and d["eve_donus"]["pil_yuzde"] > 0
+        # Elle hesapla karşılaştır: basit simülatör saniyede sabit %0,05 harcar.
+        hiz_dk = sunucu.yonetici.arac.ayarlar.pil_harcama_yuzde_s * 60      # % / dk
+        assert d["pil_bitimine_dk"] == pytest.approx(d["pil_yuzde"] / hiz_dk, abs=0.2)
+        assert d["kalan_ucus_dk"] == pytest.approx((d["pil_yuzde"] - d["pil_siniri_yuzde"]) / hiz_dk, abs=0.2)
+        assert d["pil_bitimine_dk"] > d["kalan_ucus_dk"]
+
+        # Deney panelinden pil bir anda %40 yapılınca sıçrama hıza katılmaz; tahmin yine tutar.
+        istemci.post("/api/senaryo/pil", json={"yuzde": 40})
+        for i in range(601, 1001):                   # 40 sn daha
+            sunucu._dongu_adimi(i)
+        d = istemci.get("/api/durum").json()
+        assert d["pil_bitimine_dk"] == pytest.approx(d["pil_yuzde"] / hiz_dk, abs=0.1)
+        assert d["kalan_ucus_dk"] == pytest.approx((d["pil_yuzde"] - d["pil_siniri_yuzde"]) / hiz_dk, abs=0.1)
 
 
 def test_son_karar_karti_bekleyen_oneri():

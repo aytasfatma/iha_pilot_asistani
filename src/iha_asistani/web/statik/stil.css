@@ -693,3 +693,9 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 }
 .pusula-yon[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { #pusula-ibre { transition: none; } }
+
+/* Kalan süre kartı: başlıktaki ek not ve büyük sayının altındaki pil bitimi satırı */
+.deger-satir { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.deger-satir .ek-not { font-size: 11px; color: var(--soluk); }
+.ozet-kart small.alt-not { font-size: 11px; margin-top: 1px; white-space: nowrap; }
+.ozet-kart small.alt-not:empty { display: none; }
