@@ -182,6 +182,8 @@ class Sunucu:
         yonetici.kaydedici = kaydedici
         self._son_kayitli_mod: str | None = None
         # Telemetri grafiği için son 15 dk, saniyede bir örnek (sayfa yenilenince grafik silinmesin)
+        # Zilin altındaki uyarı geçmişi (S1–S5): sayfa yenilense de kaybolmasın diye sunucuda.
+        self.uyari_gecmisi: collections.deque[dict[str, Any]] = collections.deque(maxlen=100)
         self.gecmis: collections.deque[dict[str, Any]] = collections.deque(maxlen=900)
         if kaydedici is not None:
             kaydedici.yaz("oturum", **self.oturum_bilgisi())
@@ -438,6 +440,25 @@ class Sunucu:
         mesaj = self.uyari_json(u)
         self._bekleyen_yayinlar.append(mesaj)
         self._kayit("uyari", kod=u.kod, seviye=u.seviye, mesaj=u.mesaj, eylem=u.eylem)
+        self.uyari_gecmisi.append({"zaman": time.time(), "zaman_s": u.zaman_s, "kod": u.kod,
+                                   "seviye": u.seviye, "mesaj": u.mesaj, "yapilan": self._izleyicinin_yaptigi(u)})
+
+    _YAPILAN = {"eve_don": "Eve döndürüldü", "in": "Olduğu yere indirildi", "dur": "Durduruldu",
+                "git": "Güvenli noktaya gönderildi", "iptal": "Görev iptal edildi"}
+
+    def _izleyicinin_yaptigi(self, u: Uyari) -> str | None:
+        """Uyarıyla aynı anda izleyicinin kendi başına verdiği komut (uygulandıysa), sade Türkçe.
+        Her komut yalnız bir uyarıya bağlanır (aynı anda iki uyarı çıkarsa ikincisine yeniden yazılmaz)."""
+        olaylar = self.yonetici.olaylar
+        bas = getattr(self, "_eslesen_olay_sayisi", 0)
+        for i in range(len(olaylar) - 1, bas - 1, -1):
+            o = olaylar[i]
+            if (o.get("kaynak") == "izleyici" and o.get("tur") == "uygulandi" and o.get("komut")
+                    and abs(o["zaman_s"] - u.zaman_s) < 0.2):
+                self._eslesen_olay_sayisi = i + 1
+                eylem = o["komut"].get("eylem")
+                return self._YAPILAN.get(eylem, eylem)
+        return None
 
     def _gorev_olaylarini_yayinla(self) -> None:
         """Kilit ALTINDA: "hedefe varıldı" gibi görev olaylarını tarayıcıya gönderir ve kaydeder."""
@@ -744,6 +765,12 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     def senaryo_hava(istek: HavaIstegi) -> dict[str, Any]:
         """Deney paneli: rüzgâr / görüş / yağış (S3)."""
         return sunucu.hava_ayarla(istek)
+
+    @app.get("/api/uyarilar")
+    def uyarilar() -> list[dict[str, Any]]:
+        """Zilin altındaki liste: bu oturumdaki izleyici uyarıları (en yenisi sonda)."""
+        with sunucu.kilit:
+            return list(sunucu.uyari_gecmisi)
 
     @app.get("/api/gecmis")
     def gecmis() -> list[dict[str, Any]]:

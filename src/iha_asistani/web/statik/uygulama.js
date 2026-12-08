@@ -455,11 +455,58 @@ function zilGoster() {
   const n = durum.okunmamisUyari, e = $("zil-sayi");
   e.hidden = n === 0; e.textContent = n > 9 ? "9+" : String(n);
 }
-$("zil").addEventListener("click", () => {
+// Zile basınca uyarı geçmişi açılır: saat, kural, ne oldu ve izleyicinin kendi başına ne yaptığı.
+// Liste sunucuda tutulur (sayfa yenilense de kaybolmaz); "görüldü" zamanı tarayıcıda saklanır.
+const goruldu = () => Number(localStorage.getItem("uyariGoruldu") || 0);
+
+async function uyarilariYukle() {
+  try {
+    const liste = await (await fetch("/api/uyarilar")).json();
+    durum.uyariGecmisi = liste;
+    durum.okunmamisUyari = liste.filter((u) => u.seviye !== "bilgi" && u.zaman > goruldu()).length;
+    zilGoster();
+    if (!$("uyari-listesi").hidden) uyariListesiCiz();
+  } catch { /* sunucu yoksa zil boş kalır */ }
+}
+
+function uyariListesiCiz() {
+  const ol = $("uyari-satirlari"), sinir = durum.uyariListesiAcilis || 0;
+  ol.replaceChildren();
+  const liste = (durum.uyariGecmisi || []).slice().reverse();
+  if (!liste.length) {
+    const li = document.createElement("li");
+    li.innerHTML = '<span class="u-bos">Bu oturumda uyarı yok. Sürekli izleyici pil, hava, yasak bölge ve bağlantıyı izliyor.</span>';
+    ol.append(li);
+    return;
+  }
+  for (const u of liste) {
+    const li = document.createElement("li");
+    li.className = `${u.seviye}${u.zaman > sinir && u.seviye !== "bilgi" ? " yeni" : ""}`;
+    const saat = new Date(u.zaman * 1000).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const parca = (sinif, yazi) => { const e = document.createElement("span"); e.className = sinif; e.textContent = yazi; return e; };
+    li.append(parca("u-saat", saat), parca("u-kod", u.kod), parca("u-mesaj", u.mesaj));
+    li.title = SEVIYE_ADLARI[u.seviye] || u.seviye;
+    if (u.yapilan) li.append(parca("u-yapilan", `→ ${u.yapilan}`));
+    ol.append(li);
+  }
+}
+
+function uyariListesiAc(ac) {
+  const kutu = $("uyari-listesi");
+  kutu.hidden = !ac;
+  $("zil").setAttribute("aria-expanded", String(ac));
+  if (!ac) return;
+  durum.uyariListesiAcilis = goruldu();          // açılmadan önce görülmemişler vurgulu kalsın
+  localStorage.setItem("uyariGoruldu", String(Date.now() / 1000));
   durum.okunmamisUyari = 0; zilGoster();
-  $("konsol").scrollTop = $("konsol").scrollHeight;
-  $("komut-metni").focus();
-});
+  uyariListesiCiz();
+  uyarilariYukle();
+}
+
+$("zil").addEventListener("click", (e) => { e.stopPropagation(); uyariListesiAc($("uyari-listesi").hidden); });
+$("uyari-listesi").addEventListener("click", (e) => e.stopPropagation());
+document.addEventListener("click", () => { if (!$("uyari-listesi").hidden) uyariListesiAc(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("uyari-listesi").hidden) uyariListesiAc(false); });
 
 // Yer hızı: sunucu hız göndermez; ardışık iki telemetrinin konum farkı / zaman farkı (yumuşatılmış).
 function yerHiziGuncelle(t) {
@@ -953,7 +1000,10 @@ const SEVIYE_ADLARI = { bilgi: "Bilgi", uyari: "Uyarı", kritik: "KRİTİK" };
 
 function uyariGoster(u) {
   konsolaYaz(`uyari-${u.seviye}`, `${SEVIYE_ADLARI[u.seviye] || u.seviye} (${u.kod}):`, u.mesaj);
-  if (u.seviye !== "bilgi") { durum.sonUyari = u; durum.okunmamisUyari += 1; zilGoster(); }
+  if (u.seviye !== "bilgi") durum.sonUyari = u;
+  // Liste sunucudan yeniden okunur (izleyicinin ne yaptığı orada eşleştirilir); açıksa görüldü say.
+  if (!$("uyari-listesi").hidden) localStorage.setItem("uyariGoruldu", String(Date.now() / 1000 + 1));
+  uyarilariYukle();
   // Kritik uyarı o an okunan her şeyi keser ve hemen okunur.
   seslendir(u.seviye === "kritik" ? `Kritik uyarı. ${u.mesaj}` : u.mesaj, u.seviye === "kritik");
 }
@@ -1136,6 +1186,7 @@ window.addEventListener("resize", boyutla);
     const o = document.createElement("option"); o.value = ad; return o;
   }));
   gecmisiYukle();
+  uyarilariYukle();
   const ev = durum.harita.ev_konumu;
   window.gercekHarita.evAyarla(ev);
   if (ev && !ev.dogrulandi) {

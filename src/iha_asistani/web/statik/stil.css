@@ -445,3 +445,27 @@ button.ses.dinliyor { color: #fff; background: var(--kirmizi); border-color: var
 .leaflet-tooltip.rota-etiket { font-weight: 600; }
 .leaflet-tooltip.rota-etiket.kirmizi { color: #fecaca; border-color: rgba(248, 113, 113, .8); }
 .leaflet-tooltip.rota-etiket.yesil { color: #bbf7d0; border-color: rgba(52, 211, 153, .8); }
+
+/* Zilin altındaki uyarı geçmişi */
+.zil-kap { position: relative; }
+.uyari-listesi {
+  position: absolute; top: calc(100% + 8px); right: -8px; z-index: 1200; width: min(430px, 90vw); max-height: 360px;
+  display: flex; flex-direction: column; background: rgba(8, 17, 29, .98); border: 1px solid var(--kenar);
+  border-radius: 12px; box-shadow: 0 14px 40px rgba(0, 0, 0, .55); overflow: hidden;
+}
+.uyari-listesi[hidden] { display: none; }
+.uyari-baslik { display: flex; align-items: baseline; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--kenar); }
+.uyari-baslik b { font-size: 14px; }
+.uyari-baslik small { color: var(--soluk); font-size: 11.5px; }
+#uyari-satirlari { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; }
+#uyari-satirlari li { display: grid; grid-template-columns: 40px 34px 1fr; gap: 2px 8px; padding: 7px 14px; font-size: 12.5px; line-height: 1.35; }
+#uyari-satirlari li + li { border-top: 1px solid rgba(255, 255, 255, .05); }
+#uyari-satirlari li.yeni { background: rgba(56, 189, 248, .07); }
+#uyari-satirlari .u-saat { color: var(--soluk); font-variant-numeric: tabular-nums; }
+#uyari-satirlari .u-kod { font-weight: 700; font-size: 11px; text-align: center; border-radius: 5px; padding: 1px 0; align-self: start; }
+#uyari-satirlari .kritik .u-kod { background: rgba(248, 113, 113, .2); color: var(--kirmizi); }
+#uyari-satirlari .uyari .u-kod { background: rgba(251, 191, 36, .18); color: var(--sari); }
+#uyari-satirlari .bilgi .u-kod { background: rgba(255, 255, 255, .08); color: var(--soluk); }
+#uyari-satirlari .bilgi .u-mesaj { color: var(--soluk); }
+#uyari-satirlari .u-yapilan { grid-column: 3; color: var(--yesil); font-weight: 600; font-size: 12px; }
+#uyari-satirlari .u-bos { display: block; color: var(--soluk); padding: 14px; }

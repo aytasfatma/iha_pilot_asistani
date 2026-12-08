@@ -389,7 +389,7 @@ def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-kalan-ucus", "guvenlik-listesi",
                 "guvenlik-ozet", "t-gorev", "t-hava", "t-eve-donus", "t-eve-pil", "s-ruzgar", "s-gorus", "s-yagis",
                 "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
-                "yardim-kutusu", "zil", "zil-sayi", "t-son-karar", "t-son-komut", "oneri-uygula", "guvenlik-kart",
+                "yardim-kutusu", "zil", "zil-sayi", "uyari-listesi", "uyari-satirlari", "t-son-karar", "t-son-komut", "oneri-uygula", "guvenlik-kart",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
                 "nokta-ara", "menu-sohbet", "kalk-azalt", "kalk-artir", "sekme-kontrol", "sekme-deney",
                 "dugme-notu", "s-firtina", "s-pil-kritik", "s-baglanti", "s-notam-rota", "s-normal"):
@@ -503,3 +503,24 @@ def test_harita_icin_g4_rotalari():
             assert sunucu.yonetici.oneri_cevabi("evet").tur.value == "uygulandi"
         d = istemci.get("/api/durum").json()
         assert d["bekleyen_oneri"] is None and d["rota_kalan"] and d["rota_kalan"][-1] == [150.0, 0.0]
+
+
+def test_uyari_gecmisi_ve_izleyicinin_yaptigi():
+    """Zilin altındaki liste: izleyici uyarıları sunucuda tutulur (sayfa yenilense de kaybolmaz)
+    ve izleyicinin o anda kendi başına verdiği komut sade Türkçeyle eklenir."""
+    sunucu = sunucu_kur()
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        assert istemci.get("/api/uyarilar").json() == []
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+        for i in range(1, 201):
+            sunucu._dongu_adimi(i)
+        istemci.post("/api/senaryo/pil", json={"yuzde": 15})
+        liste = istemci.get("/api/uyarilar").json()
+        s1 = [u for u in liste if u["kod"] == "S1"]
+        assert s1 and s1[0]["seviye"] == "uyari" and s1[0]["yapilan"] == "Eve döndürüldü"
+        assert set(s1[0]) == {"zaman", "zaman_s", "kod", "seviye", "mesaj", "yapilan"}
+        istemci.post("/api/senaryo/baglanti", json={"var": False})
+        for i in range(201, 221):
+            sunucu._dongu_adimi(i)
+        s5 = [u for u in istemci.get("/api/uyarilar").json() if u["kod"] == "S5"]
+        assert s5 and s5[0]["yapilan"] is None       # bağlantı kopunca inişi otopilot kendisi yapar

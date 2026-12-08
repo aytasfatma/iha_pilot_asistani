@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=40">
+  <link rel="stylesheet" href="/statik/stil.css?v=42">
 </head>
 <body>
 <div class="iskelet">
@@ -85,10 +85,17 @@
       <span id="model" class="model-yazi"></span>
       <span class="ust-sag">
         <span id="baglanti" class="rozet kotu">Bağlantı yok</span>
-        <button type="button" id="zil" class="zil" title="Okunmamış uyarılar (sürekli izleyici S1–S5); tıklayınca sohbete gider">
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>
-          <span id="zil-sayi" class="zil-sayi" hidden>0</span>
-        </button>
+        <span class="zil-kap">
+          <button type="button" id="zil" class="zil" aria-expanded="false" aria-controls="uyari-listesi"
+                  title="Uyarı geçmişi: sürekli izleyicinin (S1–S5) bu oturumda fark ettikleri ve kendi başına yaptıkları">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20a2 2 0 0 0 4 0"/></svg>
+            <span id="zil-sayi" class="zil-sayi" hidden>0</span>
+          </button>
+          <div id="uyari-listesi" class="uyari-listesi" role="dialog" aria-label="Uyarı geçmişi" hidden>
+            <div class="uyari-baslik"><b>Uyarılar</b><small>Sürekli izleyici (S1–S5) · bu oturum</small></div>
+            <ol id="uyari-satirlari"></ol>
+          </div>
+        </span>
         <span class="saat"><b id="s-zaman">—</b><small id="s-tarih">—</small></span>
       </span>
     </header>
@@ -338,7 +345,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=40"></script>
-  <script src="/statik/uygulama.js?v=40"></script>
+  <script src="/statik/gercek_harita.js?v=42"></script>
+  <script src="/statik/uygulama.js?v=42"></script>
 </body>
 </html>
