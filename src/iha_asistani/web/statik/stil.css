@@ -187,12 +187,14 @@ button:disabled { opacity: .45; cursor: default; }
 .pusula .kuzey { fill: var(--neon); }
 .harita-sol-dugmeler { position: absolute; z-index: 600; left: 10px; top: 170px; display: flex; flex-direction: column; gap: 10px; }
 .harita-sol-dugmeler button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; background: var(--panel-koyu); }
+/* Lejant solda, düğmeler sağda: ikisi hiç üst üste binmez. Sığmazsa lejant iki satıra iner (köşeleri yuvarlak kutu). */
 .lejant {
-  position: absolute; z-index: 600; left: 50%; transform: translateX(-50%); bottom: 26px;
-  display: flex; flex-wrap: wrap; justify-content: center; gap: 3px 14px; max-width: calc(100% - 260px);
-  padding: 5px 12px; font-size: 11.5px; background: var(--panel-koyu); border: 1px solid var(--kenar); border-radius: 999px;
+  position: absolute; z-index: 600; left: 10px; bottom: 26px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 12px; max-width: calc(100% - 370px);
+  padding: 5px 12px; font-size: 11.5px; background: var(--panel-koyu); border: 1px solid var(--kenar); border-radius: 12px;
   pointer-events: none;
 }
+.lejant > span { white-space: nowrap; }
 .lejant i { display: inline-block; width: 9px; height: 9px; margin-right: 5px; border-radius: 50%; }
 .l-ev { background: var(--yesil); }
 .l-sinir { background: rgba(255, 255, 255, .25); border: 1.2px solid rgba(226, 232, 240, .85); box-sizing: border-box; box-shadow: 0 0 0 2.5px rgba(2, 8, 18, .6); }
@@ -458,7 +460,7 @@ button.ses.dinliyor { color: #fff; background: var(--kirmizi); border-color: var
   .orta, .alt-sira, .sag-sutun { grid-column: 1; grid-row: auto; }
   .sag-sutun .sohbet { flex: none; height: 360px; }
   .harita-alani { height: 380px; }
-  .lejant { max-width: calc(100% - 20px); bottom: 60px; }
+  .lejant { max-width: calc(100% - 20px); bottom: 66px; }
   .alt-sira { grid-template-columns: 1fr; }
   .yardim-kutusu { left: 16px; bottom: 16px; }
 }
@@ -652,3 +654,9 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 .konum-ara.hata { border-color: rgba(248, 113, 113, .8); box-shadow: 0 0 0 2px rgba(248, 113, 113, .2); }
 .konum-ara.hata input::placeholder { color: var(--kirmizi); }
 .konum-ara input::placeholder { text-overflow: ellipsis; }
+
+/* Harita dar ise (lejant düğmelerin yanına tek satır sığmıyorsa) lejant düğmelerin bir sıra üstüne çıkar */
+.harita-kutu { container-type: inline-size; }
+@container (max-width: 960px) {
+  .lejant { bottom: 64px; max-width: calc(100% - 20px); }
+}
