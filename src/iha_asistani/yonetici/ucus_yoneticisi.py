@@ -115,7 +115,12 @@ class UcusYoneticisi:
         self.varsayilan_kalkis_m: float | None = None
         # Güvenliğin reddettiği komutun düzeltilmiş hâli; pilot "evet" derse uygulanır.
         self._bekleyen_oneri: Komut | None = None
+        self._bekleyen_oneri_sonraki: tuple[Komut, ...] = ()
+        self._bekleyen_oneri_hedefi: Komut | None = None  # reddedilen asıl komut (haritada kırmızı)
         self._bekleyen_oneri_zamani_s = 0.0
+        # Kabul edilmiş çok ayaklı rotanın (G4 dolaşma) kalan ayakları. Araç bir ayağı bitirip
+        # beklemeye geçince sıradaki ayak verilir; her ayak yine güvenlik denetiminden geçer.
+        self.rota_kalan: list[Komut] = []
         self._acik_soru_zamani_s = 0.0
         # Görev olayları ("hedefe varıldı" gibi): aracın mod değişiminden çıkarılır.
         self._onceki_mod: Mod = self.arac.durum.mod
@@ -140,8 +145,20 @@ class UcusYoneticisi:
         """Pilotun onayını bekleyen öneri; 60 saniyeden eskiyse unutulur."""
         if self._bekleyen_oneri is not None and (
                 self.arac.durum.zaman_s - self._bekleyen_oneri_zamani_s > ACIK_SORU_OMRU_S):
-            self._bekleyen_oneri = None
+            self._oneriyi_unut()
         return self._bekleyen_oneri
+
+    def bekleyen_oneri_rotasi(self) -> tuple[Komut, Komut | None, tuple[Komut, ...]] | None:
+        """(önerilen ilk komut, reddedilen asıl komut, sonraki ayaklar); öneri yoksa None."""
+        oneri = self.bekleyen_oneri()
+        if oneri is None:
+            return None
+        return oneri, self._bekleyen_oneri_hedefi, self._bekleyen_oneri_sonraki
+
+    def _oneriyi_unut(self) -> None:
+        self._bekleyen_oneri = None
+        self._bekleyen_oneri_sonraki = ()
+        self._bekleyen_oneri_hedefi = None
 
     def oneri_cevabi(self, metin: str, giris: dict[str, Any] | None = None) -> YoneticiYaniti | None:
         """Bekleyen bir öneri varken "evet" / "hayır" cevabını modele sormadan işler.
@@ -152,12 +169,16 @@ class UcusYoneticisi:
         if oneri is None:
             return None
         cevap = onay_cevabi(metin)
+        sonraki = self._bekleyen_oneri_sonraki
+        self._oneriyi_unut()
         if cevap is None:
-            self._bekleyen_oneri = None  # pilot başka bir şey söyledi: öneri geçersiz
-            return None
-        self._bekleyen_oneri = None
+            return None  # pilot başka bir şey söyledi: öneri geçersiz
         if cevap:
             yanit = self._komutu_isle(oneri)  # yine güvenlik denetiminden geçer
+            if yanit.tur == YanitTuru.UYGULANDI and sonraki:
+                self.rota_kalan = list(sonraki)
+                yanit = dataclasses.replace(
+                    yanit, mesaj=yanit.mesaj.rstrip(".") + f"; ardından {len(sonraki)} ayak daha (dolaşan rota).")
         else:
             yanit = YoneticiYaniti(YanitTuru.BILGI, "Tamam, öneri uygulanmadı.")
         self._kaydet(yanit, metin=metin, giris=giris or {"tur": "yazi"},
@@ -261,6 +282,25 @@ class UcusYoneticisi:
         self.arac.adim(dt_s)
         self._gorev_olaylarini_bul()
         self._gorev_bitti_mi()
+        self._rotayi_ilerlet()
+
+    def _rotayi_ilerlet(self) -> None:
+        """Çok ayaklı rotada araç bir ayağı bitirip beklemeye geçtiyse sıradaki ayağı verir.
+        Duraklatılmışsa (dur) beklenir; ayak reddedilirse rota bırakılır ve pilota bildirilir."""
+        if not self.rota_kalan:
+            return
+        d = self.arac.durum
+        if (d.mod != Mod.BEKLE or self.aktif_gorev is not None or self.bekleyen_gorev is not None
+                or self.arac.bekleyen_gorev_var):
+            return
+        ayak = self.rota_kalan.pop(0)
+        kalan = self.rota_kalan
+        self.rota_kalan = []                      # _komutu_isle rotayı silmesin
+        yanit = self._komutu_isle(ayak)
+        self.rota_kalan = kalan if yanit.tur == YanitTuru.UYGULANDI else []
+        self._kaydet(yanit, metin="Dolaşan rotanın sıradaki ayağı", kaynak="rota")
+        if yanit.tur != YanitTuru.UYGULANDI:
+            self._gorev_olayi("rota_durdu", f"Dolaşan rota durdu: {yanit.mesaj}")
 
     def gorev_olaylarini_al(self) -> list[dict[str, Any]]:
         """Son çağrıdan beri oluşan görev olayları (ör. "Hedefe varıldı"); listeyi boşaltır."""
@@ -289,8 +329,12 @@ class UcusYoneticisi:
                 self._gorev_olayi("kalkis_tamam", f"Kalkış tamamlandı: {d.irtifa_m:.0f} m'de bekliyor.")
             elif onceki == Mod.GIT and simdi == Mod.BEKLE and not self.arac.bekleyen_gorev_var:
                 yer = f": {gorev.nokta_adi}" if isinstance(gorev, Git) and gorev.nokta_adi else ""
-                self._gorev_olayi("hedefe_varildi",
-                                  f"Hedefe varıldı{yer} ({d.x_m:.0f}, {d.y_m:.0f}). Bekliyor.")
+                if self.rota_kalan and self.aktif_gorev is not None:
+                    self._gorev_olayi("ara_noktaya_varildi",
+                                      f"Ara noktaya varıldı ({d.x_m:.0f}, {d.y_m:.0f}); dolaşan rotaya devam ediliyor.")
+                else:
+                    self._gorev_olayi("hedefe_varildi",
+                                      f"Hedefe varıldı{yer} ({d.x_m:.0f}, {d.y_m:.0f}). Bekliyor.")
             elif onceki == Mod.EVE_DON and simdi == Mod.INIS and evde:
                 self._gorev_olayi("eve_varildi", "Eve varıldı, iniliyor.")
             elif onceki == Mod.EVE_DON and simdi == Mod.INIS and donus_yeri is not None:
@@ -343,6 +387,8 @@ class UcusYoneticisi:
             case Iptal():
                 return self._iptal(komut)
 
+        if not isinstance(komut, Dur):
+            self.rota_kalan = []                  # yeni görev: önerilen rotanın kalanı geçersiz
         karar = self.guvenlik.denetle(komut, self.arac.durum)
         if kurallar is not None:
             karar = Karar(tuple(i for i in karar.ihlaller if i.kod in kurallar))
@@ -368,6 +414,8 @@ class UcusYoneticisi:
     def _oneri_sakla(self, yanit: YoneticiYaniti) -> None:
         oneri = yanit.karar.oneri_komutu if (yanit.tur == YanitTuru.REDDEDILDI and yanit.karar) else None
         self._bekleyen_oneri = oneri
+        self._bekleyen_oneri_sonraki = yanit.karar.oneri_sonraki if oneri is not None else ()
+        self._bekleyen_oneri_hedefi = yanit.komut if oneri is not None else None
         self._bekleyen_oneri_zamani_s = self.arac.durum.zaman_s
 
     def _devam(self, komut: Devam) -> YoneticiYaniti:
@@ -400,6 +448,7 @@ class UcusYoneticisi:
         if not sonuc.basarili:
             return YoneticiYaniti(YanitTuru.REDDEDILDI, sonuc.mesaj, komut, karar)
         self.aktif_gorev = self.bekleyen_gorev = None
+        self.rota_kalan = []
         return YoneticiYaniti(YanitTuru.UYGULANDI, sonuc.mesaj, komut, karar)
 
     def _kalan_is(self, gorev: Komut) -> Komut:

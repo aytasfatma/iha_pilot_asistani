@@ -9,6 +9,9 @@
   const DUNYA_YARICAPI_M = 6378137.0;
   const rad = (d) => (d * Math.PI) / 180, der = (r) => (r * 180) / Math.PI;
   let ev = null, harita = null, katman = null, arac = null, iz = null, hedefCizgisi = null, secili = null;
+  // G4: reddedilen düz rota (kırmızı, ✕) ve önerilen / izlenen dolaşan rota (yeşil).
+  let sonOneri = null, sonRota = null;  // yeni öneri gelince haritayı rotaya yakınlaştırmak için
+  let reddedilenCizgi = null, reddedilenIsaret = null, oneriCizgisi = null, oneriEtiketi = null, rotaCizgisi = null;
   let noktaSecildi = () => {};
 
   function evAyarla(e) {
@@ -65,6 +68,22 @@
     katman = L.layerGroup().addTo(harita);
     iz = L.polyline([], { color: "#38bdf8", weight: 3, opacity: 0.9 }).addTo(harita);
     hedefCizgisi = L.polyline([], { color: "#38bdf8", weight: 1.5, dashArray: "5 5" }).addTo(harita);
+    reddedilenCizgi = L.polyline([], { color: "#f87171", weight: 3, dashArray: "8 7", opacity: 0.95, interactive: false })
+      .addTo(harita);
+    reddedilenIsaret = L.marker(kuresele(0, 0), {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "rota-carpi", html: "✕", iconSize: [26, 26], iconAnchor: [13, 13] }),
+    }).bindTooltip("İstenen rota", { permanent: true, direction: "top", offset: [0, -12],
+      className: "harita-etiket rota-etiket kirmizi" });
+    oneriCizgisi = L.polyline([], { color: "#34d399", weight: 3.5, dashArray: "10 7", opacity: 0.95, interactive: false })
+      .addTo(harita);
+    oneriEtiketi = L.marker(kuresele(0, 0), {
+      interactive: false, keyboard: false,
+      icon: L.divIcon({ className: "rota-nokta", html: "", iconSize: [10, 10], iconAnchor: [5, 5] }),
+    }).bindTooltip("Güvenli rota", { permanent: true, direction: "right", offset: [8, 0],
+      className: "harita-etiket rota-etiket yesil" });
+    rotaCizgisi = L.polyline([], { color: "#34d399", weight: 2.5, dashArray: "6 6", opacity: 0.85, interactive: false })
+      .addTo(harita);
     // Araç: parlayan halka içinde drone simgesi (yerdeyken gri).
     arac = L.marker(kuresele(0, 0), { icon: droneSimgesi(false), interactive: false, keyboard: false })
       .addTo(harita).bindTooltip("", { permanent: true, direction: "right", offset: [18, 0], className: "harita-etiket" });
@@ -133,6 +152,46 @@
     arac.setTooltipContent(`${t.irtifa_m.toFixed(0)} m`);
     iz.setLatLngs(izNoktalari.map(([x, y]) => kuresele(x, y)));
     hedefCizgisi.setLatLngs(t.hedef ? [kuresele(t.x_m, t.y_m), kuresele(t.hedef[0], t.hedef[1])] : []);
+    rotalariCiz(t);
+  }
+
+  function rotalariCiz(t) {
+    const burasi = kuresele(t.x_m, t.y_m);
+    const o = t.bekleyen_oneri;
+    const red = o && o.reddedilen_hedef;
+    if (red) {
+      reddedilenCizgi.setLatLngs([burasi, kuresele(red[0], red[1])]);
+      // ✕: düz rotanın yasak bölgenin üstündeki noktası (sunucu hesaplar).
+      const ort = o.carpi || [(t.x_m + red[0]) / 2, (t.y_m + red[1]) / 2];
+      reddedilenIsaret.setLatLng(kuresele(ort[0], ort[1]));
+      if (!harita.hasLayer(reddedilenIsaret)) reddedilenIsaret.addTo(harita);
+      oneriCizgisi.setLatLngs([burasi, ...o.rota.map(([x, y]) => kuresele(x, y))]);
+      // Etiket ilk ara noktada (dolaşmanın köşesi).
+      oneriEtiketi.setLatLng(kuresele(o.rota[0][0], o.rota[0][1]));
+      if (!harita.hasLayer(oneriEtiketi)) oneriEtiketi.addTo(harita);
+      const anahtar = JSON.stringify([red, o.rota]);
+      if (anahtar !== sonOneri) {
+        sonOneri = anahtar;
+        const sinir = L.latLngBounds([burasi, kuresele(red[0], red[1]), ...o.rota.map(([x, y]) => kuresele(x, y))]);
+        harita.flyToBounds(sinir, { padding: [70, 70], maxZoom: 17, duration: 0.8 });
+      }
+    } else {
+      reddedilenCizgi.setLatLngs([]);
+      if (harita.hasLayer(reddedilenIsaret)) reddedilenIsaret.remove();
+      oneriCizgisi.setLatLngs([]);
+      if (harita.hasLayer(oneriEtiketi)) oneriEtiketi.remove();
+    }
+    // Kabul edilen dolaşan rota: şu anki ayağın hedefinden sonraki noktalar.
+    const kalan = t.rota_kalan || [];
+    rotaCizgisi.setLatLngs(kalan.length && t.hedef
+      ? [kuresele(t.hedef[0], t.hedef[1]), ...kalan.map(([x, y]) => kuresele(x, y))] : []);
+    // Kabul edilen rota başlayınca (ya da sayfa rota sürerken açılınca) haritayı rotaya yaklaştır.
+    const rotaAnahtari = kalan.length ? JSON.stringify(kalan[kalan.length - 1]) : null;
+    if (rotaAnahtari && rotaAnahtari !== sonRota && t.hedef) {
+      harita.flyToBounds(L.latLngBounds([burasi, kuresele(t.hedef[0], t.hedef[1]), ...kalan.map(([x, y]) => kuresele(x, y))]),
+        { padding: [70, 70], maxZoom: 17, duration: 0.8 });
+    }
+    sonRota = rotaAnahtari;
   }
 
   function droneSimgesi(havada) {

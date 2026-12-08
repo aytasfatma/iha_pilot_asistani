@@ -215,7 +215,9 @@ class Sunucu:
             "eve_donus": self._eve_donus(),
             "komut_sayaci": self._komut_sayaci(),
             # Güvenlik katmanının reddedip yerine önerdiği komut (pilot "evet" derse uygulanır).
-            "bekleyen_oneri": (lambda o: o.model_dump() if o is not None else None)(self.yonetici.bekleyen_oneri()),
+            "bekleyen_oneri": self._bekleyen_oneri_json(),
+            # Kabul edilmiş dolaşan rotanın kalan noktaları (haritada yeşil çizgi).
+            "rota_kalan": [n for n in (self._komut_noktasi(k) for k in self.yonetici.rota_kalan) if n],
         }
 
     def _kalan_ucus_dk(self) -> float | None:
@@ -254,6 +256,35 @@ class Sunucu:
             return None
         return {"sure_s": round(mesafe / g.ayarlar.seyir_hizi_m_s * carpan),
                 "pil_yuzde": round(g.eve_donus_pil_yuzde(Nokta(x=d.x_m, y=d.y_m)), 1)}
+
+    def _komut_noktasi(self, komut: Any) -> list[float] | None:
+        h = self.yonetici.guvenlik._git_hedefi(komut)
+        return None if h is None else [h.x, h.y]
+
+    def _bekleyen_oneri_json(self) -> dict[str, Any] | None:
+        """Güvenlik katmanının reddedip yerine önerdiği komut. G4'te harita için: reddedilen
+        düz rotanın hedefi (kırmızı) ve önerilen dolaşan rotanın noktaları (yeşil)."""
+        o = self.yonetici.bekleyen_oneri_rotasi()
+        if o is None:
+            return None
+        ilk, reddedilen, sonraki = o
+        rota = [n for n in (self._komut_noktasi(k) for k in (ilk, *sonraki)) if n]
+        red = self._komut_noktasi(reddedilen) if sonraki and reddedilen else None
+        return {"komut": ilk.model_dump(), "rota": rota if sonraki else [],
+                "reddedilen_hedef": red, "carpi": self._carpi_noktasi(red) if red else None}
+
+    def _carpi_noktasi(self, hedef: list[float]) -> list[float] | None:
+        """Haritadaki ✕: düz rotanın üstünde, geçtiği yasak bölgenin merkezine en yakın nokta."""
+        d = self.yonetici.arac.durum
+        g = self.yonetici.guvenlik
+        bolge = g._g4_bolgesi(Nokta(x=d.x_m, y=d.y_m), Nokta(x=hedef[0], y=hedef[1]))
+        if bolge is None:
+            return None
+        m = bolge.merkez()
+        ax, ay, bx, by = d.x_m, d.y_m, hedef[0], hedef[1]
+        uz2 = (bx - ax) ** 2 + (by - ay) ** 2
+        k = 0.5 if uz2 == 0 else max(0.0, min(1.0, ((m.x - ax) * (bx - ax) + (m.y - ay) * (by - ay)) / uz2))
+        return [round(ax + k * (bx - ax), 1), round(ay + k * (by - ay), 1)]
 
     def _komut_sayaci(self) -> dict[str, Any]:
         """Bu oturumda pilotun komutları, güvenlik katmanının engelledikleri (hangi kurallar),

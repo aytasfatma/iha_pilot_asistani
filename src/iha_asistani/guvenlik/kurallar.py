@@ -160,6 +160,9 @@ class Karar:
     # Reddedilen komutun güvenli hâle getirilmiş biçimi (varsa). Pilot "evet" derse uygulanır;
     # uygulanmadan önce yine güvenlik denetiminden geçer.
     oneri_komutu: Komut | None = None
+    # Öneri birkaç ayaklıysa (G4 dolaşan rota) ilk ayaktan SONRAKİ ayaklar. Her ayak sırası
+    # gelince yeniden güvenlik denetiminden geçer.
+    oneri_sonraki: tuple[Komut, ...] = ()
 
     @property
     def izin(self) -> bool:
@@ -220,12 +223,38 @@ class GuvenlikKatmani:
         karar = self._denetle(komut, arac)
         if karar.izin:
             return karar
+        if set(karar.kodlar) == {"G4"}:
+            ayaklar = self.dolasma_ayaklari(komut, arac)
+            if ayaklar:
+                return Karar(karar.ihlaller, oneri_komutu=ayaklar[0], oneri_sonraki=tuple(ayaklar[1:]))
+            return karar
         return Karar(karar.ihlaller, oneri_komutu=self.oneri_uret(komut, arac, karar))
+
+    def dolasma_ayaklari(self, komut: Komut, arac: AracDurumu) -> list[Git] | None:
+        """G4 ile reddedilen 'git' komutu için bölgeyi dolaşan rota: ara noktalara ve sonra
+        asıl hedefe giden Git komutları. İlk ayak şimdi denetlenir (izin yoksa öneri yok);
+        sonraki ayaklar sırası gelince denetlenir."""
+        hedef = self._git_hedefi(komut)
+        if hedef is None or not isinstance(komut, Git):
+            return None
+        baslangic = Nokta(x=arac.x_m, y=arac.y_m)
+        bolge = self._g4_bolgesi(baslangic, hedef)
+        if bolge is None:
+            return None
+        rota = self.dolasan_rota(baslangic, hedef, bolge, arac.pil_yuzde)
+        if not rota:
+            return None
+        ayaklar = [Git(hedef=Nokta(x=round(n.x, 1), y=round(n.y, 1)), irtifa_m=komut.irtifa_m) for n in rota]
+        ayaklar.append(komut)
+        if not self._denetle(ayaklar[0], arac).izin:
+            return None
+        return ayaklar
 
     # ----------------------------------------------------------- öneri (onarım)
     # Yalnızca sayıyla düzeltilebilen ihlaller için: irtifa sınırı (G1), uçuş sınırı (G2),
-    # bina (G9). Yasak bölge (G3/G4), pil (G5), hava (G6/G7), durum (G8) ve anlaşılamayan
-    # değer (G10) için öneri üretilmez: bunlarda doğru davranışı pilot seçmeli.
+    # bina (G9). Yalnız G4 ile reddedilen rotada bölgeyi dolaşan çok ayaklı rota önerilir
+    # (dolasma_ayaklari). Hedefi yasak bölgede (G3), pil (G5), hava (G6/G7), durum (G8) ve
+    # anlaşılamayan değer (G10) için öneri üretilmez: bunlarda doğru davranışı pilot seçmeli.
 
     _DUZELTILEBILIR = frozenset({"G1", "G2", "G9"})
 
@@ -406,16 +435,8 @@ class GuvenlikKatmani:
 
     def g4_rota_yasak_bolgeden(self, baslangic: Nokta, hedef: Nokta,
                                pil_yuzde: float | None = None) -> Ihlal | None:
-        for bolge in self.baglam.yasak_bolgeler:
-            if cokgen_icinde_mi(hedef, bolge.kose_noktalari):
-                continue  # hedefin kendisi yasaksa bunu G3 söyler
-            if cokgen_icinde_mi(baslangic, bolge.kose_noktalari):
-                # Araç zaten bu bölgenin içinde (ör. yeni NOTAM üstünde açıldı ve S4 güvenli çıkış
-                # bulamadı). Bu bölge için rotayı engellemek pilotun aracı dışarı çıkarmasını da
-                # engellerdi. Diğer bölgeler yine denetlenir.
-                continue
-            if not rota_cokgenden_gecer_mi(baslangic, hedef, bolge.kose_noktalari):
-                continue
+        bolge = self._g4_bolgesi(baslangic, hedef)
+        if bolge is not None:
             rota = self.dolasan_rota(baslangic, hedef, bolge, pil_yuzde)
             if rota is None:
                 return Ihlal("G4", f"Rota {bolge.tanim("den")} geçiyor; güvenli bir dolaşma rotası "
@@ -428,6 +449,20 @@ class GuvenlikKatmani:
                 f"{yon_eki(bolge.merkez(), orta).capitalize()} dolaşan rota öneriyorum: "
                 f"önce {noktalar} noktasına, sonra hedefe.",
             )
+        return None
+
+    def _g4_bolgesi(self, baslangic: Nokta, hedef: Nokta) -> YasakBolge | None:
+        """Düz rotanın içinden geçtiği ilk yasak bölge (G4); yoksa None."""
+        for bolge in self.baglam.yasak_bolgeler:
+            if cokgen_icinde_mi(hedef, bolge.kose_noktalari):
+                continue  # hedefin kendisi yasaksa bunu G3 söyler
+            if cokgen_icinde_mi(baslangic, bolge.kose_noktalari):
+                # Araç zaten bu bölgenin içinde (ör. yeni NOTAM üstünde açıldı ve S4 güvenli çıkış
+                # bulamadı). Bu bölge için rotayı engellemek pilotun aracı dışarı çıkarmasını da
+                # engellerdi. Diğer bölgeler yine denetlenir.
+                continue
+            if rota_cokgenden_gecer_mi(baslangic, hedef, bolge.kose_noktalari):
+                return bolge
         return None
 
     def dolasan_rota(self, baslangic: Nokta, hedef: Nokta, bolge: YasakBolge,

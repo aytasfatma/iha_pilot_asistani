@@ -156,3 +156,64 @@ def test_oneri_beklerken_iptal_gorevi_iptal_eder():
     yanit = y.metin_isle("iptal")
     assert yanit.tur == YanitTuru.UYGULANDI
     assert y.aktif_gorev is None and y.arac.durum.mod == Mod.BEKLE and y.bekleyen_oneri() is None
+
+
+# ----------------------------------------------------- G4: yasak bölgeyi dolaşan rota
+
+NOTAM = YasakBolge("NOTAM", (Nokta(x=-50, y=150), Nokta(x=50, y=150), Nokta(x=50, y=250), Nokta(x=-50, y=250)))
+
+
+def g4_yonetici():
+    from iha_asistani.anlama import KomutAnlayici
+    sim = BasitSimulator()
+    y = UcusYoneticisi(sim, GuvenlikKatmani(baglam=GuvenlikBaglami(yasak_bolgeler=[NOTAM])),
+                       KomutAnlayici(ModelCagrilmamali()))
+    y.komut_isle(Kalk(irtifa_m=30))
+    y.calistir(20)
+    return y
+
+
+def test_g4_dolasan_rota_onerilir_ve_ilk_ayak_guvenli():
+    katman = GuvenlikKatmani(baglam=GuvenlikBaglami(yasak_bolgeler=[NOTAM]))
+    karar = katman.denetle(Git(hedef=Nokta(x=0, y=350)), HAVADA)
+    assert karar.kodlar == ("G4",)
+    assert isinstance(karar.oneri_komutu, Git) and karar.oneri_sonraki
+    assert karar.oneri_sonraki[-1] == Git(hedef=Nokta(x=0, y=350))   # son ayak asıl hedef
+    assert katman.denetle(karar.oneri_komutu, HAVADA).izin
+
+
+def test_g4_evet_deyince_rota_sonuna_kadar_uculur():
+    y = g4_yonetici()
+    assert y.komut_isle(Git(hedef=Nokta(x=0, y=350))).tur == YanitTuru.REDDEDILDI
+    oneri, reddedilen, sonraki = y.bekleyen_oneri_rotasi()
+    assert reddedilen == Git(hedef=Nokta(x=0, y=350)) and sonraki
+    yanit = y.oneri_cevabi("evet")
+    assert yanit.tur == YanitTuru.UYGULANDI and "dolaşan rota" in yanit.mesaj
+    olaylar = []
+    for _ in range(200):
+        y.calistir(1)
+        olaylar += [o["olay"] for o in y.gorev_olaylarini_al()]
+        if "hedefe_varildi" in olaylar:
+            break
+    d = y.arac.durum
+    assert "ara_noktaya_varildi" in olaylar and "hedefe_varildi" in olaylar
+    assert abs(d.x_m - 0) < 2 and abs(d.y_m - 350) < 2 and not y.rota_kalan
+    # Rota hiçbir zaman yasak bölgeye girmedi: her ayak kayda "rota" kaynağıyla geçti ve uygulandı.
+    ayaklar = [o for o in y.olaylar if o["kaynak"] == "rota"]
+    assert ayaklar and all(o["tur"] == "uygulandi" for o in ayaklar)
+
+
+def test_g4_rota_yeni_komutla_birakilir_dur_ile_birakilmaz():
+    from iha_asistani.komutlar import Dur, Devam, EveDon
+    y = g4_yonetici()
+    y.komut_isle(Git(hedef=Nokta(x=0, y=350)))
+    y.oneri_cevabi("evet")
+    assert y.rota_kalan
+    y.calistir(2)
+    y.komut_isle(Dur())
+    assert y.rota_kalan                       # duraklatma rotayı silmez
+    y.calistir(5)
+    assert y.rota_kalan and y.arac.durum.mod == Mod.BEKLE   # beklerken sıradaki ayak verilmez
+    y.komut_isle(Devam())
+    y.komut_isle(EveDon())
+    assert not y.rota_kalan                   # yeni görev rotayı bırakır

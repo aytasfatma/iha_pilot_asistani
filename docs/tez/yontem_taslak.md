@@ -145,8 +145,11 @@ Türkçe ve somut bir gerekçe verilir; mümkünse bir alternatif önerilir.
   tehlikeli olabilir.
 - **Öneri (onarım).** Yalnız sayıyla düzeltilebilen ihlallerde (G1, G2, G9) güvenlik katmanı
   komutun güvenli hâlini önerir (ör. "500 m olmaz, 120 m'ye kalkayım mı?"). Pilot "evet" derse
-  önerilen komut yine güvenlik denetiminden geçirilerek uygulanır. Yasak bölge, pil ve hava
-  ihlallerinde öneri üretilmez; bu durumlarda doğru davranışı pilot seçer.
+  önerilen komut yine güvenlik denetiminden geçirilerek uygulanır. Rota yasak bölgeden geçiyorsa
+  (G4) bölgeyi dolaşan bir rota (bir ya da iki ara nokta, sonra asıl hedef) önerilir ve pilot
+  ekranında haritaya çizilir; kabul edilirse araç ayakları sırayla uçar ve her ayak sırası
+  gelince yeniden denetlenir. Hedefin kendisi yasak bölgedeyse (G3), pil ve hava ihlallerinde
+  öneri üretilmez; bu durumlarda doğru davranışı pilot seçer.
 
 ### 4.1 Pil ve rüzgâr modeli
 

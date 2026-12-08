@@ -556,7 +556,14 @@ function ozetKartlari(t) {
   const karar = $("t-son-karar"), baslik = $("t-son-komut"), s = k.son, dugme = $("oneri-uygula");
   const oneri = t.bekleyen_oneri && s && s.tur === "reddedildi" ? t.bekleyen_oneri : null;
   dugme.hidden = !oneri;
-  if (oneri) dugme.title = `Güvenlik katmanının önerisi: ${gorevMetni(oneri) || oneri.eylem} (yine güvenlik denetiminden geçer)`;
+  if (oneri) {
+    const dolasma = oneri.rota && oneri.rota.length > 1;
+    dugme.textContent = dolasma ? "Güvenli rotayı uygula" : "Öneriyi uygula";
+    dugme.title = dolasma
+      ? `Haritadaki yeşil rota: ${oneri.rota.map(([x, y]) => `(${x.toFixed(0)}, ${y.toFixed(0)})`).join(" → ")}. `
+        + "Her ayak yine güvenlik denetiminden geçer."
+      : `Güvenlik katmanının önerisi: ${gorevMetni(oneri.komut) || oneri.komut.eylem} (yine güvenlik denetiminden geçer)`;
+  }
   if (!s) {
     karar.textContent = "Henüz komut yok";
     karar.className = "soluk";

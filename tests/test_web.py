@@ -478,9 +478,28 @@ def test_son_karar_karti_bekleyen_oneri():
         assert y["tur"] == "reddedildi" and "G1" in y["kurallar"] and y["oneri_var"]
         d = istemci.get("/api/durum").json()
         assert d["komut_sayaci"]["son"]["tur"] == "reddedildi"
-        assert d["bekleyen_oneri"]["eylem"] == "kalk" and d["bekleyen_oneri"]["irtifa_m"] == 120
+        assert d["bekleyen_oneri"]["komut"] == {"eylem": "kalk", "irtifa_m": 120.0} and d["bekleyen_oneri"]["rota"] == []
         with sunucu.kilit:
             cevap = sunucu.yonetici.oneri_cevabi("evet")
         assert cevap is not None and cevap.tur.value == "uygulandi"
         d = istemci.get("/api/durum").json()
         assert d["bekleyen_oneri"] is None and d["komut_sayaci"]["son"]["tur"] == "uygulandi"
+
+
+def test_harita_icin_g4_rotalari():
+    """G4 reddinde telemetri haritaya reddedilen hedefi, ✕ noktasını ve önerilen rotayı verir;
+    öneri kabul edilince kalan ayaklar 'rota_kalan' ile gelir."""
+    sunucu = sunucu_kur()
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+        for i in range(1, 201):
+            sunucu._dongu_adimi(i)
+        y = istemci.post("/api/dogrudan", json={"eylem": "git", "hedef": {"x": 150, "y": 0}}).json()
+        assert y["kurallar"] == ["G4"] and y["oneri_var"]
+        o = istemci.get("/api/durum").json()["bekleyen_oneri"]
+        assert o["reddedilen_hedef"] == [150.0, 0.0] and len(o["rota"]) >= 2 and o["rota"][-1] == [150.0, 0.0]
+        assert o["carpi"] is not None and 0 < o["carpi"][0] < 150
+        with sunucu.kilit:
+            assert sunucu.yonetici.oneri_cevabi("evet").tur.value == "uygulandi"
+        d = istemci.get("/api/durum").json()
+        assert d["bekleyen_oneri"] is None and d["rota_kalan"] and d["rota_kalan"][-1] == [150.0, 0.0]

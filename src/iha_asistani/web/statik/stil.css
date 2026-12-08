@@ -437,3 +437,11 @@ button.ses.dinliyor { color: #fff; background: var(--kirmizi); border-color: var
   .alt-sira { grid-template-columns: 1fr; }
   .yardim-kutusu { left: 16px; bottom: 16px; }
 }
+
+/* Haritada G4: reddedilen rota ✕ ve rota etiketleri */
+.rota-carpi { display: grid; place-items: center; font-size: 17px; font-weight: 800; color: #fff;
+  background: #ef4444; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 12px rgba(239, 68, 68, .9); }
+.rota-nokta { background: #34d399; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 10px rgba(52, 211, 153, .9); }
+.leaflet-tooltip.rota-etiket { font-weight: 600; }
+.leaflet-tooltip.rota-etiket.kirmizi { color: #fecaca; border-color: rgba(248, 113, 113, .8); }
+.leaflet-tooltip.rota-etiket.yesil { color: #bbf7d0; border-color: rgba(52, 211, 153, .8); }
