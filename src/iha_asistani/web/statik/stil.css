@@ -711,13 +711,12 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 .pil-kart .deger-satir .ek-not { font-size: clamp(9.5px, .72vw, 11px); }
 .pil-kart small.alt-not { font-size: clamp(9.5px, .72vw, 11px); }
 @media (max-width: 1400px) {
-  /* Dar ekranda: son karar kartı biraz daralır; pil çubuğu gizlenir (pil simgesi zaten doluluğu gösteriyor), yüzde kalır */
+  /* Dar ekranda: son karar kartı biraz daralır; pil dolum çubuğu kalır ama daralır */
   .ozet-kartlar { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr); }
-  .pil-kart .pil-yan { width: auto; }
-  .pil-kart .pil-cubuk { display: none; }
+  .pil-kart .pil-yan { width: 36px; }
 }
 .pil-kart small.kart-baslik { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (max-width: 1150px) {
+@media (max-width: 1260px) {
   /* Çok dar ekranda 5 kart tek sıraya sığmaz: üstte 3, altta 2 (son karar kartı geniş) */
   .ozet-kartlar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ozet-kartlar > #guvenlik-kart { grid-column: span 2; }
