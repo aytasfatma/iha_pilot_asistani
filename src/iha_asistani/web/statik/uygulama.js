@@ -190,6 +190,7 @@ function telemetriGoster(t) {
   ucusSuresiGuncelle(t);
   $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
   simgeleriGuncelle(durum.yerHizi || 0, t.pil_yuzde);
+  pusulaGuncelle(t);
   const pil = $("t-pil");
   const pilRenk = t.pil_yuzde < 25 ? "var(--kirmizi)" : t.pil_yuzde < 40 ? "var(--sari)" : "";
   pil.textContent = `%${t.pil_yuzde.toFixed(0)}`;
@@ -533,12 +534,30 @@ function simgeleriGuncelle(hiz, pilYuzde) {
   dolu.classList.toggle("kritik", pilYuzde < 25);
 }
 
+// Pusula ibresi gidiş yönüne döner (en kısa yoldan, 350°→10° gibi geçişte tur atmaz).
+// Yerdeyken ya da hiç ilerlemediyse kuzeyi gösterir; havada beklerken son yönde soluk kalır.
+const YON_KISA = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"];
+function pusulaGuncelle(t) {
+  const yon = t.havada && durum.gidisYonu != null ? durum.gidisYonu : 0;
+  const onceki = durum.pusulaAcisi ?? 0;
+  const fark = ((yon - onceki) % 360 + 540) % 360 - 180;
+  durum.pusulaAcisi = onceki + fark;
+  $("pusula-ibre").style.transform = `rotate(${durum.pusulaAcisi.toFixed(1)}deg)`;
+  const ilerliyor = t.havada && (durum.yerHizi || 0) > 0.5 && durum.gidisYonu != null;
+  $("pusula").classList.toggle("duruyor", !ilerliyor);
+  $("pusula-yon").textContent = ilerliyor ? `${YON_KISA[Math.round(yon / 45) % 8]} ${Math.round(yon)}°` : "";
+  $("pusula-yon").hidden = !ilerliyor;
+}
+
 function yerHiziGuncelle(t) {
   const o = durum.oncekiKonum;
   durum.oncekiKonum = [t.x_m, t.y_m, t.zaman_s];
   if (!t.havada) { durum.yerHizi = 0; return; }
   if (!o || t.zaman_s <= o[2]) return;
-  const v = Math.hypot(t.x_m - o[0], t.y_m - o[1]) / (t.zaman_s - o[2]);
+  const dx = t.x_m - o[0], dy = t.y_m - o[1];
+  const v = Math.hypot(dx, dy) / (t.zaman_s - o[2]);
+  // Gidiş yönü (0° = kuzey, saat yönünde); yalnız gerçekten ilerlerken güncellenir
+  if (v > 0.5) durum.gidisYonu = (Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360;
   durum.yerHizi = durum.yerHizi == null ? v : 0.6 * v + 0.4 * durum.yerHizi;
 }
 

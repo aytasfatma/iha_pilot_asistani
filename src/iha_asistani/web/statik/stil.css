@@ -682,3 +682,14 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
 }
 /* Arama kutusu kısa durur; yazarken ya da not gösterirken genişler */
 .konum-ara:focus-within, .konum-ara.not-var { width: min(340px, 60%); }
+
+/* Pusula ibresi gidiş yönüne döner; beklerken soluk. Altında yön yazısı (ör. KD 45°). */
+#pusula-ibre { transition: transform .6s ease; }
+.pusula.duruyor #pusula-ibre { opacity: .55; }
+.pusula-yon {
+  position: absolute; z-index: 600; top: 56px; right: 10px; width: 42px; text-align: center;
+  font-size: 10px; font-weight: 600; color: var(--yazi); pointer-events: none;
+  padding: 1px 0; border-radius: 6px; background: var(--panel-koyu); border: 1px solid var(--kenar);
+}
+.pusula-yon[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { #pusula-ibre { transition: none; } }
