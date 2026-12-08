@@ -34,6 +34,7 @@ from iha_asistani.arac.konum import ev_bilgisi_yukle
 from iha_asistani.guvenlik import KALABALIK, GuvenlikBaglami, GuvenlikKatmani, HavaDurumu, YasakBolge
 from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
+from iha_asistani.izleyici.guvenlik_ozeti import guvenlik_ozeti
 from iha_asistani.kayit import UcusKaydi, git_surumu, kayit_oku
 from iha_asistani.kayit.rapor import kayit_listesi, rapor_olustur
 from iha_asistani.kayit.ucus_kaydi import VARSAYILAN_KLASOR
@@ -197,6 +198,7 @@ class Sunucu:
             "bekleyen_gorev": y.bekleyen_gorev.model_dump() if y.bekleyen_gorev else None,
             "baglanti_var": getattr(y.arac, "baglanti_var", True),
             "hava": dataclasses.asdict(y.guvenlik.baglam.hava),
+            "guvenlik": guvenlik_ozeti(y),   # Güvenlik Durumu paneli (yalnız okur)
         }
 
     def harita(self) -> dict[str, Any]:
