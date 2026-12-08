@@ -518,6 +518,13 @@ $("kalk-artir").addEventListener("click", () => kalkIrtifasi(5));
 
 // Kontrol paneli sekmeleri: Kontrol (pilot) | Deney (kriz senaryoları)
 // Üst sıradaki üç kart: kalan uçuş süresi, eve dönüş, güvenlik sayacı (hepsi sunucudan gelir).
+const KURAL_KISA = {
+  G1: "İrtifa sınırı dışında", G2: "Uçuş alanı dışına çıkıyor", G3: "Yasak bölgenin içinde",
+  G4: "Rota yasak bölgeden geçiyor", G5: "Pil gidip dönmeye yetmez", G6: "Kalkışa uygun değil",
+  G7: "Görüş ya da yağış uygun değil", G8: "Araç durumu uygun değil", G9: "Rotada yüksek bina var",
+  G10: "Komut eksik ya da geçersiz",
+};
+
 function ozetKartlari(t) {
   const kalan = $("t-kalan-ucus");
   kalan.classList.toggle("soluk", !t.havada);
@@ -558,8 +565,10 @@ function ozetKartlari(t) {
     return;
   }
   const komut = s.komut ? (gorevMetni(s.komut) || s.komut.eylem) : null;
-  const sade = (s.mesaj || "").replace(/\.$/, "");
   const kodlar = (s.kurallar || []).join(" ");
+  // Neden kısaysa olduğu gibi ("500 m istendi, sınır 120 m"), uzunsa kuralın kısa adı; tam cümle ipucunda.
+  const tamNeden = (s.mesaj || "").split(/[.;]/)[0].trim();
+  const sade = tamNeden.length <= 30 ? tamNeden : (KURAL_KISA[(s.kurallar || [])[0]] || "Güvenlik engeli");
   // Büyük yazı: kabul edildiyse "Uygulandı", reddedildiyse nedeni (güvenlik katmanının kendi cümlesi).
   const SONUC = {
     uygulandi: ["Uygulandı", "iyi", "Uygulandı"],
