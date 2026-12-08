@@ -21,8 +21,21 @@
 html, body { height: 100%; }
 body {
   margin: 0; font-family: "Segoe UI", system-ui, sans-serif; color: var(--yazi);
-  background: radial-gradient(1200px 700px at 30% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+  background: radial-gradient(900px 520px at 22% -12%, rgba(56, 189, 248, 0.14), transparent 62%),
+              radial-gradient(700px 480px at 102% 4%, rgba(59, 130, 246, 0.16), transparent 60%),
+              radial-gradient(900px 600px at 70% 115%, rgba(37, 99, 235, 0.10), transparent 65%),
               linear-gradient(180deg, var(--zemin2), var(--zemin));
+  background-attachment: fixed;
+}
+/* Arka efekt (örnek tasarımdaki gibi): çapraz cam yansımaları ve kenarlarda hafif kararma; tıklamayı engellemez */
+body::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 18%, rgba(140, 195, 255, .055) 24%, transparent 31%),
+    linear-gradient(115deg, transparent 46%, rgba(140, 195, 255, .04) 53%, transparent 61%),
+    linear-gradient(115deg, transparent 72%, rgba(140, 195, 255, .05) 78%, transparent 83%),
+    repeating-linear-gradient(115deg, transparent 0 46px, rgba(140, 195, 255, .018) 46px 47px),
+    radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0, 0, 0, .45) 100%);
 }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 h2 { font-size: 14px; margin: 0; font-weight: 600; }
@@ -37,9 +50,10 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 }
 button:disabled { opacity: .45; cursor: default; }
 
-.cam {
-  background: var(--panel); border: 1px solid var(--kenar); border-radius: 12px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .04);
+.cam, .ozet-kart {
+  background: linear-gradient(160deg, rgba(120, 180, 240, .07), transparent 38%), linear-gradient(180deg, rgba(16, 36, 58, .82), rgba(9, 22, 37, .84));
+  border: 1px solid var(--kenar); border-radius: 12px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(170, 215, 255, .09), inset 0 0 22px rgba(56, 140, 220, .05);
 }
 
 /* ================================================================ İSKELET */
@@ -125,7 +139,6 @@ button:disabled { opacity: .45; cursor: default; }
 .ozet-kartlar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.8fr); gap: 8px; }
 .ozet-kart {
   display: flex; align-items: center; gap: 12px; padding: 9px 14px; min-width: 0;
-  background: var(--panel); border: 1px solid var(--kenar); border-radius: 12px;
 }
 .ozet-kart small { display: block; color: var(--soluk); font-size: 12px; }
 .ozet-kart b { font-size: 20px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; }
