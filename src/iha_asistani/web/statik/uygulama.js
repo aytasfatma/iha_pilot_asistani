@@ -229,60 +229,107 @@ function telemetriGoster(t) {
 }
 
 // ------------------------------------------------- telemetri geçmişi ve grafik
-// Saniyede bir örnek, son 15 dk. Grafik sekmeleri: irtifa (m), hız (m/s), pil (%).
+// Sunucu son 15 dk'yı saniyede bir tutar (/api/gecmis); sayfa açılınca alınır, sonra telemetriyle
+// sürer. Grafik kayan penceredir: sağ kenar hep "şimdi", son 5 dk görünür.
+// Sınır çizgileri: irtifada 120 m (G1), pilde eve dönüş sınırı (S1; yerdeyken kalkış için en az pil, G6).
+const PENCERE_S = 300;
 const GRAFIK = {
-  irtifa: { alan: "irtifa", birim: "m", ust: (m) => Math.max(40, Math.ceil(m / 20) * 20) },
-  hiz: { alan: "hiz", birim: "m/s", ust: (m) => Math.max(10, Math.ceil(m / 5) * 5) },
-  pil: { alan: "pil", birim: "%", ust: () => 100 },
+  irtifa: { alan: "irtifa", birim: "m", ust: (m) => Math.max(160, Math.ceil(m / 40) * 40), ondalik: 0 },
+  hiz: { alan: "hiz", birim: "m/s", ust: (m) => Math.max(12, Math.ceil(m / 4) * 4), ondalik: 1 },
+  pil: { alan: "pil", birim: "%", ust: () => 100, ondalik: 0 },
 };
+
+async function gecmisiYukle() {
+  try {
+    const g = await (await fetch("/api/gecmis")).json();
+    if (Array.isArray(g) && g.length) durum.gecmis = g.concat(durum.gecmis.filter((o) => o.z > g[g.length - 1].z));
+  } catch { /* geçmiş alınamazsa grafik şimdiden başlar */ }
+  grafigiCiz();
+}
 
 function gecmisEkle(t) {
   const g = durum.gecmis, son = g[g.length - 1];
-  if (son && t.zaman_s - son.z < 1) return;
-  g.push({ z: t.zaman_s, irtifa: t.irtifa_m, hiz: durum.yerHizi || 0, pil: t.pil_yuzde });
-  while (g.length && t.zaman_s - g[0].z > 900) g.shift();
+  if (son && t.zaman_s < son.z) g.length = 0;          // sunucu yeniden başladı
+  if (!son || t.zaman_s - son.z >= 1) {
+    g.push({ z: t.zaman_s, irtifa: t.irtifa_m, hiz: t.havada ? durum.yerHizi || 0 : 0, pil: t.pil_yuzde,
+             pil_siniri: t.pil_siniri_yuzde });
+    while (g.length && t.zaman_s - g[0].z > 900) g.shift();
+    grafigiCiz();
+  }
   // İrtifa kartındaki değişim: son 5 sn
   const once = [...g].reverse().find((o) => t.zaman_s - o.z >= 5);
   const d = once ? t.irtifa_m - once.irtifa : 0;
   const e = $("t-irtifa-degisim");
   e.textContent = Math.abs(d) >= 0.5 ? `${d > 0 ? "↑ +" : "↓ "}${d.toFixed(0)} m` : "";
   e.classList.toggle("dusus", d < 0);
-  grafigiCiz();
 }
 
 function grafigiCiz() {
-  const svg = $("telemetri-grafik"), g = durum.gecmis, tur = GRAFIK[durum.grafikTuru];
-  const W = 320, H = 150, sol = 30, alt = 18, ust = 8, sag = 10;
+  const svg = $("telemetri-grafik"), tur = GRAFIK[durum.grafikTuru];
+  // Çizim gerçek piksel boyutunda yapılır: yazılar küçülmez, grafik paneli doldurur.
+  const W = Math.max(160, Math.round(svg.clientWidth)), H = Math.max(80, Math.round(svg.clientHeight));
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  const sol = 30, sag = 54, ust = 8, alt = 16;
   const pw = W - sol - sag, ph = H - ust - alt;
+  const g = durum.gecmis;
   if (g.length < 2) {
     svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" class="bos-yazi">Veri bekleniyor…</text>`;
     return;
   }
-  const z0 = g[0].z, z1 = g[g.length - 1].z, sure = Math.max(60, z1 - z0);
-  const enCok = tur.ust(Math.max(...g.map((o) => o[tur.alan])));
-  const x = (z) => sol + ((z - z0) / sure) * pw, y = (v) => ust + ph - (Math.min(v, enCok) / enCok) * ph;
+  const simdi = g[g.length - 1].z, bas = simdi - PENCERE_S;
+  const ilk = Math.max(0, g.findIndex((o) => o.z >= bas) - 1);   // soldan taşan bir örnek: çizgi kenardan başlasın
+  const gorunen = g.slice(ilk);
+  const sinirlar = durum.harita || {};
+  const enCok = tur.ust(Math.max(...gorunen.map((o) => o[tur.alan]), 0));
+  const x = (z) => sol + (Math.max(z, bas) - bas) / PENCERE_S * pw;
+  const y = (v) => ust + ph - (Math.min(Math.max(v, 0), enCok) / enCok) * ph;
   let s = "";
   for (let i = 0; i <= 4; i++) {
-    const v = (enCok / 4) * i, yy = y(v);
-    s += `<line x1="${sol}" x2="${W - sag}" y1="${yy}" y2="${yy}" class="eksen"/>`
-      + `<text x="${sol - 4}" y="${yy + 3}" class="eksen-yazi" text-anchor="end">${Math.round(v)}</text>`;
+    const v = (enCok / 4) * i, yy = y(v).toFixed(1);
+    s += `<line x1="${sol}" x2="${sol + pw}" y1="${yy}" y2="${yy}" class="eksen"/>`
+      + `<text x="${sol - 4}" y="${+yy + 3}" class="eksen-yazi" text-anchor="end">${Math.round(v)}</text>`;
   }
-  const dk = sure / 60;
-  for (let i = 0; i <= 3; i++) {
-    const zz = z0 + (sure / 3) * i;
-    s += `<text x="${x(zz)}" y="${H - 4}" class="eksen-yazi" text-anchor="middle">${Math.round((dk / 3) * i)} dk</text>`;
+  for (let dk = 5; dk >= 0; dk--) {
+    const xx = x(simdi - dk * 60).toFixed(1);
+    s += `<line x1="${xx}" x2="${xx}" y1="${ust}" y2="${ust + ph}" class="eksen dikey"/>`;
+    if (dk === 4) continue;   // "5 dk önce" yazısına yapışmasın
+    s += `<text x="${xx}" y="${H - 3}" class="eksen-yazi" text-anchor="${dk === 5 ? "start" : dk === 0 ? "end" : "middle"}">`
+      + `${dk === 0 ? "şimdi" : dk === 5 ? "5 dk önce" : `${dk} dk`}</text>`;
   }
-  const noktalar = g.map((o) => `${x(o.z).toFixed(1)},${y(o[tur.alan]).toFixed(1)}`);
-  s += `<polygon class="alan" points="${x(z0)},${y(0)} ${noktalar.join(" ")} ${x(z1)},${y(0)}"/>`;
+  // Sınır çizgileri
+  if (durum.grafikTuru === "irtifa" && sinirlar.azami_irtifa_m) {
+    const yy = y(sinirlar.azami_irtifa_m).toFixed(1);
+    s += `<line x1="${sol}" x2="${sol + pw}" y1="${yy}" y2="${yy}" class="sinir kirmizi"/>`
+      + `<text x="${sol + 4}" y="${+yy - 3}" class="sinir-etiket kirmizi">${sinirlar.azami_irtifa_m} m sınır</text>`;
+  }
+  if (durum.grafikTuru === "pil") {
+    const parcalar = [];
+    let parca = [];
+    for (const o of gorunen) {
+      if (o.pil_siniri == null) { if (parca.length) parcalar.push(parca); parca = []; continue; }
+      parca.push(`${x(o.z).toFixed(1)},${y(o.pil_siniri).toFixed(1)}`);
+    }
+    if (parca.length) parcalar.push(parca);
+    for (const p of parcalar) s += `<polyline points="${p.join(" ")}" class="sinir sari"/>`;
+    const sonSinir = gorunen[gorunen.length - 1].pil_siniri;
+    if (sonSinir != null) {
+      s += `<text x="${sol + 4}" y="${(y(sonSinir) - 3).toFixed(1)}" class="sinir-etiket sari">`
+        + `${g[g.length - 1].irtifa > 0.5 ? "eve dönüş sınırı" : "kalkış için en az"} %${Math.ceil(sonSinir)}</text>`;
+    }
+  }
+  const noktalar = gorunen.map((o) => `${x(o.z).toFixed(1)},${y(o[tur.alan]).toFixed(1)}`);
+  s += `<polygon class="alan" points="${x(gorunen[0].z).toFixed(1)},${y(0)} ${noktalar.join(" ")} ${x(simdi).toFixed(1)},${y(0)}"/>`;
   s += `<polyline class="cizgi" points="${noktalar.join(" ")}"/>`;
-  const son = g[g.length - 1], sx = x(son.z), sy = y(son[tur.alan]);
-  const etiket = `${son[tur.alan].toFixed(tur.alan === "hiz" ? 1 : 0)} ${tur.birim}`;
-  const ex = Math.min(sx, W - sag - 22);
-  s += `<circle cx="${sx}" cy="${sy}" r="3" fill="#60b4ff" stroke="none"/>`
-    + `<rect x="${ex - 22}" y="${Math.max(0, sy - 22)}" width="44" height="15" rx="7" class="son-etiket"/>`
-    + `<text x="${ex}" y="${Math.max(0, sy - 22) + 11}" class="son-yazi">${etiket}</text>`;
+  // Son değer: sağ kenarın dışında, çizginin hizasında (çizginin üstüne binmez)
+  const son = g[g.length - 1], sx = x(simdi), sy = y(son[tur.alan]);
+  const ey = Math.min(Math.max(sy, ust + 7), ust + ph - 7);
+  s += `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="3" class="son-nokta"/>`
+    + `<rect x="${(sx + 5).toFixed(1)}" y="${(ey - 8).toFixed(1)}" width="${sag - 7}" height="16" rx="8" class="son-etiket"/>`
+    + `<text x="${(sx + 5 + (sag - 7) / 2).toFixed(1)}" y="${(ey + 3.5).toFixed(1)}" class="son-yazi">`
+    + `${son[tur.alan].toFixed(tur.ondalik)} ${tur.birim}</text>`;
   svg.innerHTML = s;
 }
+window.addEventListener("resize", () => grafigiCiz());
 
 document.querySelectorAll("[data-grafik]").forEach((d) => d.addEventListener("click", () => {
   durum.grafikTuru = d.dataset.grafik;
@@ -933,7 +980,7 @@ window.addEventListener("resize", boyutla);
   $("nokta-listesi").replaceChildren(...Object.keys(durum.harita.noktalar).map((ad) => {
     const o = document.createElement("option"); o.value = ad; return o;
   }));
-  grafigiCiz();
+  gecmisiYukle();
   const ev = durum.harita.ev_konumu;
   window.gercekHarita.evAyarla(ev);
   if (ev && !ev.dogrulandi) {

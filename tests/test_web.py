@@ -415,3 +415,21 @@ def test_sesli_yanit_koordinatlari_okur(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     js = istemci.get("/statik/uygulama.js").text
     assert "function koordinatiOku" in js and "batı" in js and "güney" in js
+
+
+def test_grafik_gecmisi_ve_pil_siniri():
+    """Telemetri grafiği: sunucu saniyede bir örnek tutar (sayfa yenilenince silinmez);
+    pil sınırı yerde kalkış için en az pil (G6), havada eve dönüş sınırı (S1)."""
+    sunucu = sunucu_kur()
+    with TestClient(uygulama_olustur(sunucu)) as istemci:
+        assert istemci.get("/api/gecmis").json() == []
+        assert istemci.get("/api/durum").json()["pil_siniri_yuzde"] == 30.0
+        istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 30})
+        for i in range(1, 201):                     # 20 sn (adım 0,1 sn)
+            sunucu._dongu_adimi(i)
+        gecmis = istemci.get("/api/gecmis").json()
+        assert len(gecmis) == 20
+        assert gecmis[-1]["irtifa"] > gecmis[0]["irtifa"]
+        assert set(gecmis[0]) == {"z", "x", "y", "irtifa", "hiz", "pil", "pil_siniri"}
+        sinir = istemci.get("/api/durum").json()["pil_siniri_yuzde"]
+        assert sinir == 20.0                          # evin üstünde: dönüş 0 + %20 yedek

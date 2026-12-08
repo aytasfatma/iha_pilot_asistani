@@ -13,7 +13,9 @@ Dil modeli yavaş olabileceği (ilk komut ~1 dk) için model ÇALIŞIRKEN kilit 
 from __future__ import annotations
 
 import asyncio
+import collections
 import contextlib
+import math
 import dataclasses
 import platform
 import re
@@ -179,6 +181,8 @@ class Sunucu:
         self.kaydedici = kaydedici
         yonetici.kaydedici = kaydedici
         self._son_kayitli_mod: str | None = None
+        # Telemetri grafiği için son 15 dk, saniyede bir örnek (sayfa yenilenince grafik silinmesin)
+        self.gecmis: collections.deque[dict[str, Any]] = collections.deque(maxlen=900)
         if kaydedici is not None:
             kaydedici.yaz("oturum", **self.oturum_bilgisi())
 
@@ -206,7 +210,31 @@ class Sunucu:
             "hava": dataclasses.asdict(y.guvenlik.baglam.hava),
             "guvenlik": guvenlik_ozeti(y, hava_notu=self._canli_hava_eksigi()),  # yalnız okur
             "hava_kaynagi": self._hava_kaynagi_json(),
+            "pil_siniri_yuzde": self._pil_siniri(),
         }
+
+    def _pil_siniri(self) -> float | None:
+        """Pil grafiğindeki sınır çizgisi: havada eve dönüş sınırı (S1: eve dönüş + yedek),
+        yerde kalkış için gereken en az pil (G6). Rüzgâra karşı eve ilerlenemiyorsa None."""
+        g = self.yonetici.guvenlik
+        d = self.yonetici.arac.durum
+        if not d.havada:
+            return g.ayarlar.kalkis_asgari_pil_yuzde
+        eve = g.eve_donus_pil_yuzde(Nokta(x=d.x_m, y=d.y_m))
+        return None if math.isinf(eve) else round(eve + g.ayarlar.yedek_pil_yuzde, 1)
+
+    def _gecmise_ekle(self) -> None:
+        """Kilit ALTINDA, saniyede bir: grafik için örnek. Hız, önceki örnekten yatay hız."""
+        d = self.yonetici.arac.durum
+        hiz = 0.0
+        if self.gecmis and d.havada:
+            o = self.gecmis[-1]
+            dt = d.zaman_s - o["z"]
+            if dt > 0:
+                hiz = math.hypot(d.x_m - o["x"], d.y_m - o["y"]) / dt
+        self.gecmis.append({"z": round(d.zaman_s, 1), "x": round(d.x_m, 1), "y": round(d.y_m, 1),
+                            "irtifa": round(d.irtifa_m, 1), "hiz": round(hiz, 2),
+                            "pil": round(d.pil_yuzde, 1), "pil_siniri": self._pil_siniri()})
 
     def _canli_hava_eksigi(self) -> str | None:
         """Canlı hava seçili ama veri yok ya da 30 dk'dan eski: Güvenlik Durumu'nda sarı uyarı."""
@@ -509,6 +537,7 @@ class Sunucu:
                 self._uyari_ekle(u)
             if sayac % max(1, round(1.0 / self.adim_s)) == 0:
                 self._telemetri_kaydet()
+                self._gecmise_ekle()
             mesajlar, self._bekleyen_yayinlar = self._bekleyen_yayinlar, []
             if sayac % self.yayin_her_adim == 0:
                 mesajlar.append(self.telemetri())
@@ -622,6 +651,12 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     def senaryo_hava(istek: HavaIstegi) -> dict[str, Any]:
         """Deney paneli: rüzgâr / görüş / yağış (S3)."""
         return sunucu.hava_ayarla(istek)
+
+    @app.get("/api/gecmis")
+    def gecmis() -> list[dict[str, Any]]:
+        """Telemetri grafiği: son 15 dk, saniyede bir örnek."""
+        with sunucu.kilit:
+            return list(sunucu.gecmis)
 
     @app.post("/api/senaryo/hava/canli")
     def senaryo_hava_canli() -> dict[str, Any]:
