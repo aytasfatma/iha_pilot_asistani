@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=22">
+  <link rel="stylesheet" href="/statik/stil.css?v=24">
 </head>
 <body>
 <div class="iskelet">
@@ -258,7 +258,8 @@
       <!-- Canlı görüntü yerine: gerçek irtifayla hareket eden yandan görünüm (sistemde kamera yok) -->
       <div class="alt-panel cam yan-gorunum">
         <div class="alt-baslik"><i class="canli" aria-hidden="true"></i><h2>Yandan Görünüm</h2>
-          <small title="Drone'un gerçek irtifası; 120 m yasal sınır, 10 m en az güvenli irtifa">canlı irtifa</small></div>
+          <small title="Drone'un gerçek irtifası; 120 m yasal sınır, 10 m en az güvenli irtifa">irtifa ve evden uzaklık</small></div>
+        <div class="yan-govde">
         <svg id="yan-svg" viewBox="0 0 300 150" preserveAspectRatio="none" aria-label="Drone'un irtifası, yandan">
           <defs>
             <linearGradient id="yan-gok" x1="0" y1="0" x2="0" y2="1">
@@ -266,21 +267,33 @@
             </linearGradient>
           </defs>
           <rect width="300" height="150" fill="url(#yan-gok)" stroke="none"/>
-          <path d="M0 150 V128 h14 v-10 h10 v14 h8 v-22 h12 v26 h10 v-16 h8 v-8 h6 v20 h12 v-30 h4 v-8 h4 v8 h4 v34 h12 v-18 h10 v24 h14 v-12 h10 v-20 h12 v28 h8 v-14 h12 v18 h10 v-26 h10 v20 h12 v-10 h14 v16 h12 V150Z" fill="#071322" stroke="none"/>
+          <!-- Ölçek: yer y=140, 1 m = 1 birim (120 m -> y=20). Yatay: evden uzaklık (sol = ev, sağ = uçuş alanı sınırı). -->
+          <g class="yan-izgara">
+            <line x1="0" x2="300" y1="110" y2="110"/><text x="4" y="108">30 m</text>
+            <line x1="0" x2="300" y1="80" y2="80"/><text x="4" y="78">60 m</text>
+            <line x1="0" x2="300" y1="50" y2="50"/><text x="4" y="48">90 m</text>
+          </g>
+          <path d="M40 140 V128 h8 v-6 h8 v9 h6 v-14 h8 v16 h7 v-9 h6 v-5 h5 v12 h8 v-18 h3 v-5 h3 v5 h3 v21 h8 v-11 h7 v15 h9 v-7 h7 v-12 h8 v17 h6 v-8 h8 v11 h7 v-16 h7 v12 h8 v-6 h9 v10 h8 v-9 h8 v12 h7 v-14 h8 v10 h9 v-7 h8 v13 h10 V140Z" fill="#071322" stroke="none"/>
+          <rect x="0" y="140" width="300" height="10" fill="#0a1a12" stroke="none"/>
           <line x1="0" x2="300" y1="20" y2="20" class="sinir-cizgi"/><text x="296" y="16" class="sinir-yazi">120 m sınır</text>
           <line x1="0" x2="300" y1="130" y2="130" class="asgari-cizgi"/>
-          <g id="yan-drone" transform="translate(150 140)">
-            <ellipse cx="0" cy="6" rx="22" ry="4" fill="#22d3ee" opacity="0.35" stroke="none"/>
-            <g class="yan-drone-ciz"><path d="M-16 -3h10M6 -3h10M-11 -3v3h22v-3"/><rect x="-6" y="0" width="12" height="5" rx="2"/></g>
+          <line id="yan-hedef" x1="0" x2="300" y1="110" y2="110" class="hedef-cizgi" visibility="hidden"/>
+          <g class="yan-ev" transform="translate(16 140)"><path d="M-9 0v-9l9-7 9 7v9z"/><text y="9" x="0">Ev</text></g>
+          <line x1="292" x2="292" y1="20" y2="140" class="alan-siniri"/>
+          <line id="yan-ip" x1="16" x2="16" y1="140" y2="140" class="yan-ip"/>
+          <g id="yan-drone" transform="translate(16 140)">
+            <ellipse cx="0" cy="6" rx="14" ry="3" fill="#22d3ee" opacity="0.35" stroke="none"/>
+            <g class="yan-drone-ciz"><path d="M-12 -3h8M4 -3h8M-8 -3v3h16v-3"/><rect x="-5" y="0" width="10" height="5" rx="2"/></g>
           </g>
-          <text id="yan-irtifa" x="10" y="16" class="yan-yazi">0 m</text>
+          <text id="yan-irtifa" x="16" y="128" class="yan-yazi">0 m</text>
         </svg>
         <div class="yan-bilgi">
           <span><small>Evden</small><b id="t-uzaklik">—</b></span>
           <span><small>Hedefe</small><b id="t-hedef-uzaklik">—</b></span>
           <span><small>Hedef irtifa</small><b id="t-hedef-irtifa">—</b></span>
-          <span><small>Konum (D, K)</small><b id="t-konum">—</b></span>
+          <span><small title="Doğu, Kuzey (metre)">Konum (m)</small><b id="t-konum">—</b></span>
           <span class="genis"><small>Görev</small><b id="t-gorev">—</b></span>
+        </div>
         </div>
       </div>
 
@@ -335,7 +348,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=22"></script>
-  <script src="/statik/uygulama.js?v=22"></script>
+  <script src="/statik/gercek_harita.js?v=24"></script>
+  <script src="/statik/uygulama.js?v=24"></script>
 </body>
 </html>

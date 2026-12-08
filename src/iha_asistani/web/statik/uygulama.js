@@ -200,9 +200,10 @@ function telemetriGoster(t) {
   cubuk.style.width = `${Math.max(0, Math.min(100, t.pil_yuzde))}%`;
   cubuk.style.background = pilRenk || "";
   $("t-uzaklik").textContent = `${t.evden_uzaklik_m.toFixed(0)} m`;
-  $("t-konum").textContent = `${t.x_m.toFixed(0)} m, ${t.y_m.toFixed(0)} m`;
+  $("t-konum").textContent = `${t.x_m.toFixed(0)}, ${t.y_m.toFixed(0)}`;
   const aktif = gorevMetni(t.aktif_gorev), bekleyen = gorevMetni(t.bekleyen_gorev);
   $("t-gorev").textContent = aktif ? `Sürüyor: ${aktif}` : bekleyen ? `Duraklatıldı: ${bekleyen}` : "Yok";
+  $("t-gorev").title = $("t-gorev").textContent;
   if (t.hava) {
     const h = t.hava;
     const yon = YON_ADLARI[h.ruzgar_yonu_derece] || `${h.ruzgar_yonu_derece}°`;
@@ -301,12 +302,25 @@ function ucusSuresiGuncelle(t) {
     .map((n) => String(n).padStart(2, "0")).join(":");
 }
 
-// Yandan görünüm: drone, gerçek irtifasına göre (0–130 m) yukarı aşağı hareket eder.
+// Yandan görünüm: yükseklik gerçek ölçekte (1 m = 1 birim, 120 m sınır çizgisi y=20),
+// yatayda evden uzaklık (sol kenar ev, sağdaki kesikli çizgi uçuş alanı sınırı).
 function yanGorunum(t) {
-  const yer = 140, tepe = 20 - (10 / 120) * 120;   // 120 m çizgisi y=20'de
-  const y = yer - (Math.min(Math.max(t.irtifa_m, 0), 130) / 120) * (yer - 20);
-  $("yan-drone").setAttribute("transform", `translate(150 ${Math.max(tepe, y).toFixed(1)})`);
-  $("yan-irtifa").textContent = `${t.irtifa_m.toFixed(0)} m`;
+  const yer = 140, sinir = (durum.harita && durum.harita.ev_yaricapi_m) || 500;
+  const x = 16 + (Math.min(t.evden_uzaklik_m, sinir) / sinir) * (292 - 16);
+  const y = yer - Math.min(Math.max(t.irtifa_m, 0), 135);
+  $("yan-drone").setAttribute("transform", `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+  const ip = $("yan-ip");
+  ip.setAttribute("x1", x.toFixed(1)); ip.setAttribute("x2", x.toFixed(1)); ip.setAttribute("y1", (y + 6).toFixed(1));
+  const yazi = $("yan-irtifa");
+  yazi.textContent = `${t.irtifa_m.toFixed(0)} m`;
+  yazi.setAttribute("x", Math.min(Math.max(x, 18), 280).toFixed(1));
+  yazi.setAttribute("y", (y > 40 ? y - 9 : y + 18).toFixed(1));
+  const hedef = $("yan-hedef");
+  if (t.hedef_irtifa_m == null) hedef.setAttribute("visibility", "hidden");
+  else {
+    const hy = (yer - Math.min(t.hedef_irtifa_m, 135)).toFixed(1);
+    hedef.setAttribute("y1", hy); hedef.setAttribute("y2", hy); hedef.setAttribute("visibility", "visible");
+  }
 }
 
 // Hava paneli: sistemin kullandığı hava ve uçuş sınırlarına göre karar.
