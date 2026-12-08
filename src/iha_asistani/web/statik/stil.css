@@ -185,7 +185,7 @@ button:disabled { opacity: .45; cursor: default; }
 .pusula span:last-child { bottom: 1px; }
 .pusula svg { fill: rgba(255, 255, 255, .25); stroke-width: 1; }
 .pusula .kuzey { fill: var(--neon); }
-.harita-sol-dugmeler { position: absolute; z-index: 600; left: 10px; top: 150px; display: flex; flex-direction: column; gap: 6px; }
+.harita-sol-dugmeler { position: absolute; z-index: 600; left: 10px; top: 170px; display: flex; flex-direction: column; gap: 10px; }
 .harita-sol-dugmeler button { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; background: var(--panel-koyu); }
 .lejant {
   position: absolute; z-index: 600; left: 50%; transform: translateX(-50%); bottom: 26px;
@@ -203,7 +203,7 @@ button:disabled { opacity: .45; cursor: default; }
 .harita-alt-sag { position: absolute; z-index: 600; right: 66px; bottom: 26px; display: flex; gap: 6px; }
 .harita-alt-sag button { background: var(--panel-koyu); font-size: 12.5px; padding: 5px 10px; }
 .harita-bilgi-kutusu {
-  position: absolute; z-index: 700; left: 52px; top: 150px; max-width: min(420px, 70%);
+  position: absolute; z-index: 700; left: 52px; top: 169px; max-width: min(420px, 70%);
   padding: 10px 12px; font-size: 12px; color: var(--soluk); background: rgba(5, 13, 24, .96);
   border: 1px solid var(--kenar); border-radius: 10px;
 }
@@ -419,7 +419,7 @@ button.ses.dinliyor { color: #fff; background: var(--kirmizi); border-color: var
 .harita-etiket.kalabalik { color: #fed7aa; border-color: rgba(251, 146, 60, .75); }
 .harita-etiket.yer .igne { color: #a78bfa; font-size: 8px; margin-right: 5px; }
 .harita-ev { background: var(--yesil); color: #04130c; font: bold 11px system-ui; text-align: center; line-height: 16px; border-radius: 4px; }
-.harita-ortala { display: block; width: 30px; height: 30px; line-height: 30px; text-align: center; font-size: 18px; text-decoration: none; }
+.harita-ortala { display: block; width: 32px; height: 32px; line-height: 32px; text-align: center; font-size: 18px; text-decoration: none; }
 .harita-drone .halka {
   position: absolute; inset: -14px; border-radius: 50%;
   background: radial-gradient(circle, rgba(59, 158, 255, .45), rgba(59, 158, 255, .12) 70%);
