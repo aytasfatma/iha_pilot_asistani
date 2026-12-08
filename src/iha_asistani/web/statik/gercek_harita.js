@@ -118,14 +118,19 @@
   function bolgeleriCiz(H) {
     if (!katman) return;
     katman.clearLayers();
-    // Uçuş alanı sınırı: koyu gölge üstünde beyaz kesik çizgi (açık çatılarda da koyu zeminde de okunur;
-    // rotaların kırmızı / yeşil / mavisiyle karışmaz).
+    // Uçuş alanı: sınırın dışı hafif karartılır, içi aydınlık kalır; sınırda ince açık çizgi.
+    // (Rotaların kırmızı / yeşil / mavisiyle karışmaz; "uçulabilecek yer" bir bakışta anlaşılır.)
     const yaricap = H.ev_yaricapi_m || 500;
-    L.circle(kuresele(0, 0), { radius: yaricap, color: "#05101c", opacity: 0.55, weight: 4.5, fill: false, interactive: false })
+    const delik = [];
+    for (let i = 0; i < 144; i++) {
+      const a = (i / 144) * 2 * Math.PI;
+      delik.push(kuresele(yaricap * Math.cos(a), yaricap * Math.sin(a)));
+    }
+    const dunya = [[-89, -179.9], [-89, 179.9], [89, 179.9], [89, -179.9]];
+    L.polygon([dunya, delik], { stroke: false, fillColor: "#020812", fillOpacity: 0.45, interactive: false })
       .addTo(katman);
-    L.circle(kuresele(0, 0), {
-      radius: yaricap, color: "#ffffff", opacity: 0.95, weight: 1.8, dashArray: "7 6", fill: false, interactive: false,
-    }).addTo(katman);
+    L.circle(kuresele(0, 0), { radius: yaricap, color: "#e2e8f0", opacity: 0.7, weight: 1.2, fill: false, interactive: false })
+      .addTo(katman);
     for (const b of H.yasak_bolgeler) {
       const kalabalik = b.tur === "kalabalik", renk = kalabalik ? "#fb923c" : "#f87171";
       const p = L.polygon(b.koseler.map(([x, y]) => kuresele(x, y)), {
