@@ -7,7 +7,7 @@
   <!-- Gerçek harita: Leaflet 1.9.4 (açık kaynak, BSD-2). İnternet yoksa yüklenmez; basit harita kalır. -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/statik/stil.css?v=46">
+  <link rel="stylesheet" href="/statik/stil.css?v=48">
 </head>
 <body>
 <div class="iskelet">
@@ -15,13 +15,7 @@
   <!-- ================================ SOL MENÜ ================================ -->
   <nav class="sol-menu" aria-label="Ana menü">
     <div class="marka">
-      <svg class="marka-logo" viewBox="0 0 80 46" width="64" height="37" aria-hidden="true">
-        <ellipse cx="14" cy="8" rx="12" ry="3" class="pervane"/><ellipse cx="66" cy="8" rx="12" ry="3" class="pervane"/>
-        <path d="M14 11v3l14 6M66 11v3l-14 6" class="kol"/>
-        <rect x="27" y="16" width="26" height="12" rx="5" class="govde"/>
-        <path d="M32 28l-4 8M48 28l4 8M24 36h8M48 36h8" class="kol"/>
-        <circle cx="40" cy="31" r="3.2" class="kamera"/>
-      </svg>
+      <img class="marka-logo" src="/statik/drone_mavi.svg?v=1" width="72" height="31" alt="">
       <b>İHA</b><span>Pilot Asistanı</span>
     </div>
     <a class="menu-oge etkin" href="/" aria-current="page">
@@ -45,31 +39,10 @@
       <span>Yardım</span>
     </button>
     <div class="sol-alt" aria-hidden="true">
-      <!-- Karlı dağlar (projede çizildi) -->
-      <svg class="manzara" viewBox="0 0 160 150" preserveAspectRatio="xMidYMax slice">
-        <defs>
-          <linearGradient id="mz-gok" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#0a1626" stop-opacity="0"/><stop offset="0.5" stop-color="#173a5c"/><stop offset="1" stop-color="#0c2238"/>
-          </linearGradient>
-          <linearGradient id="mz-dag" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#5d86ab"/><stop offset="1" stop-color="#1b3a58"/>
-          </linearGradient>
-          <linearGradient id="mz-on" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#244a6c"/><stop offset="1" stop-color="#0b1d31"/>
-          </linearGradient>
-          <filter id="mz-sis"><feGaussianBlur stdDeviation="3"/></filter>
-        </defs>
-        <rect width="160" height="150" fill="url(#mz-gok)" stroke="none"/>
-        <path d="M0 110 L28 70 L44 84 L70 40 L92 72 L108 58 L134 86 L160 70 L160 150 L0 150Z" fill="url(#mz-dag)" stroke="none"/>
-        <path d="M70 40 L62 52 L68 50 L72 56 L76 50 L81 54 Z M28 70 L23 78 L28 76 L32 80 Z M108 58 L103 65 L109 64 L113 67Z" fill="#e6f1fa" stroke="none" opacity="0.85"/>
-        <ellipse cx="80" cy="104" rx="90" ry="8" fill="#9cc6e4" opacity="0.3" filter="url(#mz-sis)" stroke="none"/>
-        <path d="M0 126 L22 106 L40 118 L60 100 L84 120 L110 104 L136 122 L160 110 L160 150 L0 150Z" fill="url(#mz-on)" stroke="none"/>
-        <g fill="#06121f" stroke="none">
-          <path d="M6 150 L11 126 L16 150Z"/><path d="M15 150 L21 120 L27 150Z"/><path d="M128 150 L134 124 L140 150Z"/>
-          <path d="M139 150 L145 128 L151 150Z"/><path d="M150 150 L155 132 L160 150Z"/><path d="M0 150 L3 136 L6 150Z"/>
-        </g>
-      </svg>
-      <p>Güvenli uçuşlar,<br>güvenli gelecek</p>
+      <!-- Sisli dağ ve çam ağaçları (örnek tasarımdan kesildi, bkz. kontrol listesi 23b) -->
+      <img class="manzara" src="/statik/sol_manzara.png?v=2" alt="">
+      <p>Güvenli Uçuşlar<br>Geleceğe Yön Verir</p>
+      <small class="surum">v0.1.0</small>
     </div>
   </nav>
 
@@ -173,10 +146,7 @@
     <div class="sag-sutun">
       <details class="kontroller cam" id="kontrol-paneli" aria-label="Uçuş kontrolleri" open>
         <summary class="panel-baslik" title="Uçuş kontrollerini aç / kapat">
-          <svg viewBox="0 0 80 46" width="34" height="20" aria-hidden="true">
-            <ellipse cx="14" cy="8" rx="12" ry="3" class="pervane"/><ellipse cx="66" cy="8" rx="12" ry="3" class="pervane"/>
-            <path d="M14 11v3l14 6M66 11v3l-14 6" class="kol"/><rect x="27" y="16" width="26" height="12" rx="5" class="govde"/>
-          </svg>
+          <img class="baslik-drone" src="/statik/drone_mavi.svg?v=1" width="36" height="16" alt="">
           <h2>Uçuş Kontrolleri</h2>
           <span class="hazir-hap"><span id="s-isik" class="s-isik" aria-hidden="true"></span><span id="s-durum">Bağlanıyor…</span></span>
         </summary>
@@ -345,7 +315,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=46"></script>
-  <script src="/statik/uygulama.js?v=46"></script>
+  <script src="/statik/gercek_harita.js?v=48"></script>
+  <script src="/statik/uygulama.js?v=48"></script>
 </body>
 </html>

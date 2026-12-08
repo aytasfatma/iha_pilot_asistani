@@ -207,9 +207,7 @@
   function droneSimgesi(havada) {
     return L.divIcon({
       className: `harita-drone${havada ? "" : " yerde"}`, iconSize: [40, 40], iconAnchor: [20, 20],
-      html: '<span class="halka"></span><svg viewBox="0 0 24 24" aria-hidden="true">'
-        + '<circle cx="5" cy="5" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="5" cy="19" r="3"/><circle cx="19" cy="19" r="3"/>'
-        + '<path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/><rect x="9.5" y="9.5" width="5" height="5" rx="1.5"/></svg>',
+      html: '<span class="halka"></span><img src="/statik/drone_beyaz.svg?v=1" alt="">',
     });
   }
 
