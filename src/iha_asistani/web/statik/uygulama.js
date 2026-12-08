@@ -555,14 +555,36 @@ $("tam-ekran").addEventListener("click", () => {
 document.addEventListener("fullscreenchange", () => setTimeout(() => {
   boyutla(); window.gercekHarita.boyutYenile();
 }, 100));
-$("nokta-ara").addEventListener("change", (e) => {
-  const ad = e.target.value.trim().toLocaleLowerCase("tr-TR");
-  const bulunan = durum.harita && Object.entries(durum.harita.noktalar).find(([n]) => n.toLocaleLowerCase("tr-TR") === ad);
-  if (!bulunan) return;
-  const [, [x, y]] = bulunan;
+// Konum arama: bilinen yerlerden birini bulur (tam ad, adın başı ya da içinde geçen; büyük/küçük harf fark etmez),
+// seçer ve haritayı oraya götürür. Bulamazsa kutuda kısa bir not gösterir.
+const ARA_IPUCU = "Konum ara…";
+let araNotuSayaci = null;
+function araNotu(yazi, hata) {
+  const k = $("nokta-ara");
+  k.placeholder = yazi;
+  k.closest(".konum-ara").classList.toggle("hata", !!hata);
+  clearTimeout(araNotuSayaci);
+  araNotuSayaci = setTimeout(() => { k.placeholder = ARA_IPUCU; k.closest(".konum-ara").classList.remove("hata"); }, 3500);
+}
+function konumAra(metin) {
+  const ad = metin.trim().toLocaleLowerCase("tr-TR");
+  if (!ad || !durum.harita) return;
+  const yerler = Object.entries(durum.harita.noktalar);
+  const kucuk = (n) => n.toLocaleLowerCase("tr-TR");
+  const bulunan = yerler.find(([n]) => kucuk(n) === ad) || yerler.find(([n]) => kucuk(n).startsWith(ad))
+    || yerler.find(([n]) => kucuk(n).includes(ad));
+  $("nokta-ara").value = "";
+  if (!bulunan) {
+    araNotu(`"${metin.trim()}" bulunamadı · ${yerler.map(([n]) => n).join(", ")}`, true);
+    return;
+  }
+  const [isim, [x, y]] = bulunan;
   noktaSec(Math.round(x), Math.round(y));
-  e.target.value = "";
-});
+  window.gercekHarita.odakla(x, y);
+  araNotu(`${isim} seçildi · "Seçili noktaya git" ile uçabilirsiniz`, false);
+}
+$("nokta-ara").addEventListener("change", (e) => konumAra(e.target.value));
+$("nokta-ara").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); konumAra(e.target.value); } });
 // Kalkış irtifası: − / + 5 m (5–120 m); kutuya elle de yazılabilir.
 function kalkIrtifasi(degisim) {
   const k = $("kalk-irtifa");

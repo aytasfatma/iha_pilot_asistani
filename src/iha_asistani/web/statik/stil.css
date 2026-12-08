@@ -170,7 +170,7 @@ button:disabled { opacity: .45; cursor: default; }
 #harita { background: radial-gradient(circle at 50% 50%, #0d2133, #07111b); cursor: crosshair; }
 
 .konum-ara {
-  position: absolute; z-index: 600; top: 10px; left: 10px; width: min(230px, 45%);
+  position: absolute; z-index: 600; top: 10px; left: 10px; width: min(320px, 50%);
   display: flex; align-items: center; gap: 6px; padding: 5px 10px;
   background: var(--panel-koyu); border: 1px solid var(--kenar); border-radius: 8px; color: var(--soluk);
 }
@@ -649,3 +649,6 @@ html[data-tema="acik"] .komut-formu input { background: rgba(255, 255, 255, .85)
 html[data-tema="acik"] .harita-alani { border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 12px 34px rgba(30, 64, 120, .16); }
 html[data-tema="acik"] .grafik .cizgi { stroke: #2563eb; filter: drop-shadow(0 2px 3px rgba(37, 99, 235, .35)); }
 html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
+.konum-ara.hata { border-color: rgba(248, 113, 113, .8); box-shadow: 0 0 0 2px rgba(248, 113, 113, .2); }
+.konum-ara.hata input::placeholder { color: var(--kirmizi); }
+.konum-ara input::placeholder { text-overflow: ellipsis; }

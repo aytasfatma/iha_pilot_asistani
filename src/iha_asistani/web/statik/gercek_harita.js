@@ -214,13 +214,19 @@
   function seciliGoster(x, y) {
     if (!harita) return;
     if (secili) katman.removeLayer(secili);
-    secili = L.circleMarker(kuresele(x, y), { radius: 7, color: "#d29922", weight: 2, fill: false, interactive: false });
+    secili = L.circleMarker(kuresele(x, y), { radius: 9, color: "#fbbf24", weight: 3, fillColor: "#fbbf24", fillOpacity: 0.25, interactive: false });
     secili.addTo(katman);
+  }
+
+  // Konum aramasında bulunan yere haritayı götürür
+  function odakla(x, y) {
+    if (!harita) return;
+    harita.flyTo(kuresele(x, y), Math.max(harita.getZoom(), 17), { duration: 0.8 });
   }
 
   function boyutYenile() {
     if (harita) harita.invalidateSize();
   }
 
-  window.gercekHarita = { kullanilabilir, evAyarla, kur, sigdir, bolgeleriCiz, telemetri, seciliGoster, boyutYenile, kuresele };
+  window.gercekHarita = { kullanilabilir, evAyarla, kur, sigdir, bolgeleriCiz, telemetri, seciliGoster, boyutYenile, kuresele, odakla };
 })();
