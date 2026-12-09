@@ -217,3 +217,60 @@ def test_g4_rota_yeni_komutla_birakilir_dur_ile_birakilmaz():
     y.komut_isle(Devam())
     y.komut_isle(EveDon())
     assert not y.rota_kalan                   # yeni görev rotayı bırakır
+
+
+# ------------------------------------------- takip cümleleri (9 Aralık, gerçek kullanımdan)
+
+@pytest.mark.parametrize("metin, beklenen", [
+    # Öneriyi onaylayan takip cümleleri (pilotun 4 Aralık'ta yazdıkları dahil)
+    ("yapar mısın", True), ("uygular mısın", True), ("önerdiğin", True),
+    ("önerdiğin rotaya gider misin", True), ("önerini uygula", True), ("dediğin gibi yap", True),
+    ("güvenli rotayı uygula", True), ("kabul ediyorum", True), ("evet lütfen", True), ("tamam yap", True),
+    # Olumsuzları ret
+    ("uygulama", False), ("önerdiğin rotaya gitme", False), ("öneriyi uygulama", False), ("olmaz", False),
+    ("önerdiğin rota yanlış", False),
+    # Başka bir şey içeren ya da acil cümle onay sayılmaz
+    ("parka git", None), ("yap git", None), ("dur", None), ("in", None),
+    ("141 - 33 komutuna gider misin", None), ("verdiğim koordinata gider misin", None),
+])
+def test_onay_cevabi_takip_cumleleri(metin, beklenen):
+    assert onay_cevabi(metin) is beklenen
+
+
+@pytest.mark.parametrize("metin", ["yapar mısın", "önerdiğin rotaya gider misin", "güvenli rotayı uygula"])
+def test_takip_cumlesi_oneriyi_modele_sormadan_uygular(metin):
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=500))
+    yanit = y.metin_isle(metin)
+    assert yanit.tur == YanitTuru.UYGULANDI and yanit.mesaj == "120 metreye kalkılıyor."
+
+
+def test_olumsuz_takip_cumlesi_oneriyi_dusurur():
+    y = yonetici()
+    y.komut_isle(Kalk(irtifa_m=500))
+    yanit = y.metin_isle("önerdiğin rotaya gitme")
+    assert yanit.tur == YanitTuru.BILGI and not y.arac.durum.havada and y.bekleyen_oneri() is None
+
+
+@pytest.mark.parametrize("metin", ["uygula", "önerdiğin rotaya gider misin", "yapar mısın"])
+def test_oneri_yokken_takip_cumlesi_acikca_soylenir(metin):
+    from iha_asistani.yonetici.ucus_yoneticisi import ONERI_YOK
+    y = yonetici()                                 # model çağrılırsa test düşer
+    yanit = y.metin_isle(metin)
+    assert yanit.tur == YanitTuru.BILGI and yanit.mesaj == ONERI_YOK
+    assert y.olaylar[-1]["oneri_cevabi"] == "oneri_yok"
+
+
+def test_oneri_yokken_yalin_evet_modele_gider():
+    # "evet / tamam" başka bir soruya cevap ya da "anladım" olabilir: kısa yol yalnız açık göndermede.
+    from iha_asistani.anlama import KomutAnlayici
+
+    class Sahte:
+        cagrildi = False
+
+        def sohbet(self, *a):
+            Sahte.cagrildi = True
+            return '{"eylem":"netlestir","soru":"Ne yapmamı istiyorsunuz?"}'
+
+    y = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(), KomutAnlayici(Sahte()))
+    assert y.metin_isle("tamam").tur == YanitTuru.SORU and Sahte.cagrildi

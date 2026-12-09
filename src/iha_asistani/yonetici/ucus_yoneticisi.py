@@ -49,19 +49,77 @@ _GOREVLER = (Kalk, Git, EveDon, In)
 _EVET = {"evet", "tamam", "olur", "onayla", "onayliyorum", "uygula", "evet uygula", "evet yap", "yap", "peki"}
 # "iptal" ve "vazgeç" burada YOK: bunlar acil sözlerdir (görevi iptal et). Öneriye "hayır" sayılırsa
 # görev iptal edilmeden yutulurdu. Öneri yine düşer (onay sözü değil), cümle acil yoldan işlenir.
-_HAYIR = {"hayir", "istemiyorum", "hayir istemiyorum", "gerek yok"}
+_HAYIR = {"hayir", "istemiyorum", "hayir istemiyorum", "gerek yok", "olmaz", "istemem", "yok"}
+
+# Gerçek kullanımda (4 Aralık) pilot öneriyi "yapar mısın", "önerdiğin", "önerdiğin rotaya gider misin"
+# diye de onayladı. Bu cümleler yalnız şu kelimelerden oluşuyorsa onaydır:
+_ONAY_KOKLERI = ("evet", "tamam", "olur", "peki", "uygula", "yap", "onayla", "kabul")
+_ONERI_ATFI = ("oner", "dedigin", "soyledigin", "guvenli", "rota", "oyle", "bunu", "onu", "o", "bu", "sen")
+_HAREKET = ("git", "gid", "uc")
+_DOLGU = {"mi", "misin", "misiniz", "musun", "musunuz", "bakalim", "lutfen", "hadi", "haydi", "et", "ediyorum",
+          "edelim", "zaman", "simdi", "hemen", "ya", "abi", "ama", "olarak", "gibi"}
+# Olumsuz söz varsa onay değildir ("uygulama", "önerdiğin rotaya gitme").
+_OLUMSUZ = {"hayir", "degil", "istemiyorum", "istemem", "yapma", "yapmayalim", "yapmasin", "uygulama",
+            "uygulamayalim", "uygulanmasin", "gitme", "gitmesin", "gitmeyelim", "olmaz", "yanlis", "yok"}
+
+
+def _sade_kelimeler(metin: str) -> list[str]:
+    sade = (metin.replace("İ", "i").replace("I", "ı").lower()
+            .translate(str.maketrans("çğıöşü", "cgiosu")))
+    for isaret in ",.!?;:'\"":
+        sade = sade.replace(isaret, " ")
+    return sade.split()
+
+
+def oneriye_gonderme(metin: str) -> bool:
+    """Cümle açıkça bir öneriye mi gönderme yapıyor ("uygula", "yapar mısın", "önerdiğin rota")?
+    Yalın "evet / tamam / olur" sayılmaz: bunlar başka bir şeye cevap ya da "anladım" olabilir."""
+    return any(k.startswith(("uygula", "yap", "onayla", "kabul", "oner", "dedigin", "soyledigin", "guvenli", "rota"))
+               for k in _sade_kelimeler(metin))
 
 
 def onay_cevabi(metin: str) -> bool | None:
-    """'evet' -> True, 'hayır' -> False, başka bir şey -> None."""
-    sade = " ".join(metin.replace("İ", "i").replace("I", "ı").lower()
-                    .translate(str.maketrans("çğıöşü", "cgiosu")).replace(",", " ").replace(".", " ")
-                    .replace("!", " ").split())
+    """'evet' -> True, 'hayır' -> False, başka bir şey -> None.
+
+    Öneriye gönderme yapan kısa cümleler de onaydır: "yapar mısın", "önerdiğin rotaya gider misin",
+    "dediğin gibi yap", "güvenli rotayı uygula". Olumsuzu ("uygulama", "önerdiğin rotaya gitme") ret.
+    Başka bir şey içeren cümle ("evet ama kuleye git") None döner: normal yoldan anlaşılır.
+    """
+    kelimeler = _sade_kelimeler(metin)
+    sade = " ".join(kelimeler)
     if sade in _EVET:
         return True
     if sade in _HAYIR:
         return False
-    return None
+    if not kelimeler:
+        return None
+    onay = atif = hareket = False
+    for k in kelimeler:
+        if k in _DOLGU:
+            continue
+        if k in _OLUMSUZ:
+            continue
+        if k.startswith(_ONAY_KOKLERI):
+            onay = True
+        elif k.startswith(_ONERI_ATFI):
+            atif = True
+        elif k.startswith(_HAREKET) and len(k) <= 9:      # git, gider, gidelim, uç, uçar...
+            hareket = True
+        else:
+            return None                                    # tanınmayan kelime: başka bir komut olabilir
+    olumsuz = any(k in _OLUMSUZ for k in kelimeler)
+    if olumsuz and not (onay or atif or hareket):          # yalnız "uygulama", "yapma"
+        return False
+    if not (onay or atif):                                 # yalnız "git" gibi bir şey: öneriye gönderme yok
+        return None
+    if hareket and not atif:                               # "yap git" gibi belirsiz: modele kalsın
+        return None
+    if olumsuz:
+        return False if (atif or onay) else None
+    return True
+
+
+ONERI_YOK = "Şu an onay bekleyen bir öneri yok. Ne yapmamı istediğinizi söyleyin."
 ACIK_SORU_OMRU_S = 60.0  # pilot bu süre içinde cevap vermezse soru unutulur
 
 
@@ -167,7 +225,14 @@ class UcusYoneticisi:
         """
         oneri = self.bekleyen_oneri()
         if oneri is None:
-            return None
+            # Öneri yokken "uygula / önerdiğin rotaya git" (4 Aralık: model "Ne komut vermek istiyorsunuz?"
+            # diye sordu). Sistem az önce soru sorduysa "evet" o sorunun cevabı olabilir: modele bırakılır.
+            cevap = onay_cevabi(metin)
+            if cevap is None or not oneriye_gonderme(metin) or self.acik_soru() is not None:
+                return None
+            yanit = YoneticiYaniti(YanitTuru.BILGI, ONERI_YOK if cevap else "Tamam.")
+            self._kaydet(yanit, metin=metin, giris=giris or {"tur": "yazi"}, anlama_ek={"oneri_cevabi": "oneri_yok"})
+            return yanit
         cevap = onay_cevabi(metin)
         sonraki = self._bekleyen_oneri_sonraki
         self._oneriyi_unut()
