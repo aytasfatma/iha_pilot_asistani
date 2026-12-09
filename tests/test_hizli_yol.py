@@ -61,7 +61,6 @@ def test_kalibi_tutan_cumle_kuralla_cozulur(metin, arac, beklenen):
     ("kuleye git", HAVADA),                       # bilinmeyen yer
     ("kuleye 50 metre irtifada git", HAVADA),     # fazladan söz
     ("sadece eve dönsün iniş yapmasın", HAVADA), ("evet", HAVADA), ("yap git", HAVADA),
-    ("40 metreye çık", YERDE),                    # yerdeyken irtifa değişimi: modele
 ])
 def test_suphe_varsa_modele_kalir(metin, arac):
     assert hk(metin, arac) is None
@@ -127,3 +126,9 @@ def test_benzer_kelimeler_komut_sayilmaz(metin, arac):
 @pytest.mark.parametrize("metin", ["kavşağa git", "kavşaka git", "yurda git", "yurta git"])
 def test_unsuz_yumusamasi_taninir(metin):
     assert hk(metin) is not None
+
+
+def test_yerdeyken_hedef_yukseklik_yukselme_olur():
+    # Güvenlik "araç yerde" der ve "40 metreye kalkayım mı?" diye önerir (10 Aralık kararı).
+    assert hk("40 metreye çık", YERDE) == Yuksel(hedef_irtifa_m=40)
+    assert hk("40 metreye alçal", YERDE) is None

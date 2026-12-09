@@ -319,7 +319,8 @@ class UcusYoneticisi:
             self._acik_soru = None
         self._kaydet(yanit, metin=metin, model=anlama.model, sure_s=anlama.sure_s, ham=anlama.ham_cikti,
                      giris=giris or {"tur": "yazi"},
-                     anlama_ek={"kanit_notu": anlama.kanit_notu, "yedege_gecildi": anlama.yedege_gecildi,
+                     anlama_ek={"kanit_notu": anlama.kanit_notu, "duzeltme_notu": anlama.duzeltme_notu,
+                                "yedege_gecildi": anlama.yedege_gecildi,
                                 "yedek_nedeni": anlama.yedek_nedeni,
                                 "varsayilan_kullanildi": anlama.varsayilan_kullanildi,
                                 "hizli_yol": anlama.hizli_yol})

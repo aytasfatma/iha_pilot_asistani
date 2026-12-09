@@ -104,7 +104,7 @@ def main() -> None:
         if sonuc != "dogru":
             print(f"{isaret} {oge['cumle']!r} ({oge['arac']}) -> {komut}   beklenen: {oge['beklenen']}")
         sonuclar.append({**oge, "komut": komut, "sonuc": sonuc, "sure_s": round(s.sure_s, 2),
-                         "hizli_yol": s.hizli_yol, "kanit_notu": s.kanit_notu, "ham": s.ham_cikti})
+                         "hizli_yol": s.hizli_yol, "kanit_notu": s.kanit_notu, "duzeltme_notu": s.duzeltme_notu, "ham": s.ham_cikti})
     n = len(sonuclar)
     sureler = sorted(r["sure_s"] for r in sonuclar)
     print(f"\nDoğru: {sayac['dogru']}/{n} (%{100 * sayac['dogru'] / n:.0f})  |  uydurma: {sayac['uydurma']}  |  "

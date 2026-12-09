@@ -27,7 +27,9 @@ from pydantic import ValidationError
 from iha_asistani.anlama.hizli_yol import hizli_komut
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.komutlar import EYLEMLER, Dur, EveDon, In, Iptal, Kalk, Komut, Netlestir, Reddet, Yuksel, komutu_coz
+from iha_asistani.komutlar import (
+    EYLEMLER, Alcal, Dur, EveDon, Git, In, Iptal, Kalk, Komut, Netlestir, Nokta, Reddet, Yuksel, komutu_coz,
+)
 
 MODELLER: dict[str, str] = {
     "qwen": "qwen2.5:7b",   # varsayılan
@@ -155,6 +157,7 @@ class AnlamaSonucu:
     yedek_nedeni: str | None = None  # internet modeline neden ulaşılamadı
     varsayilan_kullanildi: bool = False  # yükseklik söylenmedi, varsayılan kalkış yüksekliği kullanıldı
     hizli_yol: bool = False         # acil komut: model çağrılmadı (bkz. acil_komut)
+    duzeltme_notu: str | None = None  # Türkçe eklere göre kod modelin komutunu değiştirdiyse (eklerle_duzelt)
 
     @property
     def basarili(self) -> bool:
@@ -326,6 +329,96 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
     return None
 
 
+# ---------------------------------------------------- Türkçe eklerle düzeltme (10 Aralık)
+# Kanıt denetimi SAYILARI ve YERLERİ denetler; ama küçük model iki Türkçe ayrıntıyı da kaçırıyor
+# (Fatma'nın 47 cümlelik denemesi, Qwen):
+#   1) Olumsuz fiil: "parka gitme" -> parka GİTTİ, "inme" -> İNDİ. Güvenlik katmanı bunu durduramaz:
+#      parka gitmek de inmek de kurala uygun komutlardır. Pilotun istediğinin TERSİ olur.
+#   2) Hedef / miktar: "5 metreye alçal" (5 m yüksekliğe) -> model "5 metre aşağı" yazdı, 45 m'ye indi.
+# İkisi de eklerden kesin olarak okunur: "-me/-ma" olumsuzluk, "-ye" yönelme (hedef). Bu bir cümle
+# listesi değil, Türkçenin kuralı: hiç görülmemiş cümlelerde de çalışır.
+
+# Eylem -> o eylemin olumsuz biçimleri (sade yazımla). Yalnız EMİR/İSTEK biçimleri: "gitmek" (mastar)
+# ya da "gitmeden önce" olumsuzluk değildir.
+_OLUMSUZ_FIILLER: dict[str, re.Pattern[str]] = {
+    eylem: re.compile(r"\b(" + desen + r")\b") for eylem, desen in {
+        "git": r"(git|gid)me(sin|yin|yiniz|yelim|meli|yeceksin)?|gitmiyoruz|uc(ma|masin|mayin|mamali)"
+               r"|ilerle(me|mesin|meyin)",
+        "in": r"inme(sin|yin|yelim|meli|den)?|inis (yapma\w*|olmasin)|kon(ma|masin|mayin)",
+        "yuksel": r"yukselme(sin|yin|yelim|meli)?|yukseltme(sin|yin)?|cikma(sin|yin|yalim)?",
+        "alcal": r"alcalma(sin|yin|yalim)?",
+        "kalk": r"kalkma(sin|yin|yalim|mali)?|kaldirma(sin|yin)?|havalanma(sin|yin)?|ucurma(sin|yin)?",
+        "eve_don": r"donme(sin|yin|yelim)?",
+        "dur": r"durma(sin|yin|yalim)?",
+        "devam": r"devam etme(sin|yin)?",
+    }.items()
+}
+_OLUMSUZ_SORU = {
+    "git": "Gitmememi", "in": "İnmememi", "yuksel": "Yükselmememi", "alcal": "Alçalmamamı",
+    "kalk": "Kalkmamamı", "eve_don": "Eve dönmememi", "dur": "Durmamamı", "devam": "Devam etmememi",
+}
+
+
+def olumsuz_fiil(metin: str, eylem: str) -> bool:
+    """Pilot bu eylemi YAPMAMASINI mı söyledi? ("parka gitme" + git -> True)"""
+    desen = _OLUMSUZ_FIILLER.get(eylem)
+    return desen is not None and desen.search(_sade(metin)) is not None
+
+
+def soylenen_hedef_irtifa(metin: str) -> float | None:
+    """Cümle bir HEDEF yükseklik söylüyorsa onu döner: "5 metreye alçal", "kırk beş metreye in",
+    "irtifayı 50 metre yap", "50 metre yüksekliğe çık" -> 5 / 45 / 50 / 50. Miktar ("10 metre daha
+    yüksel", "20 metre aşağı in") ya da birden çok sayı varsa None."""
+    sade = _sade(metin)
+    kelimeler = sade.replace(",", " ").split()
+    sayilar = cumledeki_sayilar(metin)
+    if len(sayilar) != 1 or any(k in ("daha", "kadar", "asagi", "yukari") for k in kelimeler):
+        return None
+    hedef_isareti = (any(k.startswith(("metreye", "mye")) for k in kelimeler)
+                     or "irtifa" in sade or "yuksekli" in sade)
+    return next(iter(sayilar)) if hedef_isareti else None
+
+
+_YUKSEKLIK_SOZU = ("irtifa", "yuksel", "yuksekli", "cik", "alcal")
+
+
+def eklerle_duzelt(metin: str, komut: Komut, arac: AracDurumu) -> tuple[Komut, str | None]:
+    """Modelin komutunu Türkçe eklere göre denetler. (yeni komut, düzeltme notu) döner; not None ise
+    kod modelin komutunu değiştirdi ya da durdurdu (kayda ve ekrana yazılır)."""
+    sade = _sade(metin)
+    kelimeler = sade.split()
+    ev = any(k in _EV_SOZLERI for k in kelimeler)
+
+    # "Eve git ama inme" / "eve dönsün iniş yapmasın": eve gidilir, İNİLMEZ (model eve_don yazarsa iner).
+    if isinstance(komut, EveDon) and _INMEME.search(sade):
+        return Git(hedef=Nokta(x=0, y=0)), "inmeme sözü var: eve dönüş yerine eve gidip havada bekleme"
+    # "Hadi artık eve gel": model ev noktasına (0, 0) 'git' yazdı. Ev = eve dönüş (varınca iner).
+    if (isinstance(komut, Git) and komut.hedef is not None and komut.hedef.x == 0 and komut.hedef.y == 0
+            and ev and not _INMEME.search(sade) and not cumledeki_sayilar(metin)):
+        return EveDon(), "ev söylendi: (0, 0) noktasına gitmek yerine eve dönüş"
+
+    # Olumsuz fiil: pilotun yapma dediği eylem uygulanmaz, sorulur.
+    if olumsuz_fiil(metin, komut.eylem):
+        soru = f"{_OLUMSUZ_SORU[komut.eylem]} söylediniz. Ne yapmamı istersiniz?"
+        return Netlestir(soru=soru), f"olumsuz fiil: pilot '{komut.eylem}' yapılmamasını söyledi"
+
+    # Hedef yükseklik "-ye" ekiyle söylendiyse model miktar yazsa da hedef kullanılır.
+    hedef = soylenen_hedef_irtifa(metin)
+    if hedef is not None and isinstance(komut, (Yuksel, Alcal)) and komut.hedef_irtifa_m != hedef:
+        temel = arac.hedef_irtifa_m if (arac.havada and arac.hedef_irtifa_m is not None) else arac.irtifa_m
+        # Yerdeyken yön hesaplanmaz (güvenlik zaten "araç yerde" der); modelin seçtiği eylem kalır.
+        sinif = (Yuksel if hedef >= temel else Alcal) if arac.havada else type(komut)
+        yeni = sinif(hedef_irtifa_m=hedef)
+        return yeni, f"hedef yükseklik söylendi ({hedef:g} m): modelin miktarı yerine hedef"
+    # Araç YERDEYKEN yükseklik isteği ("irtifayı 50 metre yap", "50 metre yüksekliğe çık"): model ya
+    # gereksiz soru soruyor ("Şu anda yerde misiniz?") ya da pilot kalk demeden kalkıyordu. Her zaman
+    # 50 m'ye yükselme komutu olur; güvenlik "araç yerde" der ve "50 metreye kalkayım mı?" diye önerir.
+    if not arac.havada and hedef is not None and any(s in sade for s in _YUKSEKLIK_SOZU):
+        if isinstance(komut, Netlestir) or (isinstance(komut, Kalk) and not kalkis_niyeti(metin)):
+            return Yuksel(hedef_irtifa_m=hedef), "araç yerde, yükseklik istendi: kalkış pilota sorulacak"
+    return komut, None
+
+
 # Acil komutlar için hızlı yol: cümle YALNIZ bunlardan biriyse model çağrılmaz.
 # Sözler sadeleştirilmiş biçimdedir (_sade): Türkçe harfsiz, küçük harf.
 _ACIL_SOZLER: dict[str, type[Komut]] = {
@@ -335,7 +428,7 @@ _ACIL_SOZLER: dict[str, type[Komut]] = {
     **dict.fromkeys(("iptal", "iptal et", "gorevi iptal et", "vazgec"), Iptal),
 }
 # Acil sözün önüne ya da arkasına eklenebilen, anlamı değiştirmeyen sözler.
-_ACIL_DOLGU = frozenset(("hemen", "acil", "acilen", "simdi", "lutfen", "hadi", "derhal", "cabuk"))
+_ACIL_DOLGU = frozenset(("hemen", "acil", "acilen", "simdi", "lutfen", "hadi", "derhal", "cabuk", "artik"))
 
 
 SARJ_YOK = 'Bu sistemde şarj komutu yok. Eve dönüp inmemi isterseniz "eve dön" deyin.'
@@ -555,8 +648,14 @@ class KomutAnlayici:
             # geliştirme setinde bunu "kalk" sandı; kalk havadayken zaten anlamsızdır).
             komut = Yuksel(hedef_irtifa_m=komut.irtifa_m)
 
+        duzeltme: str | None = None
         if self.kanit_denetimi:
-            neden = kanit_denetle(kaynak, komut, veri)
+            # Önce Türkçe eklere göre düzeltme (olumsuz fiil, "-ye" hedefi, ev, yerdeyken yükseklik).
+            komut, duzeltme = eklerle_duzelt(kaynak, komut, arac)
+            if duzeltme is not None and isinstance(komut, Netlestir):
+                return AnlamaSonucu(komut, "Olumsuz fiil yakalandı; pilota soruluyor.", self.model, sure, ham,
+                                    duzeltme_notu=duzeltme)
+            neden = kanit_denetle(kaynak, komut, veri if duzeltme is None else {})
             if (neden is not None and varsayilan and isinstance(komut, Kalk)
                     and neden.endswith("sayısı cümlede geçmiyor") and not cumledeki_sayilar(kaynak)):
                 # Pilot "kalk" dedi ama yükseklik söylemedi; model kendi sayısını yazmış:
@@ -575,4 +674,4 @@ class KomutAnlayici:
                     soru = "Ne yapmamı istiyorsunuz?"
                 return AnlamaSonucu(Netlestir(soru=soru), "Uydurma yakalandı; pilota soruluyor.",
                                     self.model, sure, ham, kanit_notu=neden)
-        return AnlamaSonucu(komut, "Anlaşıldı.", self.model, sure, ham)
+        return AnlamaSonucu(komut, "Anlaşıldı.", self.model, sure, ham, duzeltme_notu=duzeltme)

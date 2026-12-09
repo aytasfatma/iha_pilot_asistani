@@ -125,6 +125,7 @@ def rapor_olustur(satirlar: list[dict[str, Any]]) -> dict[str, Any]:
                 "kurallar": s.get("kurallar") or [],
                 "model_sure_s": s.get("model_sure_s"),
                 "kanit_notu": s.get("kanit_notu"),
+                "duzeltme_notu": s.get("duzeltme_notu"),
                 "yedege_gecildi": s.get("yedege_gecildi"),
                 "hizli_yol": s.get("hizli_yol"),
                 "kod": s.get("kod"),

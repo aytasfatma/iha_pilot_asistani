@@ -143,14 +143,17 @@ def _git(kelimeler: list[str], nokta_adlari: list[str]) -> Komut | None:
 
 
 def _irtifa(kelimeler: list[str], arac: AracDurumu) -> Komut | None:
-    if not arac.havada:
-        return None
     k = _sonu_temizle(kelimeler)
     metin = " ".join(k)
     m = re.fullmatch(rf"({_SAYI}) (metreye|m ye) (cik|yuksel|yukselt|alcal)", metin)
     if m:
         hedef = float(m[1])
+        if not arac.havada:
+            # Yerdeyken "40 metreye çık": güvenlik "araç yerde" der ve "40 metreye kalkayım mı?" diye önerir.
+            return Yuksel(hedef_irtifa_m=hedef) if m[3] != "alcal" else None
         return Alcal(hedef_irtifa_m=hedef) if m[3] == "alcal" else Yuksel(hedef_irtifa_m=hedef)
+    if not arac.havada:
+        return None
     m = re.fullmatch(rf"({_SAYI}) (metre|m)( daha)? (cik|yuksel|yukselt|alcal|asagi in|asagi)", metin)
     if m:
         miktar = float(m[1])

@@ -531,6 +531,7 @@ class Sunucu:
         sonuc["model_sure_s"] = round(anlama.sure_s, 2)
         sonuc["model"] = anlama.model
         sonuc["kanit_notu"] = anlama.kanit_notu
+        sonuc["duzeltme_notu"] = anlama.duzeltme_notu
         sonuc["yedege_gecildi"] = anlama.yedege_gecildi
         sonuc["yedek_nedeni"] = anlama.yedek_nedeni
         sonuc["hizli_yol"] = anlama.hizli_yol

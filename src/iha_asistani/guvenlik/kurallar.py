@@ -228,6 +228,16 @@ class GuvenlikKatmani:
             if ayaklar:
                 return Karar(karar.ihlaller, oneri_komutu=ayaklar[0], oneri_sonraki=tuple(ayaklar[1:]))
             return karar
+        if (set(karar.kodlar) == {"G8"} and not arac.havada and isinstance(komut, Yuksel)
+                and komut.hedef_irtifa_m is not None):
+            # Yerdeyken hedef yüksekliğe çıkma isteği: öneri o yüksekliğe kalkış (yine denetlenir;
+            # rüzgâr fazlaysa ya da yükseklik sınır dışıysa öneri yapılmaz).
+            # Pilot "kalk" demedi; kendiliğinden kalkılmaz, sorulur (Fatma'nın kararı, 10 Aralık).
+            kalk = Kalk(irtifa_m=komut.hedef_irtifa_m)
+            if not self._denetle(kalk, arac).izin:
+                return karar
+            g8 = Ihlal("G8", karar.ihlaller[0].mesaj, f"{_m(kalk.irtifa_m)} metreye kalkayım mı?")
+            return Karar((g8,), oneri_komutu=kalk)
         return Karar(karar.ihlaller, oneri_komutu=self.oneri_uret(komut, arac, karar))
 
     def dolasma_ayaklari(self, komut: Komut, arac: AracDurumu) -> list[Git] | None:

@@ -372,9 +372,11 @@ def test_havadayken_kaldir_varsayilan_kalkis_olmaz():
     assert not isinstance(s.komut, Kalk) and not s.varsayilan_kullanildi
 
 
-def test_inme_denmeden_eve_sifir_koordinati_sorulur():
+def test_inme_denmeden_eve_sifir_koordinati_eve_donus_olur():
+    # 10 Aralık kararı: "eve" denip (0, 0) yazılınca anlam eve dönüştür (eskiden soruluyordu).
+    from iha_asistani.komutlar import EveDon
     s = anla("eve geçsin", {"eylem": "git", "hedef_x": 0, "hedef_y": 0})
-    assert isinstance(s.komut, Netlestir)
+    assert isinstance(s.komut, EveDon) and s.duzeltme_notu
 
 
 @pytest.mark.parametrize("cumle", ["şarj et", "sarj et", "drone'u şarj eder misin", "evden 0 m den sarj et"])
