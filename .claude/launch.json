@@ -4,21 +4,42 @@
     {
       "name": "pilot-ekrani",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["araclar/pilot_ekrani.py"],
+      "runtimeArgs": [
+        "araclar/pilot_ekrani.py"
+      ],
+      "port": 8000,
+      "autoPort": false
+    },
+    {
+      "name": "pilot-ekrani-groq",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "araclar/pilot_ekrani.py",
+        "--model",
+        "bulut"
+      ],
       "port": 8000,
       "autoPort": false
     },
     {
       "name": "pilot-ekrani-sitl",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["araclar/pilot_ekrani.py", "--arac", "sitl"],
+      "runtimeArgs": [
+        "araclar/pilot_ekrani.py",
+        "--arac",
+        "sitl"
+      ],
       "port": 8000,
       "autoPort": false
     },
     {
       "name": "pilot-ekrani-deneme-8010",
       "runtimeExecutable": ".venv/Scripts/python.exe",
-      "runtimeArgs": ["araclar/pilot_ekrani.py", "--port", "8010"],
+      "runtimeArgs": [
+        "araclar/pilot_ekrani.py",
+        "--port",
+        "8010"
+      ],
       "port": 8010,
       "autoPort": false
     }
