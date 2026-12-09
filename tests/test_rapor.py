@@ -85,7 +85,8 @@ def rapor_istemcisi(tmp_path):
 
 
 def test_rapor_sayfasi_ve_liste(rapor_istemcisi):
-    assert "Uçuş raporu" in rapor_istemcisi.get("/rapor").text
+    sayfa = rapor_istemcisi.get("/rapor").text
+    assert "Uçuş raporu" in sayfa and 'id="tarih-pdf"' in sayfa and 'id="tarih-indir"' in sayfa
     assert rapor_istemcisi.get("/statik/rapor.js").status_code == 200
     adlar = [k["ad"] for k in rapor_istemcisi.get("/api/kayitlar").json()]
     assert adlar == ["20261130_130000.jsonl", "20261130_120000.jsonl"]

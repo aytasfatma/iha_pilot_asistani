@@ -6,7 +6,7 @@
   <title>Uçuş raporu — İHA Pilot Asistanı</title>
   <!-- Pilot ekranında seçilen tema (açık/koyu) burada da geçerli; sayfa çizilmeden uygulanır -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/rapor.css?v=8">
+  <link rel="stylesheet" href="/statik/rapor.css?v=10">
 </head>
 <body>
 <div class="iskelet">
@@ -63,11 +63,15 @@
     <button type="button" id="tarih-temizle" title="Tarih süzgecini kaldır, bütün kayıtları göster">Tümü</button>
     <small id="tarih-sayi" class="tarih-sayi"></small>
     <span class="indirme-sag">
-      <label class="csv-sec" title="Her uçuşun olaylar ve telemetri tablolarını da ZIP'e ekle (Excel'de açılır)"><input type="checkbox" id="csv-ekle" checked> CSV de ekle</label>
-      <button type="button" id="tarih-indir">Bu tarihleri indir (ZIP)</button>
-      <button type="button" id="kayit-indir" title="Şu an açık olan uçuşun ham kaydı (.jsonl)">Bu kaydı indir</button>
+      <button type="button" id="tarih-pdf" title="Seçilen günlerin bütün uçuş raporları tek PDF'te: yazdırma penceresinde 'PDF olarak kaydet' seçin">Bu tarihleri PDF yap</button>
+      <button type="button" id="tarih-indir" class="ikincil" title="Yedek için ham kayıtlar (.jsonl); işaretliyse olaylar ve telemetri CSV'leri de (Excel)">Ham veri (ZIP)</button>
+      <label class="csv-sec" title="ZIP'e her uçuşun olaylar ve telemetri tablolarını da ekle (Excel'de açılır)"><input type="checkbox" id="csv-ekle" checked> CSV</label>
     </span>
   </section>
+
+  <!-- Toplu PDF: seçilen günlerin raporları burada arka arkaya dizilir -->
+  <div id="toplu-durum" class="toplu-durum" hidden></div>
+  <div id="toplu-raporlar" hidden></div>
 
   <main id="icerik">
     <p id="bos" class="bos" hidden>Henüz uçuş kaydı yok. Pilot ekranını açıp bir uçuş yapın; kayıt kendiliğinden oluşur.</p>
@@ -119,6 +123,6 @@
 </div>
 
   <div id="ipucu-kutusu" class="ipucu-kutusu" role="tooltip" hidden></div>
-  <script src="/statik/rapor.js?v=9"></script>
+  <script src="/statik/rapor.js?v=12"></script>
 </body>
 </html>

@@ -274,3 +274,28 @@ html[data-tema="acik"] .indirme input[type="date"] { color-scheme: light; }
 .csv-sec { cursor: pointer; }
 #tarih-indir { color: #fff; border-color: transparent; background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
 @media print { .indirme { display: none; } }
+
+/* İndirme çubuğu: PDF ana düğme, ham veri ikincil */
+#tarih-indir { color: var(--yazi); background: var(--dugme-zemin); border-color: var(--kenar); }
+#tarih-pdf { color: #fff; border-color: transparent; background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+
+/* Toplu PDF görünümü: menü ve çubuklar yok, her uçuş yeni sayfadan */
+.toplu-mod .sol-menu, .toplu-mod .indirme, .toplu-mod .ust-cubuk .secici, .toplu-mod #yazdir { display: none; }
+.toplu-mod .iskelet { grid-template-columns: 1fr; }
+.toplu-durum { margin: 10px 4px; color: var(--yazi-2); }
+.toplu-kapak { padding: 16px 6px; }
+.toplu-kapak h1 { font-size: 22px; margin: 0 0 6px; }
+.toplu-kapak ol { margin: 8px 0 0; padding-left: 22px; line-height: 1.7; color: var(--yazi-2); }
+.toplu-rapor { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.toplu-baslik { font-size: 16px; margin: 0; padding: 6px 4px; border-bottom: 2px solid var(--seri); }
+@media print {
+  .toplu-durum { display: none; }
+  .toplu-rapor { break-before: page; }
+  .toplu-rapor .harita-kap svg { width: 62%; margin: 0 auto; }
+  .toplu-rapor .grafikler > .panel { flex: none; min-height: 0; }
+  .toplu-rapor .grafikler .grafik-kap { flex: none; height: 210px; min-height: 0; }
+}
+.k-olaylar td:first-child, .k-olaylar th:first-child { white-space: nowrap; }
+/* Toplu PDF: gizlenen asıl rapor gerçekten gizlensin (main'in display:flex'i hidden'ı ezmesin); kopyalarda düğme olmasın */
+main[hidden], #toplu-raporlar[hidden] { display: none !important; }
+.toplu-rapor button { display: none !important; }

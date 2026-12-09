@@ -464,7 +464,48 @@ async function raporYukle(ad) {
   olaylarYaz(rapor);
   kurallarYaz(rapor);
   telemetriYaz(rapor);
-  history.replaceState(null, "", `?kayit=${encodeURIComponent(ad)}`);
+  if (!document.documentElement.classList.contains("toplu-mod")) history.replaceState(null, "", `?kayit=${encodeURIComponent(ad)}`);
+}
+
+// ---------------------------------------------------------------- toplu PDF
+// /rapor?toplu=1&bas=…&bit=… : seçilen günlerin uçuşları (eskiden yeniye) aynı rapor düzeninde arka
+// arkaya dizilir, her biri yeni sayfadan başlar; sonra yazdırma penceresi açılır ("PDF olarak kaydet").
+// Hiç pilot komutu olmayan oturumlar (açılıp kapanmış, uçuş yok) atlanır ve kapakta sayısı yazılır.
+async function topluRapor(liste, bas, bit) {
+  document.documentElement.classList.add("toplu-mod");
+  if (bas && bit && bas > bit) [bas, bit] = [bit, bas];
+  const gunde = liste.filter((k) => { const g = kayitGunu(k.ad); return g && g >= bas && g <= (bit || bas); }).reverse();
+  const ucuslu = gunde.filter((k) => k.komut_sayisi > 0);
+  const durum = $("toplu-durum"), kap = $("toplu-raporlar");
+  durum.hidden = false;
+  const gunYazi = (g) => g.split("-").reverse().join(".");
+  const aralik = !bit || bit === bas ? gunYazi(bas) : `${gunYazi(bas)} – ${gunYazi(bit)}`;
+  document.title = `Uçuş raporları ${aralik} — İHA Pilot Asistanı`;
+  const kapak = el("section", { sinif: "toplu-kapak" },
+    el("h1", {}, "Uçuş raporları"),
+    el("p", {}, `${aralik} · ${ucuslu.length} uçuş`
+      + (gunde.length > ucuslu.length ? ` (${gunde.length - ucuslu.length} uçuşsuz oturum atlandı)` : "")),
+    el("ol", {}, ...ucuslu.map((k) => el("li", {},
+      `${k.baslangic ? new Date(k.baslangic).toLocaleString("tr-TR") : k.ad} · ${k.model ?? "?"} · ${k.komut_sayisi} komut`))));
+  kap.replaceChildren(kapak);
+  if (!ucuslu.length) { durum.textContent = "Bu tarihlerde uçuş yok."; kap.hidden = false; $("icerik").hidden = true; return; }
+  for (const [i, k] of ucuslu.entries()) {
+    durum.textContent = `Raporlar hazırlanıyor… ${i + 1} / ${ucuslu.length}`;
+    $("icerik").hidden = false;
+    await raporYukle(k.ad);
+    const kopya = $("icerik").cloneNode(true);
+    kopya.removeAttribute("id");
+    kopya.querySelectorAll("[id]").forEach((e) => { e.classList.add(`k-${e.id}`); e.removeAttribute("id"); });  // kimlik tekrarı olmasın, stil için sınıf kalsın
+    kopya.querySelectorAll("details").forEach((e) => e.remove());       // telemetri tablosu PDF'e girmez
+    const tarih = k.baslangic ? new Date(k.baslangic).toLocaleString("tr-TR") : k.ad;
+    kap.append(el("section", { sinif: "toplu-rapor" }, el("h2", { sinif: "toplu-baslik" }, `Uçuş ${i + 1} / ${ucuslu.length} · ${tarih}`), kopya));
+  }
+  $("icerik").hidden = true;
+  kap.hidden = false;
+  document.title = `Uçuş raporları ${aralik} — İHA Pilot Asistanı`;   // PDF'in dosya adı buradan gelir
+  durum.textContent = `${ucuslu.length} uçuş hazır. Yazdırma penceresinde "PDF olarak kaydet"i seçin.`;
+  // ?yazdir=0: yazdırma penceresi açılmaz (otomatik PDF üretimi ve denemeler için)
+  if (new URLSearchParams(location.search).get("yazdir") !== "0") setTimeout(() => window.print(), 400);
 }
 
 function grafikleriCiz() {
@@ -490,7 +531,9 @@ window.addEventListener("beforeprint", grafikleriCiz);
     sec.disabled = true;
     return;
   }
-  const istenen = new URLSearchParams(location.search).get("kayit");
+  const parametre = new URLSearchParams(location.search);
+  if (parametre.get("toplu")) { await topluRapor(liste, parametre.get("bas"), parametre.get("bit")); return; }
+  const istenen = parametre.get("kayit");
   tarihSuzgeciKur(liste, sec);
   listeyiDoldur(liste, sec, istenen);
   sec.addEventListener("change", () => raporYukle(sec.value));
@@ -520,6 +563,7 @@ function listeyiDoldur(liste, sec, secilecek) {
   sec.disabled = !uygun.length;
   $("tarih-sayi").textContent = bas ? `${uygun.length} kayıt` : `${liste.length} kayıt (tümü)`;
   $("tarih-indir").disabled = !uygun.length;
+  $("tarih-pdf").disabled = !uygun.some((k) => k.komut_sayisi > 0);
   $("tarih-indir").title = bas ? "Seçilen tarihlerdeki bütün uçuşlar tek ZIP dosyasında"
     : "Önce bir tarih seçin; bütün kayıtlar için ilk ve son günü seçebilirsiniz";
   return uygun;
@@ -538,14 +582,16 @@ function tarihSuzgeciKur(liste, sec) {
   $("tarih-bas").addEventListener("change", degisti);
   $("tarih-bit").addEventListener("change", degisti);
   $("tarih-temizle").addEventListener("click", () => { $("tarih-bas").value = ""; $("tarih-bit").value = ""; degisti(); });
+  $("tarih-pdf").addEventListener("click", () => {
+    const [bas, bit] = tarihAraligi();
+    if (!bas) { $("tarih-bas").focus(); return; }
+    window.open(`/rapor?toplu=1&bas=${bas}&bit=${bit}`, "_blank");
+  });
   $("tarih-indir").addEventListener("click", () => {
     const [bas, bit] = tarihAraligi();
     if (!bas) { $("tarih-bas").focus(); return; }
     const csv = $("csv-ekle").checked ? "true" : "false";
     location.href = `/api/indir/kayitlar?bas=${bas}&bit=${bit}&csv=${csv}`;
-  });
-  $("kayit-indir").addEventListener("click", () => {
-    if (sec.value) location.href = `/api/indir/kayit/${encodeURIComponent(sec.value)}`;
   });
 }
 
