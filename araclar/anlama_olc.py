@@ -72,6 +72,10 @@ def main() -> None:
     hizlisiz = "--hizli-yolsuz" in sys.argv      # yalnız model: kural yolu (hızlı yol) kapalı
     set_dosyasi = Path(sys.argv[sys.argv.index("--set") + 1]) if "--set" in sys.argv else SET
     veri = json.loads(set_dosyasi.read_text(encoding="utf-8"))
+    eksik = [o for o in veri["cumleler"] if o.get("beklenen") is None]
+    if eksik:   # D1: kuralla çevrilemeyen satırlar elle tamamlanmadan ölçüm yapılmaz
+        raise SystemExit(f"{len(eksik)} cümlenin beklenen değeri boş (ör. {eksik[0]['cumle']!r}). "
+                         "deneyler/d1_etiket_kontrol.md'ye bakıp d1_test_seti.json'da tamamlayın.")
     # Setin bilinen yerleri (D1: pilot ekranındaki gerçek yerler); yoksa geliştirme setininkiler.
     adlar = veri.get("noktalar") or ["kule", "otopark", "bahçe"]
     if secim == "qwen":

@@ -53,3 +53,14 @@ Kaydederken biçimi **CSV UTF-8** olarak seçin, yoksa Türkçe harfler bozulur.
 | `ne_olmali` | Asistan ne yapmalı, kendi sözlerinizle. Ör. "40 metreye yükselmeli", "parka gitmeli", "nereye diye sormalı" |
 
 `ne_olmali` sütununu sonra Fatma ile birlikte ölçüm biçimine çevireceğiz.
+
+## Cümleler gelince (Fatma için)
+
+1. Doldurulan dosyayı `deneyler/d1_cumleler.csv` olarak kaydet.
+2. `.venv\Scripts\python araclar\d1_hazirla.py` çalıştır. "Ne olmalı" sütunu kurallarla ölçüm
+   biçimine çevrilir (dil modeli kullanılmaz). Çeviri `deneyler/d1_etiket_kontrol.md` dosyasında
+   satır satır görünür: yanlış çevrilen ya da **ELLE** yazan satırları `deneyler/d1_test_seti.json`
+   içinde düzelt.
+3. `.venv\Scripts\python araclar\d1_olc.py` çalıştır. İki model "yalnız model" ve "sistem" olarak
+   ölçülür, tablo `deneyler/d1_sonuclar.md` dosyasına yazılır. İnternet modelinin günlük sınırı
+   dolarsa ertesi gün `araclar\d1_olc.py bulut` ile yalnız onu tekrarla.
