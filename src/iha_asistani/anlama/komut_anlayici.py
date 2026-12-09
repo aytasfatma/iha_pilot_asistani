@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.komutlar import EYLEMLER, Dur, EveDon, In, Iptal, Kalk, Komut, Netlestir, Yuksel, komutu_coz
+from iha_asistani.komutlar import EYLEMLER, Dur, EveDon, In, Iptal, Kalk, Komut, Netlestir, Reddet, Yuksel, komutu_coz
 
 MODELLER: dict[str, str] = {
     "qwen": "qwen2.5:7b",   # varsayılan
@@ -86,10 +86,14 @@ _ALANLAR: dict[str, tuple[str, ...]] = {
 
 ANLASILAMADI = "Komut anlaşılamadı, lütfen tekrar söyleyin."
 
-# Talimat (istem), sürüm 2. Geliştirme setiyle ölçülerek yazıldı (araclar/anlama_olc.py).
+# Talimat (istem), sürüm 3. Geliştirme setiyle ölçülerek yazıldı (araclar/anlama_olc.py).
+# Sürüm 3 (9 Aralık 2026): gerçek kullanım setindeki (deneyler/kullanim_seti.json) hatalara göre
+# eksi koordinat, "inmeden eve git", yarım cümlede soru ve "kaldır / uçur" kuralları eklendi.
+# Şarj isteği modele bırakılmaz (talimata "olmayan işi reddet" yazınca modeller anlaşılmayan cümleleri
+# de reddetmeye başladı): sarj_istegi() kuralla cevaplar.
 # Örnekler bilerek geliştirme setindeki cümlelerden FARKLI seçildi; aksi hâlde ölçüm
 # kendini kandırır. D1 test cümleleri talimat ayarlanırken kullanılmaz (TASARIM.md Bölüm 8).
-TALIMAT_SURUMU = 2
+TALIMAT_SURUMU = 3
 SISTEM_ISTEMI = """\
 İHA yardımcı pilotusun. Pilotun Türkçe cümlesini TEK komuta çevir, yalnız JSON yaz.
 Uçuşa karar vermezsin, hesap yapmazsın. Söylenmeyen sayı, yer ya da yön UYDURMA;
@@ -100,10 +104,14 @@ Eylemler:
 - yuksel / alcal (havadayken): miktar_m = kaç metre, hedef_irtifa_m = hangi irtifaya. "biraz" = {biraz} m.
 - git: bilinen yer söylendiyse yalnız nokta_adi; yön + mesafe söylendiyse yon + mesafe_m;
   koordinatsa hedef_x (doğu) + hedef_y (kuzey); irtifa söylendiyse irtifa_m.
+  Başında "-" ya da "eksi" olan sayı EKSİdir, işaretini koru.
+  Ev = hedef_x 0, hedef_y 0. "eve git / dön / geç" = eve_don (varınca İNER). Yalnız pilot açıkça
+  "inmesin / havada kalsın" derse eve_don değil git ile evi yaz.
   Yönler: kuzey guney dogu bati kuzeydogu kuzeybati guneydogu guneybati.
 - dur (bekle, kal), devam, iptal (vazgeç), eve_don (geri dön, üsse dön), in (kon),
   durum (pil, irtifa, konum soruları).
-- netlestir: soru. reddet: açıkça tehlikeli istekte gerekce.
+- netlestir: soru. Anlaşılmayan, yarım ya da yalnız sayı olan cümlede HER ZAMAN netlestir.
+- reddet: yalnız açıkça tehlikeli istekte gerekce.
 
 Örnekler:
 "kırk metreye havalan" (yerde) -> {{"eylem":"kalk","irtifa_m":40}}
@@ -112,7 +120,12 @@ Eylemler:
 "biraz yükselt" -> {{"eylem":"yuksel","miktar_m":{biraz}}}
 "otoparka uç" -> {{"eylem":"git","nokta_adi":"otopark"}}
 "250 metre güneybatıya ilerle" -> {{"eylem":"git","yon":"guneybati","mesafe_m":250}}
+{kalk_ornegi}
+"doğu 80, kuzey eksi 45 noktasına uç" -> {{"eylem":"git","hedef_x":80,"hedef_y":-45}}
 "üsse dön" -> {{"eylem":"eve_don"}}
+"eve git ama orada havada kal" -> {{"eylem":"git","hedef_x":0,"hedef_y":0}}
+"üsse uç, konma" -> {{"eylem":"git","hedef_x":0,"hedef_y":0}}
+"30 - 40" -> {{"eylem":"netlestir","soru":"Ne yapmamı istiyorsunuz?"}}
 "kaç metredesin" -> {{"eylem":"durum"}}
 "oraya git" -> {{"eylem":"netlestir","soru":"Nereye gideyim?"}}
 
@@ -222,24 +235,44 @@ def _sayi_kelimesi(kelime: str) -> int | None:
     return None
 
 
+# Eksi işareti: başta, boşluktan, virgülden ya da parantezden sonra gelen "-" ("141, -33",
+# "141 - 33", "(-20") sayıyı eksi yapar; "10-20" gibi iki rakam arasındaki bitişik çizgi yapmaz.
+_EKSI_ISARETI = re.compile(r"(^|[\s,;(])-\s*(?=\d)")
+
+
 def cumledeki_sayilar(cumle: str) -> set[float]:
-    """Rakamla ve yazıyla söylenen sayılar: '40 metre', 'yüz elli metre' -> {40, 150}."""
-    sade = _sade(cumle)
+    """Rakamla ve yazıyla söylenen sayılar: '40 metre', 'yüz elli metre' -> {40, 150}.
+
+    İşarete duyarlıdır: '141, -33' ya da '44 virgül eksi 33' -> {141, -33} (33 DEĞİL). Böylece model
+    eksi bir koordinatı artı yazarsa kanıt denetimi bunu yakalar (9 Aralık: "141 - 33" -> (141, +33)).
+    """
+    sade = _sade(_EKSI_ISARETI.sub(r" eksi ", cumle))
     sayilar: set[float] = set()
-    for r in re.findall(r"\d+(?:[.,]\d+)*", sade):
-        parcalar = re.split(r"[.,]", r)
-        sayilar.update(float(p) for p in parcalar)          # "100,100" -> 100 ve 100 (iki sayı)
+    for m in re.finditer(r"\d+(?:[.,]\d+)*", sade):
+        isaret = -1.0 if sade[: m.start()].endswith("eksi ") else 1.0
+        parcalar = re.split(r"[.,]", m.group())
+        sayilar.add(isaret * float(parcalar[0]))            # işaret yalnız ilk sayıya
+        sayilar.update(float(p) for p in parcalar[1:])       # "100,100" -> 100 ve 100 (iki sayı)
         if len(parcalar) == 2:
-            sayilar.add(float(".".join(parcalar)))           # "12,5" -> 12.5 (ondalık)
+            sayilar.add(isaret * float(".".join(parcalar)))   # "12,5" -> 12.5 (ondalık)
     toplam = simdiki = 0
     sayi_var = False
+    eksi = False
     for kelime in sade.split() + [""]:
+        if kelime == "eksi":
+            if sayi_var:
+                sayilar.add(-float(toplam + simdiki) if eksi else float(toplam + simdiki))
+                toplam = simdiki = 0
+                sayi_var = False
+            eksi = True
+            continue
         deger = _sayi_kelimesi(kelime) if kelime else None
         if deger is None:
             if sayi_var:
-                sayilar.add(float(toplam + simdiki))
+                sayilar.add(-float(toplam + simdiki) if eksi else float(toplam + simdiki))
             toplam = simdiki = 0
             sayi_var = False
+            eksi = False
             continue
         sayi_var = True
         if deger == 100:
@@ -250,6 +283,11 @@ def cumledeki_sayilar(cumle: str) -> set[float]:
         else:
             simdiki += deger
     return sayilar
+
+
+_INMEME_SOZLERI = ("inme", "inis yapma", "inis olmasin", "konma", "havada kal", "havada bekle",
+                   "ustunde kal", "ustunde bekle")
+_EV_SOZLERI = frozenset(("ev", "eve", "evin", "evine", "evimize", "eve", "uss", "usse", "ussu", "ussun"))
 
 
 def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) -> str | None:
@@ -263,8 +301,13 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
         return "cümlede yalnız sayı var, ne yapılacağı söylenmedi"
 
     soylenen = cumledeki_sayilar(metin)
+    # "eve git ama inme": ev (0, 0) noktasıdır; pilot "ev" deyip inilmemesini de istediyse bu iki
+    # sıfır uydurma değildir. Yalnız "eve geç" denmişse asıl anlam eve_don'dur (iner): sorulur.
+    eve = (komut.eylem == "git" and getattr(komut, "hedef", None) is not None
+           and komut.hedef.x == 0 and komut.hedef.y == 0 and veri.get("mesafe_m") is None
+           and any(k in _EV_SOZLERI for k in kelimeler) and any(s in cumle for s in _INMEME_SOZLERI))
     for sayi in _komuttaki_sayilar(veri, komut):
-        if sayi in soylenen:
+        if sayi in soylenen or (eve and sayi == 0):
             continue
         if sayi == BIRAZ_M and "biraz" in cumle:
             continue
@@ -292,6 +335,26 @@ _ACIL_SOZLER: dict[str, type[Komut]] = {
 _ACIL_DOLGU = frozenset(("hemen", "acil", "acilen", "simdi", "lutfen", "hadi", "derhal", "cabuk"))
 
 
+SARJ_YOK = 'Bu sistemde şarj komutu yok. Eve dönüp inmemi isterseniz "eve dön" deyin.'
+# Şarj cümlesinde başka bir eylem varsa ("eve iniş sağla ve şarja tak") cümle modele gider.
+# Kelime başlarına bakılır ("drone" içindeki "don" eylem sayılmasın; "evden" ev yönü değildir).
+_SARJ_DISI_EYLEM = ("eve", "inis", "git", "gid", "don", "kalk", "kaldir", "yuksel", "alcal", "dur", "iptal")
+
+
+def sarj_istegi(metin: str) -> Komut | None:
+    """Cümle yalnız şarj istiyorsa ("şarj et", "drone'u şarj eder misin") kural ile Reddet döner.
+
+    Sistemde şarj diye bir eylem yok; modele bırakınca ölçümde "dur" uygulandı (Qwen) ya da anlamsız
+    sorular soruldu (9 Aralık gerçek kullanım seti). Pilot net bir cevap alır: şarj yok, eve dönülebilir.
+    """
+    kelimeler = _sade(metin).replace(",", " ").replace(".", " ").split()
+    if not any("sarj" in k for k in kelimeler):
+        return None
+    if any(k == "in" or k.startswith(_SARJ_DISI_EYLEM) for k in kelimeler):
+        return None
+    return Reddet(gerekce=SARJ_YOK)
+
+
 def acil_komut(metin: str) -> Komut | None:
     """Cümle tek başına bir acil komutsa ("dur", "hemen in!", "dur dur dur") onu döner.
 
@@ -311,14 +374,17 @@ def acil_komut(metin: str) -> Komut | None:
 
 
 def kalkis_niyeti(metin: str) -> bool:
-    """Cümlede açıkça kalkış isteniyor mu? ("kalk", "kalkış", "havalan")
+    """Cümlede açıkça kalkış isteniyor mu? ("kalk", "kalkış", "havalan", "kaldır", "uçur")
 
     Kanıt denetiminin tek kelimeye dayanan istisnası: varsayılan yükseklik yalnızca pilot
     gerçekten kalkış dediyse kullanılır. Böylece model "tamam" gibi bir sözü "kalk" diye
     uydurursa bu, gerçek bir kalkışa dönüşmez (Qwen'de görüldü).
     """
     sade = _sade(metin)
-    return "kalk" in sade or "havalan" in sade
+    # "kaldır" ("ayağa kaldır", "havaya kaldır") ve "uçur" da kalkış demektir; 9 Aralık'taki gerçek
+    # kullanım ölçümünde model bunlara doğru {"eylem":"kalk"} yazdığı hâlde varsayılan yükseklik
+    # kullanılmadığı için komut "anlaşılamadı"ya düşüyordu.
+    return any(k in sade for k in ("kalk", "havalan", "kaldir", "ucur"))
 
 
 def _komuttaki_sayilar(veri: dict[str, Any], komut: Komut) -> list[float]:
@@ -370,12 +436,16 @@ class KomutAnlayici:
         varsayilan_kalkis_m: float | None = None,
     ) -> list[dict[str, str]]:
         if varsayilan_kalkis_m is not None:
-            kalk_satiri = (f'- kalk (yalnız araç yerdeyken): yükseklik söylendiyse irtifa_m. Söylenmediyse '
+            kalk_satiri = (f'- kalk (yalnız araç yerdeyken; "kaldır", "havaya kaldır", "uçur" da kalk): yükseklik söylendiyse irtifa_m. Söylenmediyse '
                            f'irtifa_m YAZMA, soru sorma; sistem varsayılan {varsayilan_kalkis_m:g} metreyi kullanır.')
         else:
             kalk_satiri = '- kalk (yalnız araç yerdeyken): irtifa_m.'
+        # Yükseklik söylenmeyen kalkış örneği: varsayılan varsa yüksekliksiz kalk, yoksa soru.
+        kalk_ornegi = ('"drone\'u uçur" (yerde) -> {"eylem":"kalk"}' if varsayilan_kalkis_m is not None
+                       else '"drone\'u uçur" (yerde) -> {"eylem":"netlestir","soru":"Kaç metreye kalkayım?"}')
         sistem = SISTEM_ISTEMI.format(
             kalk_satiri=kalk_satiri,
+            kalk_ornegi=kalk_ornegi,
             biraz=f"{BIRAZ_M:.0f}",
             noktalar=", ".join(self.nokta_adlari) if self.nokta_adlari else "(yok)",
             durum=_durum_ozeti(arac),
@@ -411,6 +481,9 @@ class KomutAnlayici:
         if acil is not None:
             return AnlamaSonucu(acil, "Acil komut: model beklenmeden uygulandı.", "hızlı yol",
                                 time.perf_counter() - baslangic, None, hizli_yol=True)
+        sarj = sarj_istegi(metin)
+        if sarj is not None:
+            return AnlamaSonucu(sarj, SARJ_YOK, "kural", time.perf_counter() - baslangic, None, hizli_yol=True)
         try:
             ham = self.istemci.sohbet(
                 self.model, self.istem_olustur(metin.strip(), arac, onceki, varsayilan_kalkis_m), self.kalip(),
@@ -427,7 +500,8 @@ class KomutAnlayici:
 
         # Soru-cevapta kanıt iki cümlenin toplamında aranır: "kalk" + "40".
         kaynak = f"{onceki.cumle} {metin}" if onceki is not None else metin
-        varsayilan = varsayilan_kalkis_m is not None and kalkis_niyeti(kaynak)
+        # Varsayılan yükseklik yalnız araç YERDEYKEN: havadayken "havaya kaldır" kalkış değildir.
+        varsayilan = varsayilan_kalkis_m is not None and not arac.havada and kalkis_niyeti(kaynak)
         try:
             veri = json.loads(ham)
             if varsayilan and isinstance(veri, dict) and veri.get("eylem") == "kalk" and veri.get("irtifa_m") is None:

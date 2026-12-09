@@ -59,7 +59,7 @@ def test_pilot_ekrani_oturumu_bastan_sona_kaydeder(tmp_path):
     assert {"komut", "telemetri", "senaryo", "uyari"} <= set(turler)
 
     oturum = satirlar[0]
-    assert oturum["model"] == "qwen2.5:7b" and oturum["talimat_surumu"] == 2
+    assert oturum["model"] == "qwen2.5:7b" and oturum["talimat_surumu"] == 3
     assert oturum["model_secenekleri"] == {"temperature": 0, "seed": 42}
     assert oturum["guvenlik_ayarlari"]["azami_irtifa_m"] == 120
 

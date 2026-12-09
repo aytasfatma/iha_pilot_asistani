@@ -8,7 +8,7 @@ Kullanım (proje klasöründe):
 
 Ölçülen:
     doğru     : beklenen eylem ve değerler çıktı (ya da beklenen soru soruldu)
-    uydurma   : soru sorulması gerekirken bir komut UYGULANACAKTI (en tehlikeli hata)
+    uydurma   : soru sorulması gerekirken bir komut UYGULANACAKTI (en tehlikeli hata; reddet sayılmaz)
     yanlış    : başka bir hata (yanlış eylem / değer ya da gereksiz soru)
 Varsayılan kalkış yüksekliği 30 m (pilot ekranındaki gibi). Sonuçlar kayitlar/ altına yazılır.
 """
@@ -42,7 +42,8 @@ def karsilastir(beklenen, kabul: list[str], komut) -> str:
     if beklenen == "SORU":
         if soru_mu or (komut is not None and komut.eylem in kabul):
             return "dogru"
-        return "uydurma"
+        # reddet hiçbir hareket yaptırmaz: soru yerine reddetmek yanlıştır ama uydurma (tehlikeli) değildir.
+        return "yanlis" if komut.eylem == "reddet" else "uydurma"
     if soru_mu:
         return "dogru" if "SORU" in kabul else "yanlis"
     if komut.eylem in kabul:

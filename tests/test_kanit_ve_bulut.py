@@ -313,3 +313,79 @@ def test_penceredeki_ayar_kalici_ayardan_once_gelir(monkeypatch):
 def test_havadayken_kalk_o_irtifaya_yukselmek_demektir():
     s = KomutAnlayici(SahteIstemci({"eylem": "kalk", "irtifa_m": 40})).anla("40 metreye çık", HAVADA)
     assert s.komut == Yuksel(hedef_irtifa_m=40)
+
+
+# ------------------------------------------------- 9 Aralık gerçek kullanım ölçümünden çıkan düzeltmeler
+
+@pytest.mark.parametrize("cumle, sayilar", [
+    ("141 - 33 komutuna gider misin", {141, -33}),     # Groq bunu (141, +33) anlamıştı
+    ("141, -33", {141, -33}),
+    ("44 virgül -33", {44, -33}),
+    ("44 virgül eksi 33", {44, -33}),
+    ("eksi otuz üç", {-33}),
+    ("(-20, 30)", {-20, 30}),
+    ("10-20 metre", {10, 20}),                        # bitişik çizgi eksi değildir
+])
+def test_cumledeki_sayilar_eksi_isaretli(cumle, sayilar):
+    assert cumledeki_sayilar(cumle) == sayilar
+
+
+def test_eksi_koordinat_arti_yazilirsa_uydurma_yakalanir():
+    # Pilot -33 dedi, model +33 yazdı: drone yanlış yere gidecekti; artık soruluyor.
+    s = anla("141 - 33 komutuna gider misin", {"eylem": "git", "hedef_x": 141, "hedef_y": 33})
+    assert isinstance(s.komut, Netlestir) and s.kanit_notu == "33 sayısı cümlede geçmiyor"
+    dogru = anla("141 - 33 komutuna gider misin", {"eylem": "git", "hedef_x": 141, "hedef_y": -33})
+    assert dogru.komut == Git(hedef=Nokta(x=141, y=-33))
+
+
+def test_inmeden_eve_git_sifir_koordinati_uydurma_sayilmaz():
+    s = anla("sadece eve dönsün iniş yapmasın", {"eylem": "git", "hedef_x": 0, "hedef_y": 0})
+    assert s.komut == Git(hedef=Nokta(x=0, y=0)) and s.kanit_notu is None
+    # "ev" denmeden (0, 0) yazılırsa yine uydurmadır
+    assert isinstance(anla("oraya git", {"eylem": "git", "hedef_x": 0, "hedef_y": 0}).komut, Netlestir)
+    # "evet" ev sözü değildir
+    assert isinstance(anla("evet", {"eylem": "git", "hedef_x": 0, "hedef_y": 0}).komut, Netlestir)
+
+
+@pytest.mark.parametrize("cumle", ["ayağa kaldır", "drone havaya kaldırır mısın", "kaldır", "drone'u uçur"])
+def test_yukseklik_soylenmeyen_kaldir_varsayilan_yukseklikle_kalkar(cumle):
+    # Model doğru olarak {"eylem":"kalk"} yazıyordu ama "kaldır"da "kalk" geçmediği için
+    # varsayılan kullanılmıyor, komut "anlaşılamadı"ya düşüyordu.
+    s = KomutAnlayici(SahteIstemci({"eylem": "kalk"})).anla(cumle, AracDurumu(), varsayilan_kalkis_m=30)
+    assert s.komut == Kalk(irtifa_m=30) and s.varsayilan_kullanildi
+
+
+def test_talimat_yeni_kurallari_icerir():
+    from iha_asistani.anlama.komut_anlayici import TALIMAT_SURUMU
+    istem = KomutAnlayici(SahteIstemci({})).istem_olustur("x", AracDurumu(), varsayilan_kalkis_m=30)[0]["content"]
+    assert TALIMAT_SURUMU == 3
+    for parca in ("eksi", "İNER", "HER ZAMAN netlestir", '"drone\'u uçur" (yerde) -> {"eylem":"kalk"}'):
+        assert parca in istem
+    yoksa = KomutAnlayici(SahteIstemci({})).istem_olustur("x", AracDurumu())[0]["content"]
+    assert '"Kaç metreye kalkayım?"' in yoksa
+
+
+def test_havadayken_kaldir_varsayilan_kalkis_olmaz():
+    # "kaldır" kalkış sayılınca havadayken de 30 m kalkış uygulanıyordu (9 Aralık ikinci ölçüm).
+    s = KomutAnlayici(SahteIstemci({"eylem": "kalk"})).anla("drona havaya kaldırır mısın", HAVADA,
+                                                         varsayilan_kalkis_m=30)
+    assert not isinstance(s.komut, Kalk) and not s.varsayilan_kullanildi
+
+
+def test_inme_denmeden_eve_sifir_koordinati_sorulur():
+    s = anla("eve geçsin", {"eylem": "git", "hedef_x": 0, "hedef_y": 0})
+    assert isinstance(s.komut, Netlestir)
+
+
+@pytest.mark.parametrize("cumle", ["şarj et", "sarj et", "drone'u şarj eder misin", "evden 0 m den sarj et"])
+def test_yalniz_sarj_istegi_kuralla_reddedilir(cumle):
+    from iha_asistani.anlama.komut_anlayici import SARJ_YOK
+    from iha_asistani.komutlar import Reddet
+    istemci = SahteIstemci({"eylem": "dur"})          # model çağrılırsa "dur" uygulanırdı (Qwen'de görüldü)
+    s = KomutAnlayici(istemci).anla(cumle, HAVADA)
+    assert s.komut == Reddet(gerekce=SARJ_YOK) and s.hizli_yol
+
+
+def test_sarjla_birlikte_baska_eylem_varsa_modele_gider():
+    s = anla("eve iniş sağına ve dronu şarja tak", {"eylem": "eve_don"})
+    assert s.komut.eylem == "eve_don"

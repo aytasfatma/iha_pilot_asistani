@@ -131,6 +131,7 @@ def test_varsayilan_yoksa_eski_davranis():
 
 def test_kalkis_niyeti():
     assert kalkis_niyeti("Kalk!") and kalkis_niyeti("havalan") and kalkis_niyeti("kalkış yap")
+    assert kalkis_niyeti("ayağa kaldır") and kalkis_niyeti("drone'u uçur")
     assert not kalkis_niyeti("tamam") and not kalkis_niyeti("20")
 
 

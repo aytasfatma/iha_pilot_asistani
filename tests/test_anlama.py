@@ -229,10 +229,11 @@ def test_ollama_kapaliysa_isindirma_sessizce_basarisiz():
 @pytest.mark.parametrize("kanit", [False, True])
 def test_soru_yazip_baska_eylem_secerse_soru_esas_alinir(arac, kanit):
     """'şarj et' -> model {"eylem":"dur","soru":"Şarj etmek için nereye dönmeliyim?"} üretti (Qwen).
-    Pilot 'dur' demedi: araç durdurulmamalı, soru sorulmalı (soru sormak her zaman güvenli taraf)."""
-    yanit = {"eylem": "dur", "soru": "Şarj etmek için nereye dönmeliyim?"}
-    sonuc, _ = anla(yanit, metin="şarj et", arac=arac, kanit_denetimi=kanit)
-    assert sonuc.komut == Netlestir(soru="Şarj etmek için nereye dönmeliyim?")
+    Pilot 'dur' demedi: araç durdurulmamalı, soru sorulmalı (soru sormak her zaman güvenli taraf).
+    Şarj artık kuralla cevaplandığı için (sarj_istegi) aynı durum başka bir cümleyle denenir."""
+    yanit = {"eylem": "dur", "soru": "Fotoğraf için nereye dönmeliyim?"}
+    sonuc, _ = anla(yanit, metin="fotoğraf çek", arac=arac, kanit_denetimi=kanit)
+    assert sonuc.komut == Netlestir(soru="Fotoğraf için nereye dönmeliyim?")
     assert sonuc.kanit_notu and "soru" in sonuc.kanit_notu
 
 
