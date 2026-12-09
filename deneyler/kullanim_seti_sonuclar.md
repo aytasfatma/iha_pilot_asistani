@@ -11,6 +11,7 @@ setiyle ölçülecek (TASARIM.md Bölüm 8).
 |---|---|---|---|---|---|---|
 | gpt-oss-120b (Groq) | sürüm 2 | 59 (%92) | 0 | 42 (%100) | 0 | 1,0 sn |
 | gpt-oss-120b (Groq) | sürüm 3 | 50/50 ölçülebilen (*) | 0 | ölçülemedi (*) | – | 0,4–1,1 sn |
+| gpt-oss-120b (Groq) | sürüm 3 + hızlı yol | 59/59 ölçülebilen (*) | 0 | 27/27 ölçülebilen (*) | 0 | ~1 sn (modele gidenler) |
 | Qwen 2.5 7B (yerel) | sürüm 2 | 54 (%84) | 3 | 37 (%88) | 1 | 6,2 sn |
 | Qwen 2.5 7B (yerel) | sürüm 3 | 57 (%89) | 2 | 38 (%90) | 0 | 5,9 sn |
 

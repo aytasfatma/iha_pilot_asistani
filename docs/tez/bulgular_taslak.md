@@ -53,6 +53,55 @@ in", "eve dön", "iptal") modele gönderilmeden doğrudan güvenlik katmanına i
 
 Hızlı yoldan geçen komutlar da güvenlik denetiminden geçmektedir; yalnızca model atlanmaktadır.
 
+### 1.2a Gerçek kullanım seti, talimat sürüm 3 ve kural yolları
+
+Pilot ekranında 1–9 Aralık 2026 arasında gerçekten yazılmış cümlelerden 64 cümlelik bir gerçek
+kullanım seti oluşturulmuştur. Konuşmaya bağlı 7 cümle ("evet", "uygula") bu sete alınmamış,
+uçuş yöneticisinde ayrıca denenmiştir. Bu setle yapılan ilk ölçümde iki model de beklenmedik
+hatalar yapmıştır (Tablo 2a, ilk iki satır):
+
+- **Eksi koordinat:** gpt-oss-120b "141 - 33 komutuna gider misin" cümlesini (141, **+33**) olarak
+  anlamış, sayıları işaretsiz denetleyen uydurma denetimi bunu geçirmiştir. Araç yanlış noktaya
+  gidecekti. Bu, ölçümlerde görülen tek "yanlış yere gönderme" hatasıdır.
+- **Yükseklik söylenmeyen kalkış:** "ayağa kaldır" ve "drone havaya kaldırır mısın" cümlelerine iki
+  model de doğru cevabı (`kalk`) vermiş, ancak varsayılan yükseklik yalnız cümlede "kalk" geçerse
+  kullanıldığı için komut "anlaşılamadı"ya düşmüştür. Bu, modelin değil kodun hatasıdır.
+- **Sistemde olmayan iş:** "şarj et" cümlesine Qwen bir kez "dur" uygulamış, modeller anlamsız
+  sorular sormuştur.
+
+Hatalar giderilmiş (Yöntem, Bölüm 3.3–3.4), talimat sürüm 3'e geçilmiş ve kural yolları
+eklenmiştir. Talimat değişikliklerinin yan etkisi de ölçülmüştür: "sistemde olmayan işi reddet"
+kuralı talimata yazıldığında gpt-oss-120b anlaşılmayan cümleleri de reddetmeye başlamış
+("Bu sistemde Enis ile ilgili bilgi sağlanamaz"), kural koda alınınca bu yan etki kaybolmuştur.
+
+**Tablo 2a.** Gerçek kullanım setinde komut anlama (9 Aralık 2026)
+
+| Model | Talimat ve kural yolu | Doğru | Uydurma | Kural yolundan geçen (doğru) |
+|---|---|---|---|---|
+| gpt-oss-120b (Groq) | sürüm 2 | 59/64 (%92) | 0 | – |
+| Qwen 2.5 7B (yerel) | sürüm 2 | 54/64 (%84) | 3 | – |
+| gpt-oss-120b (Groq) | sürüm 3, kural yolu açık | 59/59 ölçülebilen (*) | 0 | 28 (28) |
+| Qwen 2.5 7B (yerel) | sürüm 3, kural yolu kapalı | 57/64 (%89) | 2 | – |
+| Qwen 2.5 7B (yerel) | sürüm 3, kural yolu açık | 59/64 (%92) | 2 | 28 (28) |
+
+(*) Ücretsiz servisin günlük kullanım sınırı ölçüm sırasında doldu; 5 cümle ölçülemedi.
+
+Qwen'in kalan iki uydurması ("evde", "evden m" → eve git) araç yerdeyken yazılmış cümlelerdir;
+güvenlik katmanı (G8: "Araç yerde; önce kalkmalı") bunları durdurduğu için hareket olmamıştır.
+Aynı değişikliklerden sonra 42 cümlelik geliştirme setinde Qwen 37/42'den 39/42'ye çıkmış, uydurma
+1'den 0'a inmiştir. gpt-oss-120b'nin geliştirme setinde ölçülebilen 27 cümlenin 27'si doğrudur;
+kalan 15 cümle aynı günlük sınır yüzünden ölçülememiştir.
+
+Kural yolundaki cümleler (gerçek kullanım setinin %44'ü) milisaniyeler içinde cevaplanmaktadır
+(canlı sistemde istek başına ~30 ms). Modele giden cümlelerde süre değişmemiştir (gpt-oss-120b ~1 sn,
+Qwen ~5–6 sn).
+
+Bu setteki sonuçlar, düzeltmelerin bu sete bakılarak yapıldığı için **geliştirme sonucudur** ve
+sistemin yeni cümlelerdeki başarısını göstermez.
+
+Kaynak: `deneyler/kullanim_seti.json`, `deneyler/kullanim_seti_sonuclar.md`,
+`kayitlar/olcum_kullanim_seti_20261209_*.json`.
+
 ### 1.3 D1 test seti sonuçları
 
 **[EKLENECEK]** Bağımsız kişilerce yazılan test cümleleriyle Groq ve Qwen karşılaştırması;

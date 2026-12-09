@@ -58,6 +58,19 @@ Komut anlama, güvenlik katmanı ve araç katmanı birbirinden ayrıdır. Araç 
 uygulamayla aynı arayüzü sağlar: projede yazılan basit simülatör ve ArduPilot. Böylece uçuş
 yöneticisi, güvenlik katmanı ve arayüz değiştirilmeden iki ortamda da çalışmaktadır.
 
+**Pilot ekranında hesaplanan değerler.** Ekranda yalnız sistemin gerçek verisi gösterilir; ama
+basit simülatör bazı değerleri göndermez ve bunlar ekranda hesaplanır:
+
+- **Yer hızı:** Ardışık iki telemetri konumunun farkının zamana bölümüdür (yumuşatılmış).
+  Hız göstergesinin ölçeği 0–10 m/s'dir, seyir hızı 5 m/s'dir.
+- **Gidiş yönü (pusula ibresi):** Aracın baktığı yön (heading) gelmez. İbre, iki konum arasındaki
+  farktan hesaplanan gidiş yönünü gösterir. Harita her zaman kuzeye bakar.
+- **Eve dönüşe kalan süre:** Pilin son 90 saniyedeki gerçek azalma hızıyla, eve dönüş sınırına
+  (eve dönüş pili + %20 yedek) kaç dakika kaldığıdır. Altında aynı hızla pilin bitmesine kalan
+  süre gösterilir. Bu bir tahmindir; harcama hızı değişirse (hız, rüzgâr) süre de değişir.
+- **Kalabalık alan:** Haritadaki kalabalık alan (Alphard Çarşı, OpenStreetMap sınırıyla) sabittir.
+  Sistem gerçek insanları algılamaz; kamera ile insan algılama bu çalışmanın kapsamı dışındadır.
+
 ## 3. Komut anlama
 
 ### 3.1 Komut şeması
@@ -100,17 +113,44 @@ metreye kalk"). Bu nedenle modelin ürettiği komuttaki her sayı, yer adı ve y
 cümlesinde gerçekten geçiyor mu diye kodla denetlenir. Geçmiyorsa komut uygulanmaz ve pilota
 soru sorulur ("Kaç metreye kalkayım?").
 
-Tek istisna kalkış yüksekliğidir: Pilot cümlede açıkça kalkış istediği hâlde ("kalk",
-"havalan") yükseklik söylemezse, pilot ekranındaki varsayılan değer (30 m) kullanılır ve
-cevapta bu belirtilir.
+Sayılar işaretiyle birlikte denetlenir: "141, -33" ya da "44 virgül eksi 33" cümlesinde geçen sayı
+-33'tür, 33 değildir. Gerçek kullanımda internet modeli "141 - 33" cümlesini (141, +33) olarak
+anlamış, işaretsiz denetim bunu geçirmiş ve araç yanlış noktaya gidecekti; denetim bu yüzden
+işarete duyarlı yapılmıştır.
 
-### 3.4 Acil komutlar için hızlı yol
+İki istisna vardır. Birincisi kalkış yüksekliğidir: Araç yerdeyken pilot açıkça kalkış istediği
+hâlde ("kalk", "havalan", "kaldır", "uçur") yükseklik söylemezse, pilot ekranındaki varsayılan
+değer (30 m) kullanılır ve cevapta bu belirtilir. Varsayılan değer yoksa yükseklik sorulur.
+İkincisi evdir: Pilot "eve git ama inmesin" gibi bir cümlede açıkça inilmemesini isterse, evin
+konumu (0, 0) uydurma sayılmaz; yalın "eve geç" cümlesinde asıl anlam "eve dön" (varınca iner)
+olduğu için soru sorulur.
 
-Dil modelinin cevap süresi 1–7 saniye arasında değişmektedir; 5 m/s hızla giden bir araç bu
-sürede 5–35 m yol alır. Bu yüzden cümle yalnızca bir acil komuttan oluşuyorsa ("dur", "hemen
-in", "eve dön", "iptal", "dur dur dur") model çağrılmaz, komut doğrudan güvenlik katmanına
-gider. Başka bir şey içeren her cümle ("dur sonra parka git", "10 metre in") yine modele
-gönderilir. Hızlı yoldan geçen komutlar da güvenlik denetiminden geçer.
+### 3.4 Kural yolları ve akış
+
+Bir cümle dil modeline gitmeden önce dört kuraldan geçer (Şekil 2). Kural yollarında model
+çağrılmaz; ama her yoldan gelen komut yine güvenlik katmanından geçer.
+
+1. **Öneriye cevap:** Güvenlik katmanı bir komutu reddedip düzeltilmiş hâlini önerdiyse, pilotun
+   "evet", "uygula", "önerdiğin rotaya gider misin" gibi onayı ya da "hayır", "uygulama",
+   "önerdiğin rotaya gitme" gibi reddi kuralla anlaşılır. Öneri yokken bu cümleler gelirse
+   pilota "Şu an onay bekleyen bir öneri yok" denir.
+2. **Acil komutlar:** Dil modelinin cevap süresi 1–7 saniye arasında değişmektedir; 5 m/s hızla
+   giden bir araç bu sürede 5–35 m yol alır. Bu yüzden cümle yalnızca bir acil komuttan oluşuyorsa
+   ("dur", "hemen in", "eve dön", "iptal", "dur dur dur") model beklenmez.
+3. **Sistemde olmayan iş:** Sistemde şarj diye bir eylem yoktur. Yalnız şarj isteyen cümleye
+   ("şarj et") "Bu sistemde şarj komutu yok" cevabı verilir. Bu kural önce talimata yazılmış,
+   ama modeller bu kez anlaşılmayan cümleleri de "sistemde yok" diye reddetmeye başladığı için
+   koda alınmıştır.
+4. **Hızlı yol:** Cümlenin tamamı basit bir kalıba uyuyorsa ("parka git", "50 metreye kalk",
+   "100,200 komutuna git", "doğu 150 kuzey 100 noktasına git", "40 metreye çık", "neredesin")
+   komut kuralla üretilir. Fazladan tek bir tanınmayan kelime, yazıyla yazılmış sayı, olumsuz fiil
+   ("kalkma", "gitme") ya da belirsizlik ("141 - 33", "50 metreye in") varsa cümle modele gider.
+   Kuralın ürettiği her sayı ve yer cümlede birebir geçtiği için bu yol uydurma yapamaz.
+
+Bu dört kurala uymayan cümle dil modeline gider ve modelin cevabı uydurma denetiminden geçer.
+
+**Şekil 2.** Bir pilot cümlesinin sistemdeki yolu (`docs/tez/sekil2_komut_akisi.svg`, baskı için
+`sekil2_komut_akisi.png`). Turuncu kutular kural yollarıdır, mavi kutu güvenlik katmanıdır.
 
 ### 3.5 Sesli komut
 
@@ -292,10 +332,20 @@ dağılımını belirler: kalkış, yükselme/alçalma, bir yere gitme, yön ve 
 eve dönüş/iniş, durum sorusu ve belirsiz ya da eksik cümleler. Her cümle için yazan kişi
 asistanın ne yapması gerektiğini de yazar.
 
+Talimat sürüm 3 ve kural yolları, ayrıca pilot ekranında 1–9 Aralık 2026 arasında gerçekten
+yazılmış 64 cümleden oluşan bir **gerçek kullanım seti** (`deneyler/kullanim_seti.json`) üzerinde
+görülen hatalara bakılarak geliştirilmiştir. Bu set de geliştirme verisidir ve D1 test sonucu
+olarak sunulmaz.
+
+Kural yolları modelin işini azalttığı için D1 iki biçimde ölçülecektir: **yalnız model** (kural
+yolları kapalı; modelin kendi başarısı) ve **sistem** (kural yolları açık; pilotun gördüğü başarı).
+Böylece modelin katkısı ile kuralların katkısı birbirine karışmaz.
+
 Ölçütler:
 
 - **Doğru:** Beklenen komut üretildi ya da beklenen durumda soru soruldu.
-- **Uydurma:** Soru sorulması gerekirken bir komut üretildi (en tehlikeli hata).
+- **Uydurma:** Soru sorulması gerekirken bir komut üretildi (en tehlikeli hata). Hiçbir hareket
+  yaptırmayan "reddet" uydurma sayılmaz.
 - **Yanlış:** Başka bir komut üretildi ya da gereksiz soru soruldu.
 
 Ayrıca her model için ortanca anlama süresi, sesli denemede de konuşmanın başlangıcından
