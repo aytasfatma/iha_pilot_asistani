@@ -419,7 +419,8 @@ function telemetriYaz(r) {
 
 function csvIndir(ad, basliklar, satirlar) {
   const hucre = (v) => {
-    const m = v == null ? "" : String(v);
+    // Türkçe Excel ondalık için virgül bekler: 38.2 → 38,2
+    const m = v == null ? "" : typeof v === "number" ? String(v).replace(".", ",") : String(v);
     return /[;"\n]/.test(m) ? `"${m.replace(/"/g, '""')}"` : m;
   };
   // Türkçe Excel ; ayırıcı bekler; BOM ile Türkçe karakterler doğru açılır.
@@ -489,15 +490,64 @@ window.addEventListener("beforeprint", grafikleriCiz);
     sec.disabled = true;
     return;
   }
-  for (const k of liste) {
-    const tarih = k.baslangic ? new Date(k.baslangic).toLocaleString("tr-TR") : k.ad;
-    sec.append(el("option", { value: k.ad }, `${tarih} · ${k.model ?? "?"} · ${k.komut_sayisi} komut`));
-  }
   const istenen = new URLSearchParams(location.search).get("kayit");
-  if (istenen && liste.some((k) => k.ad === istenen)) sec.value = istenen;
+  tarihSuzgeciKur(liste, sec);
+  listeyiDoldur(liste, sec, istenen);
   sec.addEventListener("change", () => raporYukle(sec.value));
   await raporYukle(sec.value);
 })();
+
+// ---------------------------------------------------------------- tarihe göre süzme ve indirme
+// Kaydın tarihi adının başından okunur (20261208_214901.jsonl → 2026-12-08), sunucuyla aynı kural.
+const kayitGunu = (ad) => (/^(\d{4})(\d{2})(\d{2})_/.exec(ad) || []).slice(1).join("-") || null;
+
+function tarihAraligi() {
+  let bas = $("tarih-bas").value, bit = $("tarih-bit").value || bas;
+  if (!bas) bas = bit;
+  if (bas && bit && bas > bit) [bas, bit] = [bit, bas];
+  return [bas, bit];
+}
+
+function listeyiDoldur(liste, sec, secilecek) {
+  const [bas, bit] = tarihAraligi();
+  const uygun = liste.filter((k) => { const g = kayitGunu(k.ad); return !bas || (g && g >= bas && g <= bit); });
+  const onceki = secilecek || sec.value;
+  sec.replaceChildren(...uygun.map((k) => {
+    const tarih = k.baslangic ? new Date(k.baslangic).toLocaleString("tr-TR") : k.ad;
+    return el("option", { value: k.ad }, `${tarih} · ${k.model ?? "?"} · ${k.komut_sayisi} komut`);
+  }));
+  if (uygun.some((k) => k.ad === onceki)) sec.value = onceki;
+  sec.disabled = !uygun.length;
+  $("tarih-sayi").textContent = bas ? `${uygun.length} kayıt` : `${liste.length} kayıt (tümü)`;
+  $("tarih-indir").disabled = !uygun.length;
+  $("tarih-indir").title = bas ? "Seçilen tarihlerdeki bütün uçuşlar tek ZIP dosyasında"
+    : "Önce bir tarih seçin; bütün kayıtlar için ilk ve son günü seçebilirsiniz";
+  return uygun;
+}
+
+function tarihSuzgeciKur(liste, sec) {
+  const gunler = liste.map((k) => kayitGunu(k.ad)).filter(Boolean).sort();
+  for (const id of ["tarih-bas", "tarih-bit"]) {
+    $(id).min = gunler[0] || "";
+    $(id).max = gunler[gunler.length - 1] || "";
+  }
+  const degisti = () => {
+    const uygun = listeyiDoldur(liste, sec);
+    if (uygun.length && sec.value) raporYukle(sec.value);
+  };
+  $("tarih-bas").addEventListener("change", degisti);
+  $("tarih-bit").addEventListener("change", degisti);
+  $("tarih-temizle").addEventListener("click", () => { $("tarih-bas").value = ""; $("tarih-bit").value = ""; degisti(); });
+  $("tarih-indir").addEventListener("click", () => {
+    const [bas, bit] = tarihAraligi();
+    if (!bas) { $("tarih-bas").focus(); return; }
+    const csv = $("csv-ekle").checked ? "true" : "false";
+    location.href = `/api/indir/kayitlar?bas=${bas}&bit=${bit}&csv=${csv}`;
+  });
+  $("kayit-indir").addEventListener("click", () => {
+    if (sec.value) location.href = `/api/indir/kayit/${encodeURIComponent(sec.value)}`;
+  });
+}
 
 // Açık / koyu tema düğmesi (pilot ekranıyla aynı seçim; tarayıcıda saklanır)
 (() => {

@@ -6,7 +6,7 @@
   <title>Uçuş raporu — İHA Pilot Asistanı</title>
   <!-- Pilot ekranında seçilen tema (açık/koyu) burada da geçerli; sayfa çizilmeden uygulanır -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/rapor.css?v=7">
+  <link rel="stylesheet" href="/statik/rapor.css?v=8">
 </head>
 <body>
 <div class="iskelet">
@@ -53,6 +53,21 @@
       <svg class="ay" viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
     </button>
   </header>
+
+  <!-- Kayıtları tarihe göre süz ve indir (yalnız bu bilgisayardaki kayıt klasörü) -->
+  <section class="indirme cam" aria-label="Kayıtları indir">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 20h16"/></svg>
+    <label>Tarih <input type="date" id="tarih-bas" aria-label="Başlangıç tarihi"></label>
+    <span aria-hidden="true">–</span>
+    <label><input type="date" id="tarih-bit" aria-label="Bitiş tarihi"></label>
+    <button type="button" id="tarih-temizle" title="Tarih süzgecini kaldır, bütün kayıtları göster">Tümü</button>
+    <small id="tarih-sayi" class="tarih-sayi"></small>
+    <span class="indirme-sag">
+      <label class="csv-sec" title="Her uçuşun olaylar ve telemetri tablolarını da ZIP'e ekle (Excel'de açılır)"><input type="checkbox" id="csv-ekle" checked> CSV de ekle</label>
+      <button type="button" id="tarih-indir">Bu tarihleri indir (ZIP)</button>
+      <button type="button" id="kayit-indir" title="Şu an açık olan uçuşun ham kaydı (.jsonl)">Bu kaydı indir</button>
+    </span>
+  </section>
 
   <main id="icerik">
     <p id="bos" class="bos" hidden>Henüz uçuş kaydı yok. Pilot ekranını açıp bir uçuş yapın; kayıt kendiliğinden oluşur.</p>
@@ -104,6 +119,6 @@
 </div>
 
   <div id="ipucu-kutusu" class="ipucu-kutusu" role="tooltip" hidden></div>
-  <script src="/statik/rapor.js?v=7"></script>
+  <script src="/statik/rapor.js?v=9"></script>
 </body>
 </html>

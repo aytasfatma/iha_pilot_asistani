@@ -132,3 +132,66 @@ def test_senaryo_metninde_gereksiz_ondalik_yok():
     assert _senaryo_metni({"olay": "pil", "yuzde": 37.5}) == "Pil %37.5 yapıldı"
     assert _senaryo_metni({"olay": "hava", "ruzgar_kt": 10.0, "gorus_m": 800, "yagis_mm_saat": 2.5}) == (
         "Hava: rüzgâr 10 kt, görüş 800 m, yağış 2.5 mm/sa")
+
+
+# ----------------------------------------------------------------- Raporlar sayfasından indirme
+
+def test_tarihe_gore_kayit_secimi(tmp_path):
+    from datetime import date
+
+    from iha_asistani.kayit.indirme import kayit_tarihi, tarihe_gore_kayitlar
+
+    for ad in ("20261129_235900", "20261130_100000", "20261201_080000", "20261201_080000_2"):
+        ornek_kayit(tmp_path, ad)
+    (tmp_path / "notlar.jsonl").write_text("{}\n", encoding="utf-8")       # tarihsiz ad: alınmaz
+    assert kayit_tarihi("20261130_100000.jsonl") == date(2026, 11, 30)
+    assert kayit_tarihi("notlar.jsonl") is None and kayit_tarihi("20261340_000000.jsonl") is None
+    adlar = lambda b, s: [d.name for d in tarihe_gore_kayitlar(tmp_path, b, s)]  # noqa: E731
+    assert adlar(date(2026, 11, 30), date(2026, 11, 30)) == ["20261130_100000.jsonl"]
+    assert adlar(date(2026, 11, 30), date(2026, 12, 1)) == [
+        "20261130_100000.jsonl", "20261201_080000.jsonl", "20261201_080000_2.jsonl"]
+    assert adlar(date(2026, 12, 1), date(2026, 11, 30)) == adlar(date(2026, 11, 30), date(2026, 12, 1))  # ters sıra
+    assert adlar(date(2026, 12, 5), date(2026, 12, 9)) == []
+
+
+def test_tarih_araligi_zip_ve_csv(rapor_istemcisi):
+    import io
+    import zipfile
+
+    r = rapor_istemcisi.get("/api/indir/kayitlar", params={"bas": "2026-11-30", "bit": "2026-11-30"})
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    assert 'filename="ucuslar_2026-11-30.zip"' in r.headers["content-disposition"]
+    z = zipfile.ZipFile(io.BytesIO(r.content))
+    assert sorted(z.namelist()) == ["20261130_120000.jsonl", "20261130_120000_olaylar.csv",
+                                    "20261130_120000_telemetri.csv", "20261130_130000.jsonl",
+                                    "20261130_130000_olaylar.csv", "20261130_130000_telemetri.csv"]
+    olaylar = z.read("20261130_120000_olaylar.csv").decode("utf-8")
+    assert olaylar.startswith("﻿zaman_s;kaynak;metin;komut;komut_json;sonuc")   # Excel için BOM ve ;
+    assert "Pilot (ses)" in olaylar and "Deney paneli" in olaylar and "G1 G8" in olaylar
+    telemetri = z.read("20261130_120000_telemetri.csv").decode("utf-8").splitlines()
+    assert telemetri[0] == "﻿zaman_s;dogu_m;kuzey_m;irtifa_m;pil_yuzde;mod;havada"
+    assert len(telemetri) == 1 + 4 and telemetri[3] == "2,0;30;40;20;98;GIT;1"
+    # ham kayıt olduğu gibi
+    assert z.read("20261130_120000.jsonl").decode("utf-8").splitlines()[0].startswith('{"tur": "oturum"')
+
+    yalniz = rapor_istemcisi.get("/api/indir/kayitlar", params={"bas": "2026-11-30", "bit": "2026-11-30", "csv": "false"})
+    assert all(a.endswith(".jsonl") for a in zipfile.ZipFile(io.BytesIO(yalniz.content)).namelist())
+
+
+def test_indirmede_gecersiz_istekler(rapor_istemcisi):
+    assert rapor_istemcisi.get("/api/indir/kayitlar", params={"bas": "2026-01-01", "bit": "2026-01-02"}).status_code == 404
+    assert rapor_istemcisi.get("/api/indir/kayitlar", params={"bas": "dun", "bit": "bugun"}).status_code == 422
+    tek = rapor_istemcisi.get("/api/indir/kayit/20261130_120000.jsonl")
+    assert tek.status_code == 200 and 'filename="20261130_120000.jsonl"' in tek.headers["content-disposition"]
+    assert rapor_istemcisi.get("/api/indir/kayit/gizli.jsonl").status_code == 400
+    assert rapor_istemcisi.get("/api/indir/kayit/..%2Fgizli.jsonl").status_code in (400, 404)
+    assert rapor_istemcisi.get("/api/indir/kayit/20991231_000000.jsonl").status_code == 404
+
+
+def test_komut_yazisi_okunur():
+    from iha_asistani.kayit.indirme import komut_yazisi
+
+    assert komut_yazisi({"eylem": "kalk", "irtifa_m": 40}) == "Kalkış (40 m)"
+    assert komut_yazisi({"eylem": "git", "hedef": {"x": 170, "y": 20}, "nokta_adi": None, "irtifa_m": None}) == "Git → (170, 20) m"
+    assert komut_yazisi({"eylem": "git", "hedef": None, "nokta_adi": "park", "irtifa_m": 30.0}) == "Git → park, 30 m"
+    assert komut_yazisi({"eylem": "eve_don"}) == "Eve dön" and komut_yazisi(None) == ""

@@ -17,6 +17,7 @@ import collections
 import contextlib
 import math
 import dataclasses
+import datetime
 import platform
 import re
 import threading
@@ -25,7 +26,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, ValidationError
 
@@ -39,6 +40,7 @@ from iha_asistani.anlama.komut_anlayici import MODEL_SECENEKLERI, TALIMAT_SURUMU
 from iha_asistani.izleyici import SurekliIzleyici, Uyari
 from iha_asistani.izleyici.guvenlik_ozeti import guvenlik_ozeti
 from iha_asistani.kayit import UcusKaydi, git_surumu, kayit_oku
+from iha_asistani.kayit.indirme import tarihe_gore_kayitlar, zip_olustur
 from iha_asistani.kayit.rapor import kayit_listesi, rapor_olustur
 from iha_asistani.kayit.ucus_kaydi import VARSAYILAN_KLASOR
 from iha_asistani.komutlar import Nokta, komutu_coz
@@ -751,6 +753,30 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
         rapor["ad"] = ad
         rapor["oturum"]["suren_oturum"] = bool(sunucu.kaydedici and sunucu.kaydedici.dosya == dosya)
         return rapor
+
+    # ----- Raporlar sayfasından indirme (yalnız bu bilgisayardaki kayıt klasörü; dışarı bir şey gitmez)
+    @app.get("/api/indir/kayit/{ad}")
+    def kayit_indir(ad: str) -> FileResponse:
+        """Tek uçuşun ham kaydı (.jsonl)."""
+        if not re.fullmatch(r"[0-9_]+\.jsonl", ad):
+            raise HTTPException(400, "Geçersiz kayıt adı.")
+        dosya = kayit_klasoru() / ad
+        if not dosya.is_file():
+            raise HTTPException(404, "Kayıt bulunamadı.")
+        return FileResponse(dosya, media_type="application/x-ndjson", filename=ad)
+
+    @app.get("/api/indir/kayitlar")
+    def kayitlar_indir(bas: datetime.date, bit: datetime.date, csv: bool = True) -> Response:
+        """İki tarih arasındaki (ikisi dahil) bütün uçuşlar tek ZIP'te; csv=true ise her uçuşun
+        olaylar ve telemetri CSV'leri de eklenir."""
+        klasor = kayit_klasoru()
+        dosyalar = tarihe_gore_kayitlar(klasor, bas, bit) if klasor.exists() else []
+        if not dosyalar:
+            raise HTTPException(404, "Bu tarihlerde uçuş kaydı yok.")
+        bas, bit = min(bas, bit), max(bas, bit)
+        ad = f"ucuslar_{bas.isoformat()}" + ("" if bas == bit else f"_{bit.isoformat()}") + ".zip"
+        return Response(zip_olustur(dosyalar, csv_ekle=csv), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{ad}"'})
 
     @app.get("/api/harita")
     def harita() -> dict[str, Any]:
