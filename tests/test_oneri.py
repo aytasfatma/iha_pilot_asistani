@@ -274,3 +274,9 @@ def test_oneri_yokken_yalin_evet_modele_gider():
 
     y = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(), KomutAnlayici(Sahte()))
     assert y.metin_isle("tamam").tur == YanitTuru.SORU and Sahte.cagrildi
+
+
+def test_o_ile_baslayan_yer_adi_oneri_onayi_sayilmaz():
+    # "o" zamiri kökten eşleşince "otoparka uç" bekleyen öneriyi onaylıyordu (kod incelemesi, 9 Aralık)
+    assert onay_cevabi("otoparka uç") is None and onay_cevabi("oraya git") is None
+    assert onay_cevabi("o zaman öyle yap") is True and onay_cevabi("bunu yap") is True

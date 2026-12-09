@@ -73,7 +73,8 @@ def test_varsayilan_yoksa_yukseksiz_kalkis_modele_kalir():
 
 
 def test_iki_yere_uyan_kelime_modele_kalir():
-    assert hizli_komut("parka git", HAVADA, ["park", "parke"], 30) is None
+    assert hizli_komut("parkura git", HAVADA, ["park", "parkur"], 30) is None   # iki yere de uyar
+    assert hizli_komut("parka git", HAVADA, ["park", "parke"], 30) == Git(nokta_adi="park")
 
 
 class ModelCagrilmamali:
@@ -111,3 +112,18 @@ def test_hizli_yol_kapatilabilir():
 
     s = KomutAnlayici(Sahte(), nokta_adlari=YERLER, hizli_yol=False).anla("yurda git", HAVADA)
     assert Sahte.cagrildi and not s.hizli_yol
+
+
+# ------------------------------------------- kod incelemesi (9 Aralık) ile bulunan gevşek eşleşmeler
+
+@pytest.mark.parametrize("metin, arac", [
+    ("paraşüte git", HAVADA),       # "par" gövdesi park sanıyordu
+    ("kaldırıma", YERDE), ("uçurtma", YERDE), ("kalkan", YERDE),   # kalkış fiili değil
+])
+def test_benzer_kelimeler_komut_sayilmaz(metin, arac):
+    assert hk(metin, arac) is None
+
+
+@pytest.mark.parametrize("metin", ["kavşağa git", "kavşaka git", "yurda git", "yurta git"])
+def test_unsuz_yumusamasi_taninir(metin):
+    assert hk(metin) is not None

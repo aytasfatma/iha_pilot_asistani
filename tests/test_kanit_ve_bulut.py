@@ -405,3 +405,18 @@ def test_servis_hata_ayrintisinda_hesap_kimligi_gosterilmez():
     hata = urllib.error.HTTPError("u", 429, "x", {}, io.BytesIO(govde.encode()))
     metin = _hata_ayrintisi(hata)
     assert "org_" not in metin and "organization" not in metin and "Rate limit reached" in metin
+
+
+@pytest.mark.parametrize("cumle", ["şarjın ne durumda", "şarj kaç", "şarj kaldı mı", "şarjı yüzde kaç"])
+def test_sarj_sorusu_kural_ile_reddedilmez(cumle):
+    from iha_asistani.anlama.komut_anlayici import sarj_istegi
+    assert sarj_istegi(cumle) is None             # pil sorusu: modele gider (durum)
+
+
+@pytest.mark.parametrize("cumle, inmeden", [
+    ("sadece eve dönsün iniş yapmasın", True), ("eve git ama inme", True), ("üsse uç, konma", True),
+    ("eve git havada kalsın", True), ("eve git ve inmeli", False), ("eve git inmesi gerek", False),
+])
+def test_inmeme_sozu_kelime_olarak_aranir(cumle, inmeden):
+    s = anla(cumle, {"eylem": "git", "hedef_x": 0, "hedef_y": 0})
+    assert (s.komut == Git(hedef=Nokta(x=0, y=0))) is inmeden

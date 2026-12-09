@@ -54,8 +54,11 @@ _HAYIR = {"hayir", "istemiyorum", "hayir istemiyorum", "gerek yok", "olmaz", "is
 # Gerçek kullanımda (4 Aralık) pilot öneriyi "yapar mısın", "önerdiğin", "önerdiğin rotaya gider misin"
 # diye de onayladı. Bu cümleler yalnız şu kelimelerden oluşuyorsa onaydır:
 _ONAY_KOKLERI = ("evet", "tamam", "olur", "peki", "uygula", "yap", "onayla", "kabul")
-_ONERI_ATFI = ("oner", "dedigin", "soyledigin", "guvenli", "rota", "oyle", "bunu", "onu", "o", "bu", "sen")
-_HAREKET = ("git", "gid", "uc")
+# Uzun kökler başından eşleşir ("önerdiğin", "rotayı"); kısa zamirler yalnız TAM kelime olarak:
+# "o" kökü "otoparka uç"u da yakalıyordu (kod incelemesi, 9 Aralık) ve bekleyen öneriyi onaylatıyordu.
+_ONERI_ATFI = ("oner", "dedigin", "soyledigin", "guvenli", "rota")
+_ONERI_ZAMIRI = {"o", "bu", "sen", "onu", "bunu", "oyle", "boyle", "onun", "bunun"}
+_HAREKET = {"git", "gider", "gidelim", "gidin", "gitsin", "gidebilir", "gidersin", "uc", "ucar", "ucsun", "ucalim"}
 _DOLGU = {"mi", "misin", "misiniz", "musun", "musunuz", "bakalim", "lutfen", "hadi", "haydi", "et", "ediyorum",
           "edelim", "zaman", "simdi", "hemen", "ya", "abi", "ama", "olarak", "gibi"}
 # Olumsuz söz varsa onay değildir ("uygulama", "önerdiğin rotaya gitme").
@@ -101,9 +104,9 @@ def onay_cevabi(metin: str) -> bool | None:
             continue
         if k.startswith(_ONAY_KOKLERI):
             onay = True
-        elif k.startswith(_ONERI_ATFI):
+        elif k.startswith(_ONERI_ATFI) or k in _ONERI_ZAMIRI:
             atif = True
-        elif k.startswith(_HAREKET) and len(k) <= 9:      # git, gider, gidelim, uç, uçar...
+        elif k in _HAREKET:                                # git, gider, gidelim, uç, uçar...
             hareket = True
         else:
             return None                                    # tanınmayan kelime: başka bir komut olabilir

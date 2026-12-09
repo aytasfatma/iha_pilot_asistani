@@ -247,7 +247,7 @@ def cumledeki_sayilar(cumle: str) -> set[float]:
     İşarete duyarlıdır: '141, -33' ya da '44 virgül eksi 33' -> {141, -33} (33 DEĞİL). Böylece model
     eksi bir koordinatı artı yazarsa kanıt denetimi bunu yakalar (9 Aralık: "141 - 33" -> (141, +33)).
     """
-    sade = _sade(_EKSI_ISARETI.sub(r" eksi ", cumle))
+    sade = _sade(_EKSI_ISARETI.sub(r"\1 eksi ", cumle))
     sayilar: set[float] = set()
     for m in re.finditer(r"\d+(?:[.,]\d+)*", sade):
         isaret = -1.0 if sade[: m.start()].endswith("eksi ") else 1.0
@@ -286,8 +286,10 @@ def cumledeki_sayilar(cumle: str) -> set[float]:
     return sayilar
 
 
-_INMEME_SOZLERI = ("inme", "inis yapma", "inis olmasin", "konma", "havada kal", "havada bekle",
-                   "ustunde kal", "ustunde bekle")
+# Olumsuz iniş: "inme", "inmesin", "inmeden", "iniş yapmasın", "konma"... "inmeli" (inmeli = insin) DEĞİL:
+# düz alt dize araması "eve git ve inmeli"yi de "inmeden" sayıyordu (kod incelemesi, 9 Aralık).
+_INMEME = re.compile(r"\b(inme(sin|yin|den|yelim)?|inmemeli|inis (yapma\w*|olmasin)|konma(sin|dan)?|"
+                     r"havada (kal|bekle)\w*|ustunde (kal|bekle)\w*)\b")
 _EV_SOZLERI = frozenset(("ev", "eve", "evin", "evine", "evimize", "eve", "uss", "usse", "ussu", "ussun"))
 
 
@@ -306,7 +308,7 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
     # sıfır uydurma değildir. Yalnız "eve geç" denmişse asıl anlam eve_don'dur (iner): sorulur.
     eve = (komut.eylem == "git" and getattr(komut, "hedef", None) is not None
            and komut.hedef.x == 0 and komut.hedef.y == 0 and veri.get("mesafe_m") is None
-           and any(k in _EV_SOZLERI for k in kelimeler) and any(s in cumle for s in _INMEME_SOZLERI))
+           and any(k in _EV_SOZLERI for k in kelimeler) and _INMEME.search(cumle) is not None)
     for sayi in _komuttaki_sayilar(veri, komut):
         if sayi in soylenen or (eve and sayi == 0):
             continue
@@ -342,6 +344,9 @@ SARJ_YOK = 'Bu sistemde şarj komutu yok. Eve dönüp inmemi isterseniz "eve dö
 _SARJ_DISI_EYLEM = ("eve", "inis", "git", "gid", "don", "kalk", "kaldir", "yuksel", "alcal", "dur", "iptal")
 
 
+_SARJ_SORU_SOZLERI = {"ne", "kac", "nedir", "nasil", "mi", "var", "yok", "ne kadar", "kadar"}
+
+
 def sarj_istegi(metin: str) -> Komut | None:
     """Cümle yalnız şarj istiyorsa ("şarj et", "drone'u şarj eder misin") kural ile Reddet döner.
 
@@ -352,6 +357,10 @@ def sarj_istegi(metin: str) -> Komut | None:
     if not any("sarj" in k for k in kelimeler):
         return None
     if any(k == "in" or k.startswith(_SARJ_DISI_EYLEM) for k in kelimeler):
+        return None
+    # "şarjın ne durumda", "şarj kaç", "şarj kaldı mı" bir pil SORUSUDUR (durum): modele gider
+    # (kod incelemesi, 9 Aralık: soru da "şarj komutu yok" diye cevaplanıyordu).
+    if any(k in _SARJ_SORU_SOZLERI or k.startswith(("durum", "yuzde", "kaldi", "kalmis")) for k in kelimeler):
         return None
     return Reddet(gerekce=SARJ_YOK)
 

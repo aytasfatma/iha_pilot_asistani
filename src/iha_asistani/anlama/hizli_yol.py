@@ -57,11 +57,11 @@ def _sonu_temizle(kelimeler: list[str]) -> list[str]:
 def _kalkis_fiili(k: str) -> bool:
     """kalk / kalkar / kaldır / kaldırır / havalan / uçur ve "kalkış (sağla / yap)". Olumsuzu ("kalkma",
     "kaldırmasın", "uçurma") DEĞİL: yoksa "kalkma" yazınca drone kalkardı."""
-    if re.match(r"(kalk|kaldir|havalan|ucur)(ma|me|may|mas|mam)", k):
-        return False
-    if k == "kalkis":
-        return True
-    return k.startswith(("kalk", "havalan", "kaldir", "ucur")) and not k.startswith("kalkis")
+    # Yalnız bilinen fiil biçimleri tam eşleşir: "kaldırıma", "kalkan", "uçurtma" gibi başka kelimeler
+    # kalkış sayılmasın (kod incelemesi, 9 Aralık). Olumsuz biçimler bu listede zaten yok.
+    return re.fullmatch(r"kalk(ar|alim|sin|in|abilir|abilirsin)?|kalkis|"
+                        r"kaldir(ir|alim|sin|in|abilir|abilirsin)?|"
+                        r"havalan(ir|alim|sin|in|abilir|abilirsin)?|ucur(ur|alim|sun|un|abilir|abilirsin)?", k) is not None
 
 
 def _kalkis(kelimeler: list[str], arac: AracDurumu, varsayilan_m: float | None) -> Komut | None:
@@ -99,8 +99,11 @@ def _yer_bul(kelime: str, nokta_adlari: list[str]) -> str | None:
         kok = _sade(ad).replace(" ", "")
         if not kok:
             continue
-        govde = kok[:-1] if len(kok) > 3 else kok           # yumuşama: yurt -> yurd-, kavşak -> kavşağ-
-        if kelime.startswith(govde) and len(kelime) - len(kok) <= 4:
+        # Kelime ya tam adla ya da ünsüz yumuşamış adla başlamalı (yurt -> yurda, kavşak -> kavşağa),
+        # ardından en çok 4 harf ek gelir. Gövdenin kısaltılması ("par") "paraşüte"yi de park sanıyordu.
+        yumusak = {"t": "d", "k": "g", "p": "b", "c": "c"}
+        govdeler = {kok} | ({kok[:-1] + yumusak[kok[-1]]} if kok[-1] in yumusak else set())
+        if any(kelime.startswith(g) and len(kelime) - len(g) <= 4 for g in govdeler):
             adaylar.append(ad)
     return adaylar[0] if len(adaylar) == 1 else None
 
