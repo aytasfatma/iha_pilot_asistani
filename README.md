@@ -94,6 +94,17 @@ yazılır. Ekranda:
   kartları; ortada harita; sağda uçuş parametreleri, kontroller ve asistanla sohbet; altta sistem durumu
   şeridi (sunucu ve araç bağlantısı, son uyarı, sistemin kullandığı hava, oturum süresi). Ekranda yalnız
   sistemin gerçekten ürettiği bilgiler gösterilir.
+- **Üst kartlar:** İrtifa; hız (ibre 0–10 m/s, seyir 5 m/s = tam yukarı); **eve dönüşe kalan** süre (son
+  90 sn'deki gerçek pil tüketimiyle eve dönüş sınırına kaç dakika kaldığı; altında pilin bitmesine kalan
+  süre; sınıra gelince "Eve dön!"); pil simgesi doluluğa göre dolar (%40 altı sarı, %25 altı kırmızı);
+  eve dönüş süresi ve pili; güvenlik katmanının son kararı.
+- **Pusula:** Harita hep kuzeye bakar; ibre aracın gidiş yönünü gösterir (konum değişiminden hesaplanır,
+  ör. "KD 57°").
+- **Konum ara:** Bilinen yerin adının bir parçası yazılıp Enter'a basılır ("fak" → fakülte); harita oraya
+  gider, nokta seçilir.
+- **Uyarı zili:** Sürekli izleyicinin bu oturumdaki uyarıları (S1–S5) ve kendi başına yaptıkları.
+- **Açık / koyu tema:** Sağ üstteki güneş / ay düğmesi; seçim hatırlanır. Adresle de seçilebilir:
+  `http://127.0.0.1:8000/?tema=acik` ya da `?tema=koyu` (tez ekran görüntüleri için).
 
 ### Ev konumu
 
@@ -150,12 +161,36 @@ $env:IHA_BULUT_SERVIS = "openai"; $env:IHA_BULUT_MODEL = "MODEL_ADI"; $env:IHA_B
 
 Not: Bu modda komut cümleleri seçilen servise gönderilir (tezde gizlilik sınırlılığı).
 
+Ayarlar her seferinde yazılmak istenmezse Windows'ta **kullanıcı ortam değişkeni** olarak da
+kaydedilebilir (aynı adlarla); program bunları kendisi okur. Groq'un ücretsiz katmanında **günlük
+kullanım sınırı** vardır: sınır dolunca sistem yine kendiliğinden yerel modele geçer ve ekranda
+"Yerel modele geçildi" yazar. Servisin hata mesajındaki hesap kimliği ekrana ve kayda yazılmaz.
+
+## Kural yolları (dil modeli çağrılmadan)
+
+Bir cümle modele gitmeden önce şu sırayla dört kuraldan geçer (tez Şekil 2:
+`docs/tez/sekil2_komut_akisi.png`). Hangi yoldan gelirse gelsin her komut güvenlik katmanından geçer.
+
+1. **Öneriye cevap:** Güvenlik bir komutu reddedip öneri yaptıysa "evet", "uygula", "yapar mısın",
+   "önerdiğin rotaya gider misin" onay; "hayır", "uygulama", "önerdiğin rotaya gitme" ret. Öneri
+   yokken bu cümlelere "Şu an onay bekleyen bir öneri yok" denir.
+2. **Acil komut:** "dur", "in", "eve dön", "iptal" (dolgu sözlerle birlikte) beklemeden uygulanır.
+3. **Şarj:** Sistemde şarj eylemi yoktur; "şarj et" denince bu söylenir ("şarjın ne durumda" ise pil
+   sorusudur, modele gider).
+4. **Hızlı yol** (`src/iha_asistani/anlama/hizli_yol.py`): Cümlenin tamamı basit bir kalıba uyuyorsa
+   ("parka git", "50 metreye kalk", "100,200 komutuna git", "doğu 150 kuzey 100 noktasına git",
+   "40 metreye çık", "neredesin", "devam et") komut kuralla, ~30 ms'de üretilir. Fazla söz, yazıyla
+   sayı, olumsuz fiil ("kalkma") ya da belirsizlik ("141 - 33") varsa cümle modele gider.
+
 ## Uydurma yakalayıcı (kanıt denetimi)
 
 Küçük modeller eksik cümlelerde değer uydurabiliyor (ör. "tamam" → "30 metreye kalk").
 Bu yüzden drone'a gidecek komuttaki her sayı, yer ve yön pilotun cümlesinde gerçekten
 geçiyor mu, kod denetler (sayılar rakamla ya da yazıyla olabilir). Geçmiyorsa komut
 uygulanmaz, pilota sorulur ("Kaç metreye kalkayım?"). Kayıtta `kanit_notu` alanında görünür.
+Sayılar **işaretiyle** denetlenir: "141, -33" ya da "44 virgül eksi 33" cümlesinde geçen -33'tür;
+model +33 yazarsa yakalanır. Araç yerdeyken yükseklik söylenmeyen kalkışta ("kalk", "kaldır",
+"uçur") ekrandaki varsayılan yükseklik (30 m) kullanılır.
 
 ## Uçuş kaydı (deneyler için)
 
@@ -179,7 +214,7 @@ Her satır yazıldığı anda diske gider; program çökse bile o ana kadarki ka
 
 ## Uçuş raporu
 
-Pilot ekranının üst satırındaki **Uçuş raporları** bağlantısı (ya da
+Pilot ekranının sol menüsündeki **Raporlar** (ya da
 http://127.0.0.1:8000/rapor) kayıtlı uçuşları gösterir. Bir kayıt seçince:
 
 - **Oturum bilgisi:** model ve servis, talimat sürümü, uydurma yakalayıcı, araç, kod sürümü
@@ -188,7 +223,24 @@ http://127.0.0.1:8000/rapor) kayıtlı uçuşları gösterir. Bir kayıt seçinc
 - **Rota haritası:** yasak bölgeler, deneyde açılan NOTAM'lar ve uyarıların olduğu yerler
 - **İrtifa ve pil grafikleri:** uyarı anları kesikli çizgiyle; fareyle değer görünür
 - **Olay tablosu:** her komut, uyarı ve deney paneli olayı; kural sayımları; telemetri tablosu
-- **CSV indir** (Excel'de Türkçe karakterlerle açılır) ve **Yazdır / PDF** (açık renkli çıktı)
+- **CSV indir** (Excel'de Türkçe karakterlerle açılır, ondalıklar virgüllü) ve **Yazdır / PDF**
+  (beyaz zeminli çıktı)
+
+Rapor sayfası pilot ekranıyla aynı görünümdedir (sol menü, açık / koyu tema). Üstteki çubukta:
+
+- **Tarih süzgeci:** İki tarih arası seçilince kayıt listesi o günlere iner.
+- **Bu tarihleri PDF yap:** Seçilen günlerin uçuşları (uçuşsuz oturumlar atlanır) kapak sayfasıyla tek
+  sayfada dizilir, her uçuş yeni sayfadan başlar; yazdırma penceresinde "PDF olarak kaydet" seçilir.
+- **Ham veri (ZIP):** Yedek için seçilen günlerin kayıt dosyaları (`.jsonl`); "CSV" işaretliyse her uçuşun
+  olaylar ve telemetri tabloları da eklenir.
+
+## D1: komut anlama ölçümü
+
+- Geliştirme ve gerçek kullanım setleri: `.venv\Scripts\python araclar\anlama_olc.py qwen|bulut
+  [--set deneyler\kullanim_seti.json] [--hizli-yolsuz] [--kanitsiz]`.
+- D1 test cümleleri arkadaşlarca `deneyler/d1_cumleler.csv`'ye yazılır (`deneyler/d1_yazim_rehberi.md`).
+  Sonra `araclar\d1_hazirla.py` (cümleleri kurallarla ölçüm setine çevirir, kontrol tablosu yazar) ve
+  `araclar\d1_olc.py` (iki model × "yalnız model" / "sistem"; sonuç `deneyler/d1_sonuclar.md`).
 
 ## Gerçek Ollama ile deneme
 
