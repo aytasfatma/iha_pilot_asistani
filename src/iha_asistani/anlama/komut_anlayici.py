@@ -508,6 +508,11 @@ class KomutAnlayici:
                 veri = {**veri, "irtifa_m": varsayilan_kalkis_m}   # model yüksekliği boş bıraktı
                 return AnlamaSonucu(duz_ciktiyi_komuta_cevir(veri, arac), "Anlaşıldı.", self.model, sure, ham,
                                     varsayilan_kullanildi=True)
+            if (isinstance(veri, dict) and veri.get("eylem") == "kalk" and veri.get("irtifa_m") is None
+                    and not arac.havada):
+                # Yükseklik yok ve kullanılacak varsayılan da yok: "anlaşılamadı" değil, yükseklik sorulur.
+                return AnlamaSonucu(Netlestir(soru=_SORULAR["kalk"]), "Yükseklik söylenmedi; pilota soruluyor.",
+                                    self.model, sure, ham)
             komut = duz_ciktiyi_komuta_cevir(veri, arac)
         except (json.JSONDecodeError, TypeError, CeviriHatasi):
             return AnlamaSonucu(None, ANLASILAMADI, self.model, sure, ham)

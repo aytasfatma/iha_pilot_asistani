@@ -389,3 +389,19 @@ def test_yalniz_sarj_istegi_kuralla_reddedilir(cumle):
 def test_sarjla_birlikte_baska_eylem_varsa_modele_gider():
     s = anla("eve iniş sağına ve dronu şarja tak", {"eylem": "eve_don"})
     assert s.komut.eylem == "eve_don"
+
+
+def test_yukseklik_ve_varsayilan_yoksa_kalk_sorulur():
+    s = KomutAnlayici(SahteIstemci({"eylem": "kalk"})).anla("ayağa kaldır", AracDurumu())
+    assert s.komut == Netlestir(soru="Kaç metreye kalkayım?")
+
+
+def test_servis_hata_ayrintisinda_hesap_kimligi_gosterilmez():
+    import io
+    import urllib.error
+    from iha_asistani.anlama.bulut_istemcisi import _hata_ayrintisi
+    govde = json.dumps({"error": {"message": "Rate limit reached for model `openai/gpt-oss-120b` in organization "
+                                             "`org_01abcDEF` service tier `on_demand` on tokens per day (TPD)"}})
+    hata = urllib.error.HTTPError("u", 429, "x", {}, io.BytesIO(govde.encode()))
+    metin = _hata_ayrintisi(hata)
+    assert "org_" not in metin and "organization" not in metin and "Rate limit reached" in metin

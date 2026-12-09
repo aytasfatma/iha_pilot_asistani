@@ -14,6 +14,7 @@ Not: Komut metni internete, seçilen servise gönderilir (tezde gizlilik sınır
 from __future__ import annotations
 
 import json
+import re
 import os
 import sys
 import urllib.error
@@ -158,5 +159,9 @@ def _hata_ayrintisi(hata: urllib.error.HTTPError) -> str:
         mesaj = veri.get("error", {}).get("message") if isinstance(veri.get("error"), dict) else veri.get("error")
     except (json.JSONDecodeError, AttributeError):
         mesaj = govde
-    mesaj = " ".join(str(mesaj or "").split())[:160]
+    mesaj = " ".join(str(mesaj or "").split())
+    # Servis hesap kimliğini ("organization `org_...`") de yazıyor: pilot ekranında ve kayıtta görünmesin.
+    mesaj = re.sub(r"\s*in organization\s+`?[^`\s]+`?", "", mesaj)
+    mesaj = re.sub(r"\borg_[A-Za-z0-9]+", "(hesap)", mesaj)
+    mesaj = mesaj[:160]
     return f" ({mesaj})" if mesaj else ""
