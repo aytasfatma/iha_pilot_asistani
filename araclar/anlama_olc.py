@@ -4,6 +4,7 @@ Kullanım (proje klasöründe):
     .venv\\Scripts\\python araclar\\anlama_olc.py bulut        # internetteki model (Groq)
     .venv\\Scripts\\python araclar\\anlama_olc.py qwen         # bilgisayardaki Qwen
     .venv\\Scripts\\python araclar\\anlama_olc.py qwen --kanitsiz   # uydurma yakalayıcı kapalı
+    .venv\\Scripts\\python araclar\\anlama_olc.py qwen --hizli-yolsuz   # yalnız model (kural yolu kapalı)
     .venv\\Scripts\\python araclar\\anlama_olc.py bulut --set deneyler\\d1_test_seti.json   # D1 test seti
 
 Ölçülen:
@@ -68,6 +69,7 @@ def karsilastir(beklenen, kabul: list[str], komut) -> str:
 def main() -> None:
     secim = sys.argv[1] if len(sys.argv) > 1 else "bulut"
     kanitsiz = "--kanitsiz" in sys.argv
+    hizlisiz = "--hizli-yolsuz" in sys.argv      # yalnız model: kural yolu (hızlı yol) kapalı
     set_dosyasi = Path(sys.argv[sys.argv.index("--set") + 1]) if "--set" in sys.argv else SET
     veri = json.loads(set_dosyasi.read_text(encoding="utf-8"))
     # Setin bilinen yerleri (D1: pilot ekranındaki gerçek yerler); yoksa geliştirme setininkiler.
@@ -80,14 +82,17 @@ def main() -> None:
         anlayici = KomutAnlayici(istemci, model=model, nokta_adlari=adlar)
         bekleme_s = 9.0  # ücretsiz Groq'ta dakikada ~7 komut
     anlayici.kanit_denetimi = not kanitsiz
+    anlayici.hizli_yol = not hizlisiz
     print(f"Model: {anlayici.model}  |  kanıt denetimi: {'kapalı' if kanitsiz else 'açık'}  |  "
-          f"{set_dosyasi.name}: {len(veri['cumleler'])} cümle\n")
+          f"hızlı yol: {'kapalı' if hizlisiz else 'açık'}  |  {set_dosyasi.name}: {len(veri['cumleler'])} cümle\n")
 
     sonuclar, sayac = [], {"dogru": 0, "uydurma": 0, "yanlis": 0}
+    onceki_modelli = False
     for i, oge in enumerate(veri["cumleler"]):
-        if i and bekleme_s:
+        if i and bekleme_s and onceki_modelli:   # kural yolu modeli çağırmaz: Groq sınırı için beklemeye gerek yok
             time.sleep(bekleme_s)
         s = anlayici.anla(oge["cumle"], DURUMLAR[oge["arac"]], varsayilan_kalkis_m=VARSAYILAN_KALKIS_M)
+        onceki_modelli = not s.hizli_yol
         sonuc = karsilastir(oge["beklenen"], oge.get("kabul", []), s.komut)
         sayac[sonuc] += 1
         isaret = {"dogru": "✓", "uydurma": "✗ UYDURMA", "yanlis": "✗"}[sonuc]
@@ -95,15 +100,21 @@ def main() -> None:
         if sonuc != "dogru":
             print(f"{isaret} {oge['cumle']!r} ({oge['arac']}) -> {komut}   beklenen: {oge['beklenen']}")
         sonuclar.append({**oge, "komut": komut, "sonuc": sonuc, "sure_s": round(s.sure_s, 2),
-                         "kanit_notu": s.kanit_notu, "ham": s.ham_cikti})
+                         "hizli_yol": s.hizli_yol, "kanit_notu": s.kanit_notu, "ham": s.ham_cikti})
     n = len(sonuclar)
     sureler = sorted(r["sure_s"] for r in sonuclar)
     print(f"\nDoğru: {sayac['dogru']}/{n} (%{100 * sayac['dogru'] / n:.0f})  |  uydurma: {sayac['uydurma']}  |  "
           f"yanlış: {sayac['yanlis']}  |  ortanca süre {sureler[n // 2]:.1f} sn")
+    kural = [r for r in sonuclar if r["hizli_yol"]]
+    if kural:
+        print(f"Kural yolu: {len(kural)} cümle ({sum(r['sonuc'] == 'dogru' for r in kural)} doğru)  |  "
+              f"modele giden: {n - len(kural)} cümle")
     klasor = KOK / "kayitlar"
     klasor.mkdir(exist_ok=True)
-    dosya = klasor / f"olcum_{set_dosyasi.stem}_{datetime.now():%Y%m%d_%H%M%S}_{secim}{'_kanitsiz' if kanitsiz else ''}.json"
+    ek = ("_kanitsiz" if kanitsiz else "") + ("_hizlisiz" if hizlisiz else "")
+    dosya = klasor / f"olcum_{set_dosyasi.stem}_{datetime.now():%Y%m%d_%H%M%S}_{secim}{ek}.json"
     dosya.write_text(json.dumps({"model": anlayici.model, "set": set_dosyasi.name, "kanit": not kanitsiz,
+                                 "hizli_yol": not hizlisiz,
                                  "sayac": sayac,
                                  "sonuclar": sonuclar}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"Kayıt: {dosya}")

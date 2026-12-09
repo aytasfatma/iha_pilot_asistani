@@ -1,99 +1,113 @@
-"""Acil komutlar için hızlı yol: "dur", "in", "eve dön", "iptal" modele sorulmadan uygulanır."""
+"""Hızlı yol: kalıbı tam tutan basit komutlar modelsiz çözülür; şüpheli her cümle modele kalır."""
 
 import pytest
-from fastapi.testclient import TestClient
 
 from iha_asistani.anlama import KomutAnlayici
-from iha_asistani.anlama.komut_anlayici import acil_komut
-from iha_asistani.arac import AracDurumu, BasitSimulator, Mod
-from iha_asistani.guvenlik import GuvenlikKatmani
-from iha_asistani.kayit.rapor import rapor_olustur
-from iha_asistani.komutlar import Dur, EveDon, Git, In, Iptal, Kalk, Nokta
-from iha_asistani.web.sunucu import ornek_baglam, uygulama_olustur
-from iha_asistani.yonetici import UcusYoneticisi
-from tests.test_web import sunucu_kur
+from iha_asistani.anlama.hizli_yol import hizli_komut
+from iha_asistani.arac import AracDurumu, Mod
+from iha_asistani.komutlar import Alcal, Devam, Durum, Git, Kalk, Nokta, Yuksel
+
+YERDE = AracDurumu()
+HAVADA = AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30)
+YERLER = ["fakülte", "park", "yurt", "çarşı", "kavşak"]
+
+
+def hk(metin, arac=HAVADA, varsayilan=30):
+    return hizli_komut(metin, arac, YERLER, varsayilan)
+
+
+@pytest.mark.parametrize("metin, arac, beklenen", [
+    # Pilotun gerçek cümleleri (deneyler/kullanim_seti.json)
+    ("10 metre ayaga kalk", YERDE, Kalk(irtifa_m=10)),
+    ("30 metreye kalk", YERDE, Kalk(irtifa_m=30)),
+    ("50 metre ayağa kaldırır mısın", YERDE, Kalk(irtifa_m=50)),
+    ("50 metre kalkış sağla", YERDE, Kalk(irtifa_m=50)),
+    ("ayağa kaldır", YERDE, Kalk(irtifa_m=30)),                    # ekrandaki varsayılan
+    ("drone havaya kaldırır mısın", YERDE, Kalk(irtifa_m=30)),
+    ("kalk", YERDE, Kalk(irtifa_m=30)),
+    ("parka git", HAVADA, Git(nokta_adi="park")),
+    ("yurda git", HAVADA, Git(nokta_adi="yurt")),
+    ("yurta gidiş sağla", HAVADA, Git(nokta_adi="yurt")),
+    ("yurda gidiş sağlansın", HAVADA, Git(nokta_adi="yurt")),
+    ("kavşaka git", HAVADA, Git(nokta_adi="kavşak")),
+    ("fakülteye git", HAVADA, Git(nokta_adi="fakülte")),
+    ("10,10 git", HAVADA, Git(hedef=Nokta(x=10, y=10))),
+    ("100,200 komutuna git", HAVADA, Git(hedef=Nokta(x=100, y=200))),
+    ("doğu 150 kuzey 100 noktasına git", HAVADA, Git(hedef=Nokta(x=150, y=100))),
+    # Diğer kalıplar
+    ("141, -33 noktasına git", HAVADA, Git(hedef=Nokta(x=141, y=-33))),
+    ("batı 50 güney 20 noktasına git", HAVADA, Git(hedef=Nokta(x=-50, y=-20))),
+    ("40 metreye çık", HAVADA, Yuksel(hedef_irtifa_m=40)),
+    ("20 metre daha yüksel", HAVADA, Yuksel(miktar_m=20)),
+    ("10 metre alçal", HAVADA, Alcal(miktar_m=10)),
+    ("40 metreye kalk", HAVADA, Yuksel(hedef_irtifa_m=40)),        # havadayken kalk = o irtifaya çık
+    ("neredesin", HAVADA, Durum()),
+    ("pil durumu nedir", YERDE, Durum()),
+    ("devam et", HAVADA, Devam()),
+])
+def test_kalibi_tutan_cumle_kuralla_cozulur(metin, arac, beklenen):
+    assert hk(metin, arac) == beklenen
+
+
+@pytest.mark.parametrize("metin, arac", [
+    # Olumsuz: asla komut olmamalı
+    ("kalkma", YERDE), ("kaldırma", YERDE), ("drone kalkmasın", YERDE), ("havalanma", YERDE),
+    ("parka gitme", HAVADA), ("gitme", HAVADA),
+    # Belirsiz ya da eksik: soruyu model sorar
+    ("10", YERDE), ("200,200", HAVADA), ("yurt", HAVADA), ("ayağa kalk", HAVADA),
+    ("141 - 33 komutuna git", HAVADA),            # virgülsüz çizgi: eksi mi ayraç mı belli değil
+    ("50 metreye in", HAVADA), ("10 metre in", HAVADA),   # "in" iniş de olabilir
+    ("kırk metreye kalk", YERDE),                 # yazıyla sayı: modele
+    ("kuleye git", HAVADA),                       # bilinmeyen yer
+    ("kuleye 50 metre irtifada git", HAVADA),     # fazladan söz
+    ("sadece eve dönsün iniş yapmasın", HAVADA), ("evet", HAVADA), ("yap git", HAVADA),
+    ("40 metreye çık", YERDE),                    # yerdeyken irtifa değişimi: modele
+])
+def test_suphe_varsa_modele_kalir(metin, arac):
+    assert hk(metin, arac) is None
+
+
+def test_varsayilan_yoksa_yukseksiz_kalkis_modele_kalir():
+    assert hizli_komut("kalk", YERDE, YERLER, None) is None
+    assert hizli_komut("40 metreye kalk", YERDE, YERLER, None) == Kalk(irtifa_m=40)
+
+
+def test_iki_yere_uyan_kelime_modele_kalir():
+    assert hizli_komut("parka git", HAVADA, ["park", "parke"], 30) is None
 
 
 class ModelCagrilmamali:
-    """Hızlı yolda model hiç çağrılmamalı; çağrılırsa test düşer."""
-
-    def __init__(self):
-        self.cagri = 0
-
-    def sohbet(self, *a, **k):
-        self.cagri += 1
-        raise AssertionError("model çağrıldı")
+    def sohbet(self, *a):
+        raise AssertionError("hızlı yolda model çağrılmamalı")
 
 
-HAVADA = AracDurumu(irtifa_m=30, havada=True, mod=Mod.GIT, hedef_irtifa_m=30)
+def test_anlayici_hizli_yolda_modeli_cagirmaz():
+    a = KomutAnlayici(ModelCagrilmamali(), nokta_adlari=YERLER, hizli_yol=True)
+    s = a.anla("yurda git", HAVADA)
+    assert s.komut == Git(nokta_adi="yurt") and s.hizli_yol and s.model == "kural" and s.ham_cikti is None
+    k = a.anla("ayağa kaldır", YERDE, varsayilan_kalkis_m=30)
+    assert k.komut == Kalk(irtifa_m=30) and k.varsayilan_kullanildi
 
 
-@pytest.mark.parametrize("cumle, sinif", [
-    ("dur", Dur), ("Dur!", Dur), ("DUR DUR DUR", Dur), ("hemen dur", Dur), ("dur, dur.", Dur),
-    ("olduğun yerde dur", Dur), ("Durdur", Dur), ("stop", Dur),
-    ("in", In), ("hemen in!", In), ("olduğun yere in", In), ("iniş yap", In),
-    ("eve dön", EveDon), ("Eve dön!", EveDon), ("acil eve dön", EveDon), ("eve geri dön", EveDon),
-    ("iptal", Iptal), ("iptal et", Iptal), ("vazgeç", Iptal), ("görevi iptal et", Iptal),
-])
-def test_acil_sozler_taninir(cumle, sinif):
-    assert isinstance(acil_komut(cumle), sinif)
+def test_soru_cevap_sirasinda_hizli_yol_kullanilmaz():
+    from iha_asistani.anlama.komut_anlayici import AcikSoru
+
+    class Sahte:
+        def sohbet(self, *a):
+            return '{"eylem":"kalk","irtifa_m":40}'
+
+    a = KomutAnlayici(Sahte(), hizli_yol=True)
+    s = a.anla("40 metreye kalk", YERDE, onceki=AcikSoru("kalk", "Kaç metreye kalkayım?"))
+    assert not s.hizli_yol and s.komut == Kalk(irtifa_m=40)
 
 
-@pytest.mark.parametrize("cumle", [
-    "dur sonra parka git", "10 metre in", "20 metreye in", "eve dön ve 50 metreye çık",
-    "durum ne", "durum", "pil ne kadar", "dur bakalım ne oluyor", "parka in", "inişe geç",
-    "evet", "", "   ", "dön", "eve",
-])
-def test_baska_bir_sey_iceren_cumle_modele_gider(cumle):
-    assert acil_komut(cumle) is None
+def test_hizli_yol_kapatilabilir():
+    class Sahte:
+        cagrildi = False
 
+        def sohbet(self, *a):
+            Sahte.cagrildi = True
+            return '{"eylem":"git","nokta_adi":"yurt"}'
 
-def test_hizli_yolda_model_cagrilmaz_ve_cok_hizli():
-    istemci = ModelCagrilmamali()
-    s = KomutAnlayici(istemci).anla("hemen dur!", HAVADA)
-    assert istemci.cagri == 0
-    assert isinstance(s.komut, Dur) and s.hizli_yol and s.model == "hızlı yol"
-    assert s.sure_s < 0.05
-
-
-def test_hizli_yol_internet_yokken_de_calisir():
-    # Model servisine hiç gidilmediği için bağlantı hatası da olmaz.
-    s = KomutAnlayici(ModelCagrilmamali()).anla("eve dön", HAVADA)
-    assert isinstance(s.komut, EveDon) and not s.baglanti_hatasi and not s.yedege_gecildi
-
-
-def test_hizli_yol_guvenlik_denetimini_atlamaz():
-    y = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(baglam=ornek_baglam()), KomutAnlayici(ModelCagrilmamali()))
-    yanit = y.metin_isle("in")          # araç yerde
-    assert yanit.tur.value == "reddedildi"
-    assert y.olaylar[-1]["hizli_yol"] is True
-
-
-def test_ucarken_dur_hemen_uygulanir_ve_kayda_gecer():
-    y = UcusYoneticisi(BasitSimulator(), GuvenlikKatmani(baglam=ornek_baglam()), KomutAnlayici(ModelCagrilmamali()))
-    y.komut_isle(Kalk(irtifa_m=30))
-    y.calistir(20)
-    y.komut_isle(Git(hedef=Nokta(x=0, y=-200)))
-    y.calistir(5)
-    yanit = y.metin_isle("dur dur!")
-    assert yanit.tur.value == "uygulandi" and y.arac.durum.mod == Mod.BEKLE
-    olay = y.olaylar[-1]
-    assert olay["hizli_yol"] is True and olay["model"] == "hızlı yol"
-
-
-def test_pilot_ekrani_hizli_yolu_bildirir():
-    sunucu = sunucu_kur()        # sahte modele hiç yanıt verilmedi: çağrılırsa hata olur
-    with TestClient(uygulama_olustur(sunucu)) as istemci:
-        cevap = istemci.post("/api/komut", json={"metin": "iptal"}).json()
-    assert cevap["hizli_yol"] is True and cevap["model"] == "hızlı yol"
-
-
-def test_raporda_hizli_yol_sayilir_model_suresine_katilmaz():
-    satirlar = [
-        {"tur": "oturum"},
-        {"tur": "komut", "kaynak": "pilot", "metin": "dur", "model_sure_s": 0.0, "hizli_yol": True, "sonuc": "uygulandi"},
-        {"tur": "komut", "kaynak": "pilot", "metin": "parka git", "model_sure_s": 2.0, "sonuc": "uygulandi"},
-    ]
-    r = rapor_olustur(satirlar)
-    assert r["komutlar"]["hizli_yol"] == 1
-    assert r["komutlar"]["model_sure_ortanca_s"] == 2.0
+    s = KomutAnlayici(Sahte(), nokta_adlari=YERLER, hizli_yol=False).anla("yurda git", HAVADA)
+    assert Sahte.cagrildi and not s.hizli_yol

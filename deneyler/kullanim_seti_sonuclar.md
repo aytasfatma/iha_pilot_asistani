@@ -38,3 +38,20 @@ setiyle ölçülecek (TASARIM.md Bölüm 8).
   durduruyor, yani hareket olmuyor.
 - "sadece eve dönsün iniş yapmasın" → `eve_don`. İki model de "inmesin" kısmını kaçırıyor.
 - "yurda gidiş sağlansın", "yurta gidiş sağla", "141 - 33..." → soru soruyor. Bunlar zararsız hatalar.
+
+## Hızlı yol (kural yolu), 9 Aralık 2026
+
+`src/iha_asistani/anlama/hizli_yol.py` dosyasındaki kurallar, kalıbı tam tutan kısa komutları ("parka git",
+"50 metreye kalk", "100,200 komutuna git", "neredesin") dil modeline sormadan çözüyor. Fazladan tek bir
+tanınmayan kelime, yazıyla yazılmış sayı, olumsuz fiil ("kalkma", "gitme") ya da belirsizlik ("141 - 33",
+"50 metreye in") varsa cümle eskisi gibi modele gidiyor. Kuralların ürettiği her sayı ve yer cümlede
+birebir geçtiği için uydurma yapamıyorlar. Komut yine güvenlik katmanından geçiyor.
+
+| Qwen 2.5 7B, talimat sürüm 3 | Hızlı yol kapalı | Hızlı yol açık | Kural yolundan geçen (doğru) |
+|---|---|---|---|
+| Gerçek kullanım (64) | 57 (%89), uydurma 2 | 59 (%92), uydurma 2 | 28 (28) |
+| Geliştirme seti (42) | 38 (%90), uydurma 0 | 39 (%93), uydurma 0 | 17 (17) |
+
+Kural yolundaki cümleler milisaniyeler içinde cevaplanıyor. Modele giden cümlelerde süre değişmiyor
+(Qwen ortanca ~5–6 sn). Kurallar gerçek kullanım setine bakılarak yazıldı, bu yüzden bu sonuç da
+geliştirme sonucudur. D1'de hem "yalnız model" (`--hizli-yolsuz`) hem "sistem" (kurallar açık) ölçülmeli.

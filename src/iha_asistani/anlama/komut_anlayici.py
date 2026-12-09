@@ -24,6 +24,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
+from iha_asistani.anlama.hizli_yol import hizli_komut
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
 from iha_asistani.komutlar import EYLEMLER, Dur, EveDon, In, Iptal, Kalk, Komut, Netlestir, Reddet, Yuksel, komutu_coz
@@ -407,6 +408,9 @@ def _durum_ozeti(arac: AracDurumu) -> str:
 
 
 class KomutAnlayici:
+    # Hızlı yol varsayılan açık. Testlerin çoğu model yolunu sınadığı için tests/conftest.py bunu kapatır.
+    VARSAYILAN_HIZLI_YOL = True
+
     def __init__(
         self,
         istemci: DilModeliIstemcisi,
@@ -414,6 +418,7 @@ class KomutAnlayici:
         nokta_adlari: list[str] | None = None,
         yedek: "KomutAnlayici | None" = None,
         kanit_denetimi: bool = True,
+        hizli_yol: bool | None = None,
     ) -> None:
         self.istemci = istemci
         self.model = model
@@ -422,6 +427,9 @@ class KomutAnlayici:
         self.yedek = yedek
         # D1'de denetimli / denetimsiz karşılaştırması için kapatılabilir.
         self.kanit_denetimi = kanit_denetimi
+        # Kalıbı tam tutan basit komutları modelsiz çözen hızlı yol (anlama/hizli_yol.py). D1 ölçümünde
+        # modelin kendisini ölçmek için kapatılabilir (araclar/anlama_olc.py --hizli-yolsuz).
+        self.hizli_yol = type(self).VARSAYILAN_HIZLI_YOL if hizli_yol is None else hizli_yol
 
     def kalip(self) -> dict[str, Any]:
         """Düz kalıp; bilinen yer varsa nokta_adi yalnızca bu adlardan biri olabilir."""
@@ -484,6 +492,15 @@ class KomutAnlayici:
         sarj = sarj_istegi(metin)
         if sarj is not None:
             return AnlamaSonucu(sarj, SARJ_YOK, "kural", time.perf_counter() - baslangic, None, hizli_yol=True)
+        if self.hizli_yol and onceki is None:
+            # Kalıbı tam tutan basit komut ("parka git", "50 metreye kalk"): model beklenmez.
+            # Soru-cevap sırasında kullanılmaz: cevap önceki cümleyle birlikte anlaşılmalı.
+            kural = hizli_komut(metin, arac, self.nokta_adlari, varsayilan_kalkis_m)
+            if kural is not None:
+                varsayilan_ile = isinstance(kural, Kalk) and not re.search(r"\d", metin)
+                return AnlamaSonucu(kural, "Kural ile anlaşıldı; model beklenmedi.", "kural",
+                                    time.perf_counter() - baslangic, None, hizli_yol=True,
+                                    varsayilan_kullanildi=varsayilan_ile)
         try:
             ham = self.istemci.sohbet(
                 self.model, self.istem_olustur(metin.strip(), arac, onceki, varsayilan_kalkis_m), self.kalip(),
