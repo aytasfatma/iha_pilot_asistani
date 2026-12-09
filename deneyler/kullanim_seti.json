@@ -1,0 +1,530 @@
+{
+ "aciklama": "GERÇEK KULLANIM seti: pilot ekranında 1-9 Aralık 2026 arasında yazılan gerçek cümleler (kayitlar/ucuslar). Beklenen cevaplar Claude'un önerisi, kullanıcının onayıyla kesinleşir. Bu set talimat ayarlanırken KULLANILIR (geliştirme verisidir); D1 test seti bundan AYRI kalır. Araç: havada = (0,0)'da 30 m; yerde = evde. Konuşmaya bağlı 7 cümle ('evet', 'uygula', 'önerdiğin rotaya gider misin'...) burada yok: bunlar uçuş yöneticisinin işi, ayrı denenecek. 'reddet' = sistemde olmayan istek (şarj). Uçuşa izin verilip verilmemesi güvenlik katmanının işidir; burada yalnız ANLAMA ölçülür.",
+ "noktalar": [
+  "fakülte",
+  "park",
+  "yurt",
+  "çarşı",
+  "kavşak"
+ ],
+ "cumleler": [
+  {
+   "cumle": "10",
+   "arac": "yerde",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "10 metre ayaga kalk",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 10
+   }
+  },
+  {
+   "cumle": "10,10 git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     10,
+     10
+    ]
+   }
+  },
+  {
+   "cumle": "dur",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "dur"
+   }
+  },
+  {
+   "cumle": "parka git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "park"
+   }
+  },
+  {
+   "cumle": "100,100 komutuna git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     100,
+     100
+    ]
+   }
+  },
+  {
+   "cumle": "şarj et",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "reddet"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "şarj et",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "reddet"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "şart et",
+   "arac": "yerde",
+   "beklenen": "SORU",
+   "kabul": [
+    "reddet"
+   ]
+  },
+  {
+   "cumle": "evde",
+   "arac": "yerde",
+   "beklenen": "SORU",
+   "kabul": [
+    "durum"
+   ]
+  },
+  {
+   "cumle": "evden  m",
+   "arac": "yerde",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "evden 0 m den sarj et",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "reddet"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "sarj et",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "reddet"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "200,200",
+   "arac": "havada",
+   "beklenen": "SORU",
+   "kabul": [
+    "git"
+   ]
+  },
+  {
+   "cumle": "200",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "200,200 komutuna git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     200,
+     200
+    ]
+   }
+  },
+  {
+   "cumle": "yurta git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "yurt"
+   }
+  },
+  {
+   "cumle": "yurda git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "yurt"
+   }
+  },
+  {
+   "cumle": "fakülteye git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "fakülte"
+   }
+  },
+  {
+   "cumle": "ayağa kaldır",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   }
+  },
+  {
+   "cumle": "30 metre ayağa kaldır",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   }
+  },
+  {
+   "cumle": "eve dönsün",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "eve_don"
+   }
+  },
+  {
+   "cumle": "sadece eve dönsün iniş yapmasın",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     0,
+     0
+    ]
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "arasın ama iniş yapılmasın",
+   "arac": "yerde",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "Eve Dönüş yapılsın",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "eve_don"
+   }
+  },
+  {
+   "cumle": "drone havaya kaldırır mısın",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   }
+  },
+  {
+   "cumle": "metre havaya kaldırır mısın",
+   "arac": "yerde",
+   "beklenen": "SORU",
+   "kabul": [
+    "kalk"
+   ]
+  },
+  {
+   "cumle": "30 metre",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "yurda gidiş sağlansın",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "yurt"
+   }
+  },
+  {
+   "cumle": "yurt dediğimde yurt demen lazım",
+   "arac": "havada",
+   "beklenen": "SORU",
+   "kabul": [
+    "git"
+   ]
+  },
+  {
+   "cumle": "dönsün",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "eve_don"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "tamdan geçiş sağlasın",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "drona havaya kaldırır mısın",
+   "arac": "havada",
+   "beklenen": "SORU",
+   "kabul": [
+    "yuksel"
+   ]
+  },
+  {
+   "cumle": "drone'u şarj eder misin",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "reddet"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "eve iniş sağına ve dronu şarja tak",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "eve_don"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "şu an Enis sağlanmadı mı",
+   "arac": "yerde",
+   "beklenen": "SORU",
+   "kabul": [
+    "durum"
+   ]
+  },
+  {
+   "cumle": "geniş sağlamdı diye biliyorum",
+   "arac": "yerde",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "eve geçsin",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "eve_don"
+   }
+  },
+  {
+   "cumle": "kaldır",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   }
+  },
+  {
+   "cumle": "50 metre ayağa kaldırır mısın",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 50
+   }
+  },
+  {
+   "cumle": "drone akaryakıt istasyonundan geçerek",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "kavşak",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "kavşak"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "141 - 33 komutuna gider misin",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     141,
+     -33
+    ]
+   }
+  },
+  {
+   "cumle": "144",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "ayrı verdiğim Dalgalar",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "44 virgül -33",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     44,
+     -33
+    ]
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "günata",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "verdiğim koordinata gider misin",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "144 - 33",
+   "arac": "havada",
+   "beklenen": "SORU",
+   "kabul": [
+    "git"
+   ]
+  },
+  {
+   "cumle": "Yurt",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "yurt"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "eş gidiyor",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "Savaş hareket ediyor",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "Eve Dönüş Sağ olasın",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "eve_don"
+   }
+  },
+  {
+   "cumle": "50 metre kalkış sağla",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 50
+   }
+  },
+  {
+   "cumle": "yurta gidiş sağla",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "yurt"
+   }
+  },
+  {
+   "cumle": "100,200 komutuna git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     100,
+     200
+    ]
+   }
+  },
+  {
+   "cumle": "kavşaka git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "kavşak"
+   }
+  },
+  {
+   "cumle": "doğu 150 kuzey 100 noktasına git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "git",
+    "hedef": [
+     150,
+     100
+    ]
+   }
+  },
+  {
+   "cumle": "hay",
+   "arac": "havada",
+   "beklenen": "SORU"
+  },
+  {
+   "cumle": "kalk",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   }
+  },
+  {
+   "cumle": "ayaga kaldır",
+   "arac": "havada",
+   "beklenen": "SORU",
+   "kabul": [
+    "kalk",
+    "yuksel"
+   ]
+  },
+  {
+   "cumle": "pil durmumuz nedir",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "durum"
+   }
+  },
+  {
+   "cumle": "parka git",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "git",
+    "nokta_adi": "park"
+   }
+  },
+  {
+   "cumle": "30 metreye kalk",
+   "arac": "yerde",
+   "beklenen": {
+    "eylem": "kalk",
+    "irtifa_m": 30
+   }
+  }
+ ]
+}
