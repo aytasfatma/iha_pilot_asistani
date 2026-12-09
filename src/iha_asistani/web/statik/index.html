@@ -9,7 +9,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- Seçilen tema (açık/koyu) sayfa çizilmeden uygulanır, ekran bir an yanıp sönmesin; ?tema=acik / ?tema=koyu ile de seçilebilir (tez görüntüleri için) -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/stil.css?v=81">
+  <link rel="stylesheet" href="/statik/stil.css?v=82">
 </head>
 <body>
 <div class="iskelet">
@@ -31,10 +31,6 @@
     <button type="button" class="menu-oge" id="menu-deney" title="Deney panelini (kriz senaryoları) aç">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>
       <span>Deney</span>
-    </button>
-    <button type="button" class="menu-oge" id="menu-sohbet" title="Sohbet kutusuna git">
-      <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
-      <span>Sohbet</span>
     </button>
     <button type="button" class="menu-oge" id="menu-yardim" aria-expanded="false" aria-controls="yardim-kutusu">
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>
@@ -326,7 +322,7 @@
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/statik/gercek_harita.js?v=81"></script>
-  <script src="/statik/uygulama.js?v=81"></script>
+  <script src="/statik/gercek_harita.js?v=82"></script>
+  <script src="/statik/uygulama.js?v=82"></script>
 </body>
 </html>

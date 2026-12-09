@@ -576,10 +576,6 @@ $("menu-deney").addEventListener("click", () => {
   sekmeAc("deney");
   $("kontrol-paneli").scrollIntoView({ behavior: "smooth", block: "start" });
 });
-$("menu-sohbet").addEventListener("click", () => {
-  $("sohbet-paneli").scrollIntoView({ behavior: "smooth", block: "center" });
-  $("komut-metni").focus();
-});
 // Harita üstü: bilgi kutusu (seçili nokta, hava sahası notu), tam ekran, konum arama
 $("harita-bilgi").addEventListener("click", () => { $("harita-bilgi-kutusu").hidden = !$("harita-bilgi-kutusu").hidden; });
 $("tam-ekran").addEventListener("click", () => {
@@ -1279,9 +1275,9 @@ window.addEventListener("resize", boyutla);
     haritaTuruAyarla(true);
   }
   telemetriBaglan();
-  // Rapor sayfasının menüsünden gelindiyse (/#deney, /#sohbet, /#yardim) o bölümü aç
+  // Rapor sayfasının menüsünden gelindiyse (/#deney, /#yardim) o bölümü aç
   const bolumAc = () => {
-    const bolum = { "#deney": "menu-deney", "#sohbet": "menu-sohbet", "#yardim": "menu-yardim" }[location.hash];
+    const bolum = { "#deney": "menu-deney", "#yardim": "menu-yardim" }[location.hash];
     if (!bolum) return;
     history.replaceState(null, "", location.pathname + location.search);
     setTimeout(() => $(bolum).click(), 300);
