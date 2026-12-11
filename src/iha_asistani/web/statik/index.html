@@ -9,7 +9,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- Seçilen tema (açık/koyu) sayfa çizilmeden uygulanır, ekran bir an yanıp sönmesin; ?tema=acik / ?tema=koyu ile de seçilebilir (tez görüntüleri için) -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/stil.css?v=82">
+  <link rel="stylesheet" href="/statik/stil.css?v=84">
 </head>
 <body>
 <div class="iskelet">
@@ -54,7 +54,12 @@
       <span class="ucus-sure" title="Bu uçuşta havada geçen süre"><b id="t-ucus-sure">00:00:00</b></span>
       <span class="gorev-hap" title="Aracın şu anki görevi"><small>Görev</small><b id="t-gorev">Yok</b></span>
       <span class="ayrac" aria-hidden="true"></span>
-      <span id="model" class="model-yazi"></span>
+      <span class="model-yazi">
+        <label for="model-secim">Model:</label>
+        <select id="model-secim" class="model-secim"
+                title="Komutları anlayan yapay zekâ. Değiştirince bir sonraki cümleden itibaren geçerli olur; uçuş sürer, güvenlik denetimleri aynı kalır."></select>
+        <span id="model"></span>
+      </span>
       <span class="ust-sag">
         <span id="baglanti" class="rozet kotu">Bağlantı yok</span>
         <button type="button" id="tema-dugme" class="zil tema-dugme" aria-label="Temayı değiştir" title="Açık temaya geç">
@@ -323,6 +328,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/statik/gercek_harita.js?v=82"></script>
-  <script src="/statik/uygulama.js?v=83"></script>
+  <script src="/statik/uygulama.js?v=84"></script>
 </body>
 </html>

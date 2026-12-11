@@ -763,6 +763,7 @@ function telemetriBaglan() {
     else if (m.tur === "uyari") uyariGoster(m);
     else if (m.tur === "gorev") { konsolaYaz("gorev", "Araç:", m.mesaj); seslendir(m.mesaj); }
     else if (m.tur === "harita") haritayiYenile();
+    else if (m.tur === "model") modelMenusunuYenile();
   };
   ws.onclose = () => {
     rozet.textContent = "Bağlantı yok"; rozet.className = "rozet kotu";
@@ -1077,6 +1078,58 @@ function uyariGoster(u) {
   seslendir(u.seviye === "kritik" ? `Kritik uyarı. ${u.mesaj}` : u.mesaj, u.seviye === "kritik");
 }
 
+// ------------------------------------------------------------------ model menüsü
+// Uçuş sırasında çevirmen (dil modeli) değiştirilir; bekçiler (ek denetimi, uydurma yakalayıcı,
+// güvenlik katmanı) aynı kalır. Anahtarı olmayan model soluk görünür, seçilemez.
+
+let modelSecenekleri = [];
+
+function modelEtiketi(s) {
+  return s.kullanilabilir ? `${s.ad} · ${s.model}` : `${s.ad} (kullanılamaz)`;
+}
+
+async function modelMenusunuYenile() {
+  const menu = $("model-secim");
+  const veri = await (await fetch("/api/modeller")).json();
+  modelSecenekleri = veri.secenekler;
+  if (!modelSecenekleri.length) {   // model menüsü olmayan oturum: yalnız modelin adı
+    menu.hidden = true;
+    return;
+  }
+  menu.replaceChildren(...modelSecenekleri.map((s) => {
+    const o = document.createElement("option");
+    o.value = s.kod;
+    o.textContent = modelEtiketi(s);
+    o.disabled = !s.kullanilabilir;
+    o.title = s.kullanilabilir ? `${s.aciklama} (${s.servis})` : s.neden;
+    return o;
+  }));
+  menu.value = veri.secili;
+  menu.dataset.secili = veri.secili;
+}
+
+$("model-secim").addEventListener("change", async (e) => {
+  const menu = e.target;
+  const kod = menu.value;
+  menu.disabled = true;
+  try {
+    const cevap = await fetch("/api/model", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kod }),
+    });
+    const veri = await cevap.json();
+    if (!cevap.ok) throw new Error(veri.detail || `HTTP ${cevap.status}`);
+    menu.dataset.secili = kod;
+    const s = modelSecenekleri.find((x) => x.kod === kod);
+    konsolaYaz("bilgi", "Sistem:", `Model değişti: ${s ? s.ad : kod} (${veri.model}).`,
+      "bir sonraki cümleden itibaren geçerli · güvenlik denetimleri aynı");
+  } catch (h) {
+    menu.value = menu.dataset.secili;   // değişmedi: eski seçime dön
+    konsolaYaz("anlasilamadi", "Sistem:", `Model değiştirilemedi: ${h.message}`);
+  } finally {
+    menu.disabled = false;
+  }
+});
+
 async function haritayiYenile() {
   const yeni = await (await fetch("/api/harita")).json();
   durum.harita = yeni;
@@ -1247,10 +1300,9 @@ window.addEventListener("resize", boyutla);
 
 (async function baslat() {
   durum.harita = await (await fetch("/api/harita")).json();
-  const servis = durum.harita.model_servisi ? ` (${durum.harita.model_servisi})` : "";
-  $("model").textContent = (durum.harita.model ? `Model: ${durum.harita.model}${servis}` : "Model yok")
-    + ` · Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
+  $("model").textContent = `· Araç: ${durum.harita.arac === "sitl" ? "ArduPilot SITL" : "basit simülatör"}`
     + (durum.harita.kayit_dosyasi ? ` · Kayıt: ${durum.harita.kayit_dosyasi}` : "");
+  await modelMenusunuYenile();
   $("nokta-listesi").replaceChildren(...Object.keys(durum.harita.noktalar).map((ad) => {
     const o = document.createElement("option"); o.value = ad; return o;
   }));

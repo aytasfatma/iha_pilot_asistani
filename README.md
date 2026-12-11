@@ -174,6 +174,12 @@ istenirse `IHA_GEMINI_MODEL` ile değiştirilir (varsayılan `gemini-3.5-flash-l
 .venv\Scripts\python araclar\pilot_ekrani.py --model gemini
 ```
 
+**Uçuş sırasında model değiştirme:** Pilot ekranının üstündeki **Model** menüsünden bilgisayardaki model
+(Qwen), Groq, Gemini Lite ve Gemini Hydrogen arasında geçilir. Sunucu kapanmaz, uçuş sürer; yeni model bir
+sonraki cümleden itibaren kullanılır ve değişiklik uçuş kaydına `model_degisti` olarak yazılır. Güvenlik
+denetimleri hangi model seçilirse seçilsin aynıdır; internet modellerinin yedeği her zaman bilgisayardaki
+modeldir. Anahtarı olmayan model menüde "kullanılamaz" görünür.
+
 ## Kural yolları (dil modeli çağrılmadan)
 
 Bir cümle modele gitmeden önce şu sırayla dört kuraldan geçer (tez Şekil 2:

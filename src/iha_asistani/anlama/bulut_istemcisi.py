@@ -42,6 +42,8 @@ SERVIS_ADRESLERI: dict[str, str] = {
 
 # Google'ın yeni projeler için önerdiği hızlı ve ucuz model (belgeler, 11 Aralık 2026).
 VARSAYILAN_GEMINI_MODELI = "gemini-3.5-flash-lite"
+# Ücretsiz Gemini'lerin güçlü ucu (Gemini 4 ailesinin tek ücretsiz modeli; 11 Aralık 2026).
+GUCLU_GEMINI_MODELI = "gemini-4-hydrogen"
 
 
 def _windows_kullanici_ayari(ad: str) -> str:
@@ -98,12 +100,15 @@ class BulutIstemcisi:
         return cls(adres, anahtar), model
 
     @classmethod
-    def gemini_ortamdan(cls) -> tuple["BulutIstemcisi", str]:
-        """Google Gemini: IHA_GEMINI_ANAHTARI (zorunlu) ve IHA_GEMINI_MODEL (isteğe bağlı)."""
+    def gemini_ortamdan(cls, model: str | None = None) -> tuple["BulutIstemcisi", str]:
+        """Google Gemini: IHA_GEMINI_ANAHTARI (zorunlu) ve IHA_GEMINI_MODEL (isteğe bağlı).
+
+        `model` verilirse ayardaki model yerine o kullanılır (pilot ekranındaki model menüsü).
+        """
         anahtar = ayar_oku("IHA_GEMINI_ANAHTARI")
         if not anahtar:
             raise BulutAyarHatasi("Eksik ayar: IHA_GEMINI_ANAHTARI")
-        model = ayar_oku("IHA_GEMINI_MODEL") or VARSAYILAN_GEMINI_MODELI
+        model = model or ayar_oku("IHA_GEMINI_MODEL") or VARSAYILAN_GEMINI_MODELI
         return cls(SERVIS_ADRESLERI["gemini"], anahtar), model
 
     def _govde(self, model: str, mesajlar: list[dict[str, str]], bicim: dict[str, Any],

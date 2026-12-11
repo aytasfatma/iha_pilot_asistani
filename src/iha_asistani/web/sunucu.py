@@ -45,6 +45,8 @@ from iha_asistani.kayit.rapor import kayit_listesi, rapor_olustur
 from iha_asistani.kayit.ucus_kaydi import VARSAYILAN_KLASOR
 from iha_asistani.komutlar import Nokta, komutu_coz
 from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
+from iha_asistani.web.model_secimi import ModelKurucu, servis_adi
+from iha_asistani.anlama.bulut_istemcisi import BulutAyarHatasi
 
 STATIK_KLASOR = Path(__file__).parent / "statik"
 
@@ -116,6 +118,11 @@ class MetinIstegi(BaseModel):
     varsayilan_kalkis_m: float | None = Field(None, gt=0, le=1000)
 
 
+class ModelIstegi(BaseModel):
+    """Pilot ekranındaki model menüsü: hangi model komutları anlasın (bkz. model_secimi.SECENEKLER)."""
+    kod: str = Field(min_length=1, max_length=40)
+
+
 class GecikmeIstegi(BaseModel):
     """Sesli komutun uçtan uca gecikmesi (tarayıcı ölçer, saniye).
 
@@ -165,8 +172,13 @@ class Sunucu:
         yayin_her_adim: int = 2,
         zamani_otomatik_ilerlet: bool = True,
         canli_hava: CanliHava | None = None,
+        model_kurucu: ModelKurucu | None = None,
+        model_kodu: str | None = None,
     ) -> None:
         self.yonetici = yonetici
+        # Model menüsü: kurucu yoksa (testler) menü boş, model değiştirilemez.
+        self.model_kurucu = model_kurucu
+        self.model_kodu = model_kodu
         # Hava kaynağı: "canli" (Open-Meteo) ya da "elle" (deney paneli / varsayılan sabit hava).
         # Deney panelinden hava girilince "elle"ye geçilir; "Hava Normal" canlıya döndürür.
         self.canli_hava = canli_hava
@@ -417,18 +429,36 @@ class Sunucu:
         anlayici = self.yonetici.anlayici
         if anlayici is None:
             return None
-        adres = getattr(anlayici.istemci, "adres", "")
-        if "groq" in adres:
-            return "Groq"
-        if "openai.com" in adres:
-            return "OpenAI"
-        if "nvidia" in adres:
-            return "NVIDIA"
-        if "generativelanguage.googleapis.com" in adres:
-            return "Gemini"
-        if "11434" in adres or "localhost" in adres or "127.0.0.1" in adres:
-            return "bilgisayar (Ollama)"
-        return adres or None
+        return servis_adi(getattr(anlayici.istemci, "adres", ""))
+
+    def modeller(self) -> dict[str, Any]:
+        """Model menüsü: seçili kod ve seçenekler (anahtarı olmayan seçenek seçilemez)."""
+        return {"secili": self.model_kodu,
+                "secenekler": self.model_kurucu.secenekler() if self.model_kurucu else []}
+
+    def model_degistir(self, kod: str) -> dict[str, Any]:
+        """Uçuş sırasında çevirmeni değiştirir; bir sonraki cümleden itibaren geçerlidir.
+
+        Uçuş, harita, bekleyen öneri ve güvenlik denetimleri olduğu gibi kalır. Değişiklik kayda yazılır.
+        """
+        if self.model_kurucu is None:
+            raise HTTPException(409, "Bu oturumda model değiştirilemez.")
+        try:
+            yeni = self.model_kurucu.kur(kod)
+        except KeyError:
+            raise HTTPException(400, f"Bilinmeyen model: {kod}") from None
+        except BulutAyarHatasi as hata:
+            raise HTTPException(400, f"Bu model kullanılamıyor: {hata}") from None
+        with self.kilit:
+            eski = self.yonetici.anlayici.model if self.yonetici.anlayici else None
+            self.yonetici.anlayici = yeni
+            self.model_kodu = kod
+            bilgi = {"kod": kod, "model": yeni.model, "model_servisi": self._model_servisi()}
+            self._kayit("model_degisti", eski_model=eski, yeni_model=yeni.model,
+                        model_servisi=bilgi["model_servisi"], kod=kod)
+            # Başka bir sekmede açık pilot ekranı da menüsünü güncellesin.
+            self._bekleyen_yayinlar.append({"tur": "model", **bilgi})
+        return bilgi
 
     def oturum_bilgisi(self) -> dict[str, Any]:
         """Deneylerin tekrarlanabilmesi için: hangi model, hangi ayarlar, hangi kod sürümü."""
@@ -785,6 +815,14 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     def harita() -> dict[str, Any]:
         return sunucu.harita()
 
+    @app.get("/api/modeller")
+    def modeller() -> dict[str, Any]:
+        return sunucu.modeller()
+
+    @app.post("/api/model")
+    def model_degistir(istek: ModelIstegi) -> dict[str, Any]:
+        return sunucu.model_degistir(istek.kod)
+
     @app.get("/api/durum")
     def durum() -> dict[str, Any]:
         with sunucu.kilit:
@@ -892,26 +930,24 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
         senkron = None
         arac = BasitSimulator()
     adlar = list(baglam.noktalar)
-    if model in ("bulut", "gemini"):
-        # Büyük internet modeli (Groq ya da Gemini); ulaşılamazsa yerel Qwen'e geçilir.
-        from iha_asistani.anlama import MODELLER
-        from iha_asistani.anlama.bulut_istemcisi import BulutIstemcisi
+    # İnternet modeli (Groq ya da Gemini) ulaşılamazsa bilgisayardaki modele geçilir. Pilot ekranındaki
+    # model menüsü aynı kurucuyla, sunucu kapanmadan modeli değiştirir.
+    from iha_asistani.anlama import MODELLER
 
-        bulut_istemci, bulut_modeli = (BulutIstemcisi.gemini_ortamdan() if model == "gemini"
-                                       else BulutIstemcisi.ortamdan())
-        yerel = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
-        anlayici = KomutAnlayici(bulut_istemci, model=bulut_modeli, nokta_adlari=adlar, yedek=yerel)
-    else:
-        anlayici = KomutAnlayici(OllamaIstemcisi(), model=model, nokta_adlari=adlar)
+    bulutta = model in ("bulut", "gemini")
+    yerel = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"] if bulutta else model, nokta_adlari=adlar)
+    kurucu = ModelKurucu(yerel, adlar)
+    model_kodu = model if bulutta else "yerel"
+    anlayici = kurucu.kur(model_kodu)
     canli = None
     if canli_hava:
         ev = ev_bilgisi_yukle().konum
         canli = CanliHava(ev.enlem, ev.boylam)
     sunucu = Sunucu(UcusYoneticisi(arac, guvenlik, anlayici), arac_turu=arac_turu,
-                    kaydedici=UcusKaydi() if kayit else None, canli_hava=canli)
+                    kaydedici=UcusKaydi() if kayit else None, canli_hava=canli,
+                    model_kurucu=kurucu, model_kodu=model_kodu)
     # Isındırma: bilgisayardaki model (doğrudan ya da internet modelinin yedeği) arka planda
     # önceden yüklenir; böylece ilk komut ya da internetsiz ilk komut 30-60 sn beklemez.
-    yerel = anlayici if isinstance(anlayici.istemci, OllamaIstemcisi) else anlayici.yedek
     if yerel is not None:
         threading.Thread(target=_isit, args=(yerel,), name="model-isindirma", daemon=True).start()
     if senkron is not None:
