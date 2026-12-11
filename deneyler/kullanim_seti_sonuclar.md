@@ -56,3 +56,27 @@ birebir geçtiği için uydurma yapamıyorlar. Komut yine güvenlik katmanından
 Kural yolundaki cümleler milisaniyeler içinde cevaplanıyor. Modele giden cümlelerde süre değişmiyor
 (Qwen ortanca ~5–6 sn). Kurallar gerçek kullanım setine bakılarak yazıldı, bu yüzden bu sonuç da
 geliştirme sonucudur. D1'de hem "yalnız model" (`--hizli-yolsuz`) hem "sistem" (kurallar açık) ölçülmeli.
+
+## Üç model, Türkçe ek denetimi ile, 11 Aralık 2026
+
+Sistemin tamamı açık: kural yolu, Türkçe ek denetimi (`eklerle_duzelt`, kayıt fe9a77b), uydurma yakalayıcı.
+Gemini kayıtları fa996a0'dan sonra. Ham sonuçlar: `kayitlar/olcum_kullanim_seti_20261211_19*.json`.
+
+| Model | Doğru (64) | Uydurma | Yanlış | Ortanca süre (modele giden) | Uydurma yakalayıcı | Ek denetimi |
+|---|---|---|---|---|---|---|
+| Qwen 2.5 7B (yerel) | 60 (%94) | 2 | 2 | 6,8 sn | 10 | 1 |
+| gpt-oss-120b (Groq) | 64 (%100) | 0 | 0 | 1,1 sn | 1 | 0 |
+| gemini-3.5-flash-lite (Google) | 63 (%98) | 0 | 1 | 1,0 sn | 0 | 0 |
+
+- Her modelde 28 cümle kural yolundan, 36 cümle modelden geçti.
+- **Qwen:** 59 → 60 doğru. "sadece eve dönsün iniş yapmasın" artık doğru (ek denetimi: eve gidip havada bekler).
+  Kalan 2 uydurma 9 Aralık'takiyle aynı: "evde", "evden m" (yerde) → (0, 0)'a git. Araç yerde olduğu için
+  güvenlik katmanı (G8) durduruyor; ölçüm aracı bunu yine uydurma sayıyor.
+- **Gemini:** Tek yanlış "eve dönsün". Google o an yoğundu (HTTP 503), model cevap vermedi. Ölçümde yerel yedek
+  kapalı olduğu için yanlış sayıldı; pilot ekranında yedek Qwen'e geçerdi. Ölçüm boyunca 6 cümlede 503 alındı,
+  ikinci denemede cevap geldi. Bunun 5'i doğru çıktı.
+- **Bekçilere kalan iş modele göre değişiyor:** Qwen'de uydurma yakalayıcı 10 kez, ek denetimi 1 kez devreye
+  girdi. Groq'ta yalnız 1 kez, Gemini Lite'ta hiç. Büyük modelde bekçilere daha az iş kalıyor ama sıfır değil.
+- **gemini-4-hydrogen ve gemini-3.8-flash** ölçülemedi: 11 Aralık 18:30–19:40 (TR) arası istekler HTTP 503
+  "yoğun talep" ya da 20 sn zaman aşımıyla düştü. Sabah tekrar denenecek.
+- Bu küme geliştirme setidir (kurallar buna bakılarak yazıldı). Asıl sonuç D1 ile ölçülecek.
