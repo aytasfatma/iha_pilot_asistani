@@ -126,8 +126,33 @@ button:disabled { opacity: .45; cursor: default; }
   font: inherit; font-size: 12px; color: var(--yazi); background: transparent;
   border: 1px solid var(--kenar); border-radius: 6px; padding: 1px 4px; margin: 0 4px; max-width: 210px; cursor: pointer;
 }
-.model-secim option { color: #111; }
+.model-secim:hover, .model-secim:focus-visible { border-color: var(--kenar-guclu); outline: none; }
 .model-secim:disabled { opacity: .6; cursor: progress; }
+/* Açılan liste arayüzün renklerinde. Yeni Chrome/Edge seçme kutusunu tamamen biçimlendirmeye izin veriyor
+   (appearance: base-select); desteklemeyen tarayıcıda yalnız seçeneklerin zemini ve yazısı boyanır. */
+.model-secim option { background: var(--zemin2); color: var(--yazi); }
+.model-secim option:disabled { color: var(--soluk); }
+@supports (appearance: base-select) {
+  .model-secim, .model-secim::picker(select) { appearance: base-select; }
+  .model-secim { display: inline-flex; align-items: center; gap: 6px; padding: 2px 8px; }
+  .model-secim::picker-icon { color: var(--neon); transition: rotate .15s; }
+  .model-secim:open::picker-icon { rotate: 180deg; }
+  .model-secim::picker(select) {
+    margin-top: 6px; padding: 5px; border: 1px solid var(--kenar-guclu); border-radius: 10px;
+    background: var(--panel-koyu); backdrop-filter: blur(10px); color: var(--yazi);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  }
+  .model-secim option {
+    background: transparent; padding: 7px 10px; border-radius: 7px; font-size: 12.5px; cursor: pointer;
+  }
+  .model-secim option::checkmark { color: var(--neon); }
+  .model-secim option:hover:not(:disabled), .model-secim option:focus-visible {
+    background: rgba(56, 189, 248, .16); outline: none;
+  }
+  .model-secim option:checked { background: rgba(59, 158, 255, .28); color: var(--yazi); font-weight: 600; }
+  .model-secim option:disabled { cursor: not-allowed; opacity: .55; }
+  html[data-tema="acik"] .model-secim::picker(select) { box-shadow: 0 10px 26px rgba(15, 34, 54, .18); }
+}
 .ust-sag { margin-left: auto; display: flex; align-items: center; gap: 12px; flex: none; }
 .rozet { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--kenar); color: var(--soluk); }
 .rozet.iyi { color: var(--yesil); border-color: rgba(52, 211, 153, .55); }

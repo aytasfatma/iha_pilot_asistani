@@ -40,7 +40,7 @@ class Secenek:
 # Menüdeki sıra. "yerel": pilot ekranı hangi yerel modelle açıldıysa o (Qwen ya da Llama).
 SECENEKLER = (
     Secenek("yerel", "Bilgisayardaki model", "internetsiz"),
-    Secenek("bulut", "İnternet modeli", "IHA_BULUT_* ayarları (Groq)"),
+    Secenek("bulut", "İnternet modeli", "büyük model"),
     Secenek("gemini", "Gemini Lite", "Google, hafif ve hızlı"),
     Secenek("gemini-guclu", "Gemini Hydrogen", "Google, güçlü"),
 )
