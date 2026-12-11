@@ -2,7 +2,7 @@
 
 Kullanım (proje klasöründe):
     .venv\\Scripts\\python araclar\\anlama_olc.py bulut        # internetteki model (Groq)
-    .venv\\Scripts\\python araclar\\anlama_olc.py qwen         # bilgisayardaki Qwen
+    .venv\\Scripts\\python araclar\\anlama_olc.py qwen         # bilgisayardaki Qwen (llama: Llama 3.1 8B)
     .venv\\Scripts\\python araclar\\anlama_olc.py qwen --kanitsiz   # uydurma yakalayıcı kapalı
     .venv\\Scripts\\python araclar\\anlama_olc.py qwen --hizli-yolsuz   # yalnız model (kural yolu kapalı)
     .venv\\Scripts\\python araclar\\anlama_olc.py bulut --set deneyler\\d1_test_seti.json   # D1 test seti
@@ -81,8 +81,8 @@ def main() -> None:
                          "deneyler/d1_etiket_kontrol.md'ye bakıp d1_test_seti.json'da tamamlayın.")
     # Setin bilinen yerleri (D1: pilot ekranındaki gerçek yerler); yoksa geliştirme setininkiler.
     adlar = veri.get("noktalar") or ["kule", "otopark", "bahçe"]
-    if secim == "qwen":
-        anlayici = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
+    if secim in MODELLER:   # bilgisayardaki model: qwen ya da llama
+        anlayici = KomutAnlayici(OllamaIstemcisi(), model=MODELLER[secim], nokta_adlari=adlar)
         bekleme_s = 0.0
     else:
         istemci, model = BulutIstemcisi.gemini_ortamdan() if secim == "gemini" else BulutIstemcisi.ortamdan()

@@ -37,10 +37,25 @@ def _kurucu():
 def test_anahtari_olmayan_model_secilemez(monkeypatch):
     _ayarlar(monkeypatch, IHA_GEMINI_ANAHTARI="k")
     s = {x["kod"]: x for x in _kurucu().secenekler()}
-    assert s["yerel"]["kullanilabilir"] and s["yerel"]["ad"] == "Qwen"
+    assert s["qwen"]["kullanilabilir"] and s["qwen"]["ad"] == "Qwen"
+    assert s["llama"]["model"] == "llama3.1:8b" and s["llama"]["servis"] == "bilgisayar (Ollama)"
     assert not s["bulut"]["kullanilabilir"] and "IHA_BULUT" in s["bulut"]["neden"]
     assert s["gemini"]["model"] == VARSAYILAN_GEMINI_MODELI and s["gemini"]["servis"] == "Gemini"
-    assert s["gemini-guclu"]["model"] == GUCLU_GEMINI_MODELI
+
+
+def test_menude_dort_farkli_sirket_hydrogen_gizli_ama_kurulabilir(monkeypatch):
+    _ayarlar(monkeypatch, IHA_GEMINI_ANAHTARI="k")
+    kurucu = _kurucu()
+    assert [x["kod"] for x in kurucu.secenekler()] == ["qwen", "llama", "bulut", "gemini"]
+    assert kurucu.kur("gemini-guclu").model == GUCLU_GEMINI_MODELI
+
+
+def test_llama_ayni_bilgisayar_istemcisini_kullanir_ve_saklanir(monkeypatch):
+    _ayarlar(monkeypatch)
+    kurucu = _kurucu()
+    llama = kurucu.kur("llama")
+    assert llama.model == "llama3.1:8b" and llama.istemci is kurucu.yerel.istemci
+    assert kurucu.kur("llama") is llama and llama.yedek is None
 
 
 def test_groq_secenegi_servis_adini_tasir(monkeypatch):
@@ -54,7 +69,7 @@ def test_internet_modelinin_yedegi_bilgisayardaki_modeldir(monkeypatch):
     _ayarlar(monkeypatch, IHA_GEMINI_ANAHTARI="k")
     kurucu = _kurucu()
     gemini = kurucu.kur("gemini")
-    assert gemini.yedek is kurucu.yerel and kurucu.kur("yerel") is kurucu.yerel
+    assert gemini.yedek is kurucu.yerel and kurucu.kur("qwen") is kurucu.yerel
 
 
 HAVADA = AracDurumu(x_m=40, y_m=-20, irtifa_m=50, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=50)
@@ -67,9 +82,9 @@ def _sunucu(monkeypatch, kaydedici=None):
     baglam = ornek_baglam()
     kurucu = ModelKurucu(KomutAnlayici(Sahte(), model="qwen2.5:7b", nokta_adlari=list(baglam.noktalar)),
                          list(baglam.noktalar))
-    yonetici = UcusYoneticisi(BasitSimulator(baslangic=HAVADA), GuvenlikKatmani(baglam=baglam), kurucu.kur("yerel"))
+    yonetici = UcusYoneticisi(BasitSimulator(baslangic=HAVADA), GuvenlikKatmani(baglam=baglam), kurucu.kur("qwen"))
     return Sunucu(yonetici, zamani_otomatik_ilerlet=False, kaydedici=kaydedici,
-                  model_kurucu=kurucu, model_kodu="yerel")
+                  model_kurucu=kurucu, model_kodu="qwen")
 
 
 def test_ucus_surerken_model_degisir_arac_durumu_korunur(monkeypatch):
@@ -94,7 +109,7 @@ def test_secilemeyen_model_reddedilir_eskisi_kalir(monkeypatch, kod, kelime):
     with TestClient(uygulama_olustur(sunucu)) as istemci:
         cevap = istemci.post("/api/model", json={"kod": kod})
         assert cevap.status_code == 400 and kelime in cevap.json()["detail"]
-        assert sunucu.yonetici.anlayici.model == "qwen2.5:7b" and sunucu.model_kodu == "yerel"
+        assert sunucu.yonetici.anlayici.model == "qwen2.5:7b" and sunucu.model_kodu == "qwen"
 
 
 def test_model_degisikligi_kayda_yazilir(monkeypatch, tmp_path):

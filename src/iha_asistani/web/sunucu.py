@@ -449,6 +449,9 @@ class Sunucu:
             raise HTTPException(400, f"Bilinmeyen model: {kod}") from None
         except BulutAyarHatasi as hata:
             raise HTTPException(400, f"Bu model kullanılamıyor: {hata}") from None
+        if isinstance(yeni.istemci, OllamaIstemcisi) and yeni is not self.yonetici.anlayici:
+            # Bilgisayardaki model belleğe yüklenirken ilk cümle 30-60 sn beklemesin: arka planda ısıt.
+            threading.Thread(target=_isit, args=(yeni,), name="model-isindirma", daemon=True).start()
         with self.kilit:
             eski = self.yonetici.anlayici.model if self.yonetici.anlayici else None
             self.yonetici.anlayici = yeni
@@ -934,10 +937,10 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
     # model menüsü aynı kurucuyla, sunucu kapanmadan modeli değiştirir.
     from iha_asistani.anlama import MODELLER
 
-    bulutta = model in ("bulut", "gemini")
-    yerel = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"] if bulutta else model, nokta_adlari=adlar)
+    # Yedek (ve menüdeki "Qwen") her zaman bilgisayardaki Qwen'dir.
+    yerel = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
     kurucu = ModelKurucu(yerel, adlar)
-    model_kodu = model if bulutta else "yerel"
+    model_kodu = {MODELLER[k]: k for k in MODELLER}.get(model, model)   # "qwen2.5:7b" -> "qwen"
     anlayici = kurucu.kur(model_kodu)
     canli = None
     if canli_hava:
@@ -948,6 +951,8 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
                     model_kurucu=kurucu, model_kodu=model_kodu)
     # Isındırma: bilgisayardaki model (doğrudan ya da internet modelinin yedeği) arka planda
     # önceden yüklenir; böylece ilk komut ya da internetsiz ilk komut 30-60 sn beklemez.
+    if isinstance(anlayici.istemci, OllamaIstemcisi) and anlayici is not yerel:
+        yerel = anlayici   # Llama ile açıldı: önce o ısınsın
     if yerel is not None:
         threading.Thread(target=_isit, args=(yerel,), name="model-isindirma", daemon=True).start()
     if senkron is not None:

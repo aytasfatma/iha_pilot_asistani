@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from iha_asistani.anlama.bulut_istemcisi import (
     GUCLU_GEMINI_MODELI, BulutAyarHatasi, BulutIstemcisi,
 )
-from iha_asistani.anlama.komut_anlayici import KomutAnlayici
+from iha_asistani.anlama.komut_anlayici import MODELLER, KomutAnlayici
 
 
 def servis_adi(adres: str) -> str | None:
@@ -37,22 +37,32 @@ class Secenek:
     aciklama: str
 
 
-# Menüdeki sıra. "yerel": pilot ekranı hangi yerel modelle açıldıysa o (Qwen ya da Llama).
+# Menüdeki sıra: dört farklı şirketin modeli, ikisi bilgisayarda ikisi internette. Amaç yarış değil:
+# sistemin tek bir modele bağlı olmadığını, hangi model yanılırsa yanılsın bekçilerin aynı kaldığını göstermek.
 SECENEKLER = (
-    Secenek("yerel", "Bilgisayardaki model", "internetsiz"),
-    Secenek("bulut", "İnternet modeli", "büyük model"),
-    Secenek("gemini", "Gemini Lite", "Google, hafif ve hızlı"),
-    Secenek("gemini-guclu", "Gemini Hydrogen", "Google, güçlü"),
+    Secenek("qwen", "Qwen", "Alibaba · bilgisayarda, internetsiz"),
+    Secenek("llama", "Llama", "Meta · bilgisayarda, internetsiz"),
+    Secenek("bulut", "İnternet modeli", "OpenAI · internette"),
+    Secenek("gemini", "Gemini Lite", "Google · internette"),
 )
-KODLAR = {s.kod for s in SECENEKLER}
+# Kodda duran ama menüde gösterilmeyen: aynı şirketten (Google) ikinci model, akşamları çok yoğun.
+# 11 Aralık'ta menüden çıkarıldı, yerine Llama geldi; istenirse SECENEKLER'e eklenerek geri gelir.
+GIZLI = (Secenek("gemini-guclu", "Gemini Hydrogen", "Google · internette, güçlü"),)
+KODLAR = {s.kod for s in (*SECENEKLER, *GIZLI)}
+YEREL_KODLAR = {"qwen", "llama"}
 
 
 class ModelKurucu:
-    """Menüden seçilen koda göre KomutAnlayici kurar; yedek her zaman `yerel`dir."""
+    """Menüden seçilen koda göre KomutAnlayici kurar.
+
+    `yerel` bilgisayardaki Qwen'dir ve internet modellerinin yedeğidir. Llama da aynı Ollama
+    istemcisini kullanır; ilk seçildiğinde kurulur ve saklanır.
+    """
 
     def __init__(self, yerel: KomutAnlayici, nokta_adlari: list[str]) -> None:
         self.yerel = yerel
         self.nokta_adlari = nokta_adlari
+        self._yereller: dict[str, KomutAnlayici] = {"qwen": yerel}
 
     def _bulut(self, kod: str) -> tuple[BulutIstemcisi, str]:
         if kod == "bulut":
@@ -67,8 +77,11 @@ class ModelKurucu:
         """Bilinmeyen kod: KeyError. Anahtar / ayar eksik: BulutAyarHatasi."""
         if kod not in KODLAR:
             raise KeyError(kod)
-        if kod == "yerel":
-            return self.yerel
+        if kod in YEREL_KODLAR:
+            if kod not in self._yereller:
+                self._yereller[kod] = KomutAnlayici(self.yerel.istemci, model=MODELLER[kod],
+                                                    nokta_adlari=self.nokta_adlari)
+            return self._yereller[kod]
         istemci, model = self._bulut(kod)
         return KomutAnlayici(istemci, model=model, nokta_adlari=self.nokta_adlari, yedek=self.yerel)
 
@@ -77,9 +90,8 @@ class ModelKurucu:
         sonuc: list[dict[str, object]] = []
         for s in SECENEKLER:
             try:
-                if s.kod == "yerel":
-                    model, servis = self.yerel.model, "bilgisayar (Ollama)"
-                    ad = "Qwen" if "qwen" in model else ("Llama" if "llama" in model else s.ad)
+                if s.kod in YEREL_KODLAR:
+                    ad, model, servis = s.ad, MODELLER[s.kod], "bilgisayar (Ollama)"
                 else:
                     istemci, model = self._bulut(s.kod)
                     servis = servis_adi(istemci.adres)

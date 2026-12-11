@@ -174,8 +174,10 @@ istenirse `IHA_GEMINI_MODEL` ile değiştirilir (varsayılan `gemini-3.5-flash-l
 .venv\Scripts\python araclar\pilot_ekrani.py --model gemini
 ```
 
-**Uçuş sırasında model değiştirme:** Pilot ekranının üstündeki **Model** menüsünden bilgisayardaki model
-(Qwen), Groq, Gemini Lite ve Gemini Hydrogen arasında geçilir. Sunucu kapanmaz, uçuş sürer; yeni model bir
+**Uçuş sırasında model değiştirme:** Pilot ekranının üstündeki **Model** menüsünden dört farklı şirketin
+modeli arasında geçilir: Qwen (Alibaba) ve Llama (Meta) bilgisayarda, gpt-oss-120b (OpenAI, Groq) ve Gemini
+Lite (Google) internette. Amaç bir model yarışı değil; sistemin tek bir modele bağlı olmadığını göstermek.
+(Gemini Hydrogen kodda durur, menüde gösterilmez: `model_secimi.GIZLI`.) Sunucu kapanmaz, uçuş sürer; yeni model bir
 sonraki cümleden itibaren kullanılır ve değişiklik uçuş kaydına `model_degisti` olarak yazılır. Güvenlik
 denetimleri hangi model seçilirse seçilsin aynıdır; internet modellerinin yedeği her zaman bilgisayardaki
 modeldir. Anahtarı olmayan model menüde "kullanılamaz" görünür.
