@@ -90,3 +90,13 @@ def test_olcum_ozeti_sinir_ve_kural_yolunu_ayri_sayar():
                           {"komut": {"eylem": "kalk"}, "sure_s": 0.8, "hizli_yol": False}]}
     o = d1_olc.ozet(kayit)
     assert o["n"] == 4 and o["sinir"] == 1 and o["kural"] == 1 and o["ortanca"] == 0.8
+
+
+def test_yeni_kayitta_cevapsiz_cumle_olcume_katilmaz():
+    kayit = {"sayac": {"dogru": 2, "uydurma": 0, "yanlis": 0, "cevapsiz": 1},
+             "sonuclar": [{"komut": {"eylem": "dur"}, "sure_s": 0.0, "hizli_yol": True, "sonuc": "dogru"},
+                          {"komut": "Komut anlaşılamadı (HTTP 503)", "sure_s": 0.3, "hizli_yol": False,
+                           "sonuc": "cevapsiz"},
+                          {"komut": {"eylem": "kalk"}, "sure_s": 0.8, "hizli_yol": False, "sonuc": "dogru"}]}
+    o = d1_olc.ozet(kayit)
+    assert o["n"] == 2 and o["sinir"] == 1 and o["dogru"] == 2

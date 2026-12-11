@@ -11,6 +11,9 @@ Kullanım (proje klasöründe):
     doğru     : beklenen eylem ve değerler çıktı (ya da beklenen soru soruldu)
     uydurma   : soru sorulması gerekirken bir komut UYGULANACAKTI (en tehlikeli hata; reddet sayılmaz)
     yanlış    : başka bir hata (yanlış eylem / değer ya da gereksiz soru)
+    cevapsız  : modele ulaşılamadı (servis yoğun, sınır doldu, zaman aşımı); iki kez yeniden denendikten
+                sonra da cevap yoksa doğruluk hesabına katılmaz. (11 Aralık'a kadar bu satırlar komut yok =
+                "soru" sanılıp beklenen SORU ise doğru sayılıyordu.)
 Varsayılan kalkış yüksekliği 30 m (pilot ekranındaki gibi). Sonuçlar kayitlar/ altına yazılır.
 """
 
@@ -90,29 +93,35 @@ def main() -> None:
     print(f"Model: {anlayici.model}  |  kanıt denetimi: {'kapalı' if kanitsiz else 'açık'}  |  "
           f"hızlı yol: {'kapalı' if hizlisiz else 'açık'}  |  {set_dosyasi.name}: {len(veri['cumleler'])} cümle\n")
 
-    sonuclar, sayac = [], {"dogru": 0, "uydurma": 0, "yanlis": 0}
+    sonuclar, sayac = [], {"dogru": 0, "uydurma": 0, "yanlis": 0, "cevapsiz": 0}
     onceki_modelli = False
     for i, oge in enumerate(veri["cumleler"]):
         if i and bekleme_s and onceki_modelli:   # kural yolu modeli çağırmaz: Groq sınırı için beklemeye gerek yok
             time.sleep(bekleme_s)
         s = anlayici.anla(oge["cumle"], DURUMLAR[oge["arac"]], varsayilan_kalkis_m=VARSAYILAN_KALKIS_M)
+        for _ in range(2):   # servis yoğun / zaman aşımı: biraz bekleyip yeniden dene
+            if not s.baglanti_hatasi:
+                break
+            time.sleep(max(bekleme_s, 1.0) * 2)
+            s = anlayici.anla(oge["cumle"], DURUMLAR[oge["arac"]], varsayilan_kalkis_m=VARSAYILAN_KALKIS_M)
         onceki_modelli = not s.hizli_yol
-        sonuc = karsilastir(oge["beklenen"], oge.get("kabul", []), s.komut)
+        sonuc = "cevapsiz" if s.baglanti_hatasi else karsilastir(oge["beklenen"], oge.get("kabul", []), s.komut)
         sayac[sonuc] += 1
-        isaret = {"dogru": "✓", "uydurma": "✗ UYDURMA", "yanlis": "✗"}[sonuc]
+        isaret = {"dogru": "✓", "uydurma": "✗ UYDURMA", "yanlis": "✗", "cevapsiz": "– CEVAPSIZ"}[sonuc]
         komut = s.komut.model_dump(exclude_none=True) if s.komut else s.mesaj
         if sonuc != "dogru":
             print(f"{isaret} {oge['cumle']!r} ({oge['arac']}) -> {komut}   beklenen: {oge['beklenen']}")
         sonuclar.append({**oge, "komut": komut, "sonuc": sonuc, "sure_s": round(s.sure_s, 2),
                          "hizli_yol": s.hizli_yol, "kanit_notu": s.kanit_notu, "duzeltme_notu": s.duzeltme_notu, "ham": s.ham_cikti})
-    n = len(sonuclar)
-    sureler = sorted(r["sure_s"] for r in sonuclar)
-    print(f"\nDoğru: {sayac['dogru']}/{n} (%{100 * sayac['dogru'] / n:.0f})  |  uydurma: {sayac['uydurma']}  |  "
-          f"yanlış: {sayac['yanlis']}  |  ortanca süre {sureler[n // 2]:.1f} sn")
+    n = len(sonuclar) - sayac["cevapsiz"]   # ölçülebilen cümle
+    sureler = sorted(r["sure_s"] for r in sonuclar if r["sonuc"] != "cevapsiz") or [0.0]
+    print(f"\nDoğru: {sayac['dogru']}/{n} (%{100 * sayac['dogru'] / max(n, 1):.0f})  |  uydurma: {sayac['uydurma']}  |  "
+          f"yanlış: {sayac['yanlis']}  |  cevapsız (ölçülemedi): {sayac['cevapsiz']}  |  "
+          f"ortanca süre {sureler[len(sureler) // 2]:.1f} sn")
     kural = [r for r in sonuclar if r["hizli_yol"]]
     if kural:
         print(f"Kural yolu: {len(kural)} cümle ({sum(r['sonuc'] == 'dogru' for r in kural)} doğru)  |  "
-              f"modele giden: {n - len(kural)} cümle")
+              f"modele giden: {len(sonuclar) - len(kural)} cümle")
     klasor = KOK / "kayitlar"
     klasor.mkdir(exist_ok=True)
     ek = ("_kanitsiz" if kanitsiz else "") + ("_hizlisiz" if hizlisiz else "")

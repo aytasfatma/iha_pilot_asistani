@@ -66,17 +66,18 @@ Gemini kayıtları fa996a0'dan sonra. Ham sonuçlar: `kayitlar/olcum_kullanim_se
 |---|---|---|---|---|---|---|
 | Qwen 2.5 7B (yerel) | 60 (%94) | 2 | 2 | 6,8 sn | 10 | 1 |
 | gpt-oss-120b (Groq) | 64 (%100) | 0 | 0 | 1,1 sn | 1 | 0 |
-| gemini-3.5-flash-lite (Google) | 63 (%98) | 0 | 1 | 1,0 sn | 0 | 0 |
+| gemini-3.5-flash-lite (Google) | 64 (%100) | 0 | 0 | 1,6 sn | 0 | 0 |
 
 - Her modelde 28 cümle kural yolundan, 36 cümle modelden geçti.
 - **Qwen:** 59 → 60 doğru. "sadece eve dönsün iniş yapmasın" artık doğru (ek denetimi: eve gidip havada bekler).
   Kalan 2 uydurma 9 Aralık'takiyle aynı: "evde", "evden m" (yerde) → (0, 0)'a git. Araç yerde olduğu için
   güvenlik katmanı (G8) durduruyor; ölçüm aracı bunu yine uydurma sayıyor.
-- **Gemini:** Tek yanlış "eve dönsün". Google o an yoğundu (HTTP 503), model cevap vermedi. Ölçümde yerel yedek
-  kapalı olduğu için yanlış sayıldı; pilot ekranında yedek Qwen'e geçerdi. Ölçüm boyunca 6 cümlede 503 alındı,
-  ikinci denemede cevap geldi. Bunun 5'i doğru çıktı.
+- **Gemini:** İlk ölçümde Google 6 cümlede "yoğun talep" (HTTP 503) dedi. Ölçüm aracı cevap gelmeyen
+  cümleleri "komut yok = soru sordu" sanıp beklenen SORU ise doğru sayıyordu (63/64 şişkin çıktı). Araç
+  düzeltildi: cevap gelmezse iki kez yeniden dener, yine gelmezse "cevapsız" sayar ve doğruluk hesabına
+  katmaz. Yeniden ölçümde (19:40) tüm cümlelere cevap geldi: 64/64. Kayıt `..._193954_gemini.json`.
 - **Bekçilere kalan iş modele göre değişiyor:** Qwen'de uydurma yakalayıcı 10 kez, ek denetimi 1 kez devreye
-  girdi. Groq'ta yalnız 1 kez, Gemini Lite'ta hiç. Büyük modelde bekçilere daha az iş kalıyor ama sıfır değil.
+  girdi; Groq'ta yalnız 1 kez, Gemini Lite'ta bu sette hiç. Güçlü modelde bekçilere çok daha az iş kalıyor; sıfıra inip inmediği D1 ile görülecek.
 - **gemini-4-hydrogen ve gemini-3.8-flash** ölçülemedi: 11 Aralık 18:30–19:40 (TR) arası istekler HTTP 503
   "yoğun talep" ya da 20 sn zaman aşımıyla düştü. Sabah tekrar denenecek.
 - Bu küme geliştirme setidir (kurallar buna bakılarak yazıldı). Asıl sonuç D1 ile ölçülecek.

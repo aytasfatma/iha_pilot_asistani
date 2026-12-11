@@ -46,8 +46,14 @@ def olc(model: str, hizli_yolsuz: bool) -> dict:
 
 def ozet(kayit: dict) -> dict:
     s = kayit["sonuclar"]
-    n = len(s)
-    sinir = sum(1 for r in s if isinstance(r["komut"], str) and "sınır" in r["komut"])
+    if "cevapsiz" in kayit["sayac"]:
+        # Yeni kayıt: modele ulaşılamayan cümleler (sınır, yoğunluk) doğru/yanlış sayılmaz, ölçüme katılmaz.
+        sinir = kayit["sayac"]["cevapsiz"]
+        n = len(s) - sinir
+    else:
+        # Eski kayıt (11 Aralık öncesi): bu cümleler yanlış ya da doğru sayılmıştı; toplamda kalır.
+        sinir = sum(1 for r in s if isinstance(r["komut"], str) and "sınır" in r["komut"])
+        n = len(s)
     modelli = [r["sure_s"] for r in s if not r.get("hizli_yol")]
     return {"n": n, "dogru": kayit["sayac"]["dogru"], "uydurma": kayit["sayac"]["uydurma"],
             "yanlis": kayit["sayac"]["yanlis"], "sinir": sinir,
