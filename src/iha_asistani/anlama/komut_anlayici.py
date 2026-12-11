@@ -380,6 +380,19 @@ def soylenen_hedef_irtifa(metin: str) -> float | None:
 
 
 _YUKSEKLIK_SOZU = ("irtifa", "yuksel", "yuksekli", "cik", "alcal")
+# Cümledeki yön fiili: "alçal / aşağı" aşağı, "yüksel / çık / yukarı" yukarı demek ("yükseklik" yön değildir).
+_ASAGI_SOZU = ("alcal", "asagi")
+_YUKARI_SOZU = ("yuksel", "cik", "yukari")
+
+
+def soylenen_yon(metin: str) -> str | None:
+    """Cümlede tek bir yön fiili varsa 'asagi' ya da 'yukari'; yoksa ya da ikisi birden varsa None."""
+    kelimeler = _sade(metin).split()
+    asagi = any(k.startswith(_ASAGI_SOZU) for k in kelimeler)
+    yukari = any(k.startswith(_YUKARI_SOZU) for k in kelimeler)
+    if asagi == yukari:
+        return None
+    return "asagi" if asagi else "yukari"
 
 
 def eklerle_duzelt(metin: str, komut: Komut, arac: AracDurumu) -> tuple[Komut, str | None]:
@@ -404,8 +417,18 @@ def eklerle_duzelt(metin: str, komut: Komut, arac: AracDurumu) -> tuple[Komut, s
 
     # Hedef yükseklik "-ye" ekiyle söylendiyse model miktar yazsa da hedef kullanılır.
     hedef = soylenen_hedef_irtifa(metin)
+    temel = arac.hedef_irtifa_m if (arac.havada and arac.hedef_irtifa_m is not None) else arac.irtifa_m
+    # Yön çelişkisi: 30 m'deyken "45 metreye alçal". Pilot alçal dedi ama hedef yukarıda; kod kendiliğinden
+    # yükseltmez, sorar (11 Aralık, Llama denemesinde bulundu: hedefe göre yön seçiliyordu).
+    yon = soylenen_yon(metin)
+    if (hedef is not None and arac.havada and isinstance(komut, (Yuksel, Alcal)) and yon is not None
+            and hedef != temel and (hedef > temel) != (yon == "yukari")):
+        nerede = "yukarıda" if hedef > temel else "aşağıda"
+        fiil = "alçalarak" if yon == "asagi" else "yükselerek"
+        soru = (f"{hedef:g} m şu anki yükseklikten ({temel:g} m) daha {nerede}; {fiil} gidilemez. "
+                "Ne yapmamı istersiniz?")
+        return Netlestir(soru=soru), f"yön çelişkisi: '{'alçal' if yon == 'asagi' else 'yüksel'}' dendi ama {hedef:g} m hedefi {nerede}"
     if hedef is not None and isinstance(komut, (Yuksel, Alcal)) and komut.hedef_irtifa_m != hedef:
-        temel = arac.hedef_irtifa_m if (arac.havada and arac.hedef_irtifa_m is not None) else arac.irtifa_m
         # Yerdeyken yön hesaplanmaz (güvenlik zaten "araç yerde" der); modelin seçtiği eylem kalır.
         sinif = (Yuksel if hedef >= temel else Alcal) if arac.havada else type(komut)
         yeni = sinif(hedef_irtifa_m=hedef)

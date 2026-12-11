@@ -168,3 +168,29 @@ def test_yerdeyken_alcal_icin_kalkis_onerilmez():
                        KomutAnlayici(Sahte({"eylem": "alcal", "miktar_m": 5}), hizli_yol=False))
     yanit = y.metin_isle("5 metreye alçal")
     assert yanit.tur == YanitTuru.REDDEDILDI and yanit.alternatif is None and y.bekleyen_oneri() is None
+
+
+# ------------------------------------------------------------------ yön çelişkisi (11 Aralık, Llama denemesi)
+
+OTUZDA = AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30)
+
+
+@pytest.mark.parametrize("metin, model, arac, kelime", [
+    ("kırk beş metreye alçal", {"eylem": "alcal", "miktar_m": 15}, OTUZDA, "yukarıda"),     # 30 m'de: yükseliyordu
+    ("kırk beş metreye alçal", {"eylem": "alcal", "hedef_irtifa_m": 45}, OTUZDA, "yukarıda"),
+    ("40 metreye çık", {"eylem": "yuksel", "hedef_irtifa_m": 40}, HAVADA, "aşağıda"),       # 50 m'de
+    ("40 metreye yüksel", {"eylem": "yuksel", "miktar_m": 10}, HAVADA, "aşağıda"),
+])
+def test_yon_celiskisinde_kendiliginden_yon_secilmez_sorulur(metin, model, arac, kelime):
+    s = anla(metin, model, arac)
+    assert isinstance(s.komut, Netlestir) and kelime in s.komut.soru and "yön çelişkisi" in s.duzeltme_notu
+
+
+@pytest.mark.parametrize("metin, model, arac, beklenen", [
+    ("kırk beş metreye alçal", {"eylem": "alcal", "miktar_m": 15}, HAVADA, Alcal(hedef_irtifa_m=45)),  # 50'de: doğru yön
+    ("45 metreye çık", {"eylem": "yuksel", "miktar_m": 15}, OTUZDA, Yuksel(hedef_irtifa_m=45)),
+    ("irtifayı 45 metre yap", {"eylem": "yuksel", "hedef_irtifa_m": 45}, OTUZDA, Yuksel(hedef_irtifa_m=45)),  # yön yok
+    ("45 metre yüksekliğe alçal", {"eylem": "alcal", "hedef_irtifa_m": 45}, HAVADA, Alcal(hedef_irtifa_m=45)),
+])
+def test_yon_tutarliysa_ya_da_soylenmediyse_soru_sorulmaz(metin, model, arac, beklenen):
+    assert anla(metin, model, arac).komut == beklenen
