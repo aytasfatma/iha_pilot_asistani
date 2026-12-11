@@ -460,3 +460,11 @@ def test_gemini_ayari_groq_ayarlarini_kullanmaz(monkeypatch):
     monkeypatch.setenv("IHA_BULUT_ANAHTARI", "groq-anahtari")
     with pytest.raises(BulutAyarHatasi):
         BulutIstemcisi.gemini_ortamdan()
+
+
+def test_gemini_istegine_seed_eklenmez():
+    istemci = BulutIstemcisi("https://generativelanguage.googleapis.com/v1beta/openai", "k")
+    govde = istemci._govde("m", [], DUZ_KALIP, {"temperature": 0, "seed": 7})
+    assert "seed" not in govde and govde["temperature"] == 0
+    groq = BulutIstemcisi("https://api.groq.com/openai/v1", "k")
+    assert groq._govde("m", [], DUZ_KALIP, {"seed": 7})["seed"] == 7

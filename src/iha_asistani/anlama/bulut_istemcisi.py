@@ -80,6 +80,8 @@ class BulutIstemcisi:
         self.zaman_asimi_s = zaman_asimi_s
         # Bazı servis/modeller JSON şemasını desteklemez; ilk reddedişte "json_object"e geçilir.
         self._sema_destekli = True
+        # Gemini "seed" alanını tanımıyor ve isteği HTTP 400 ile reddediyor (11 Aralık denemesi).
+        self._seed_destekli = "generativelanguage.googleapis.com" not in self.adres
 
     @classmethod
     def ortamdan(cls) -> tuple["BulutIstemcisi", str]:
@@ -111,7 +113,7 @@ class BulutIstemcisi:
             "messages": mesajlar,
             "temperature": secenekler.get("temperature", 0),
         }
-        if "seed" in secenekler:
+        if "seed" in secenekler and self._seed_destekli:
             govde["seed"] = secenekler["seed"]
         if self._sema_destekli:
             govde["response_format"] = {
@@ -175,6 +177,8 @@ def _hata_ayrintisi(hata: urllib.error.HTTPError) -> str:
         return ""
     try:
         veri = json.loads(govde)
+        if isinstance(veri, list) and veri:   # Gemini hatayı liste içinde gönderiyor
+            veri = veri[0]
         mesaj = veri.get("error", {}).get("message") if isinstance(veri.get("error"), dict) else veri.get("error")
     except (json.JSONDecodeError, AttributeError):
         mesaj = govde
