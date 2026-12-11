@@ -57,7 +57,7 @@ Kural yolundaki cümleler milisaniyeler içinde cevaplanıyor. Modele giden cüm
 (Qwen ortanca ~5–6 sn). Kurallar gerçek kullanım setine bakılarak yazıldı, bu yüzden bu sonuç da
 geliştirme sonucudur. D1'de hem "yalnız model" (`--hizli-yolsuz`) hem "sistem" (kurallar açık) ölçülmeli.
 
-## Üç model, Türkçe ek denetimi ile, 11 Aralık 2026
+## Dört şirketin modeli, Türkçe ek denetimi ile, 11 Aralık 2026
 
 Sistemin tamamı açık: kural yolu, Türkçe ek denetimi (`eklerle_duzelt`, kayıt fe9a77b), uydurma yakalayıcı.
 Gemini kayıtları fa996a0'dan sonra. Ham sonuçlar: `kayitlar/olcum_kullanim_seti_20261211_19*.json`.
@@ -67,6 +67,7 @@ Gemini kayıtları fa996a0'dan sonra. Ham sonuçlar: `kayitlar/olcum_kullanim_se
 | Qwen 2.5 7B (yerel) | 60 (%94) | 2 | 2 | 6,8 sn | 10 | 1 |
 | gpt-oss-120b (Groq) | 64 (%100) | 0 | 0 | 1,1 sn | 1 | 0 |
 | gemini-3.5-flash-lite (Google) | 64 (%100) | 0 | 0 | 1,6 sn | 0 | 0 |
+| Llama 3.1 8B (Meta, yerel) | 59 (%92) | 2 | 3 | 7,4 sn | 10 | 1 |
 
 - Her modelde 28 cümle kural yolundan, 36 cümle modelden geçti.
 - **Qwen:** 59 → 60 doğru. "sadece eve dönsün iniş yapmasın" artık doğru (ek denetimi: eve gidip havada bekler).
@@ -78,6 +79,13 @@ Gemini kayıtları fa996a0'dan sonra. Ham sonuçlar: `kayitlar/olcum_kullanim_se
   katmaz. Yeniden ölçümde (19:40) tüm cümlelere cevap geldi: 64/64. Kayıt `..._193954_gemini.json`.
 - **Bekçilere kalan iş modele göre değişiyor:** Qwen'de uydurma yakalayıcı 10 kez, ek denetimi 1 kez devreye
   girdi; Groq'ta yalnız 1 kez, Gemini Lite'ta bu sette hiç. Güçlü modelde bekçilere çok daha az iş kalıyor; sıfıra inip inmediği D1 ile görülecek.
-- **gemini-4-hydrogen ve gemini-3.8-flash** ölçülemedi: 11 Aralık 18:30–19:40 (TR) arası istekler HTTP 503
+- **Llama 3.1 8B** (22:02 ölçümü, `..._220219_llama.json`): 59/64. 2 uydurma ikisi de araç yerdeyken: "evde" →
+  eve dön, "arasın ama iniş yapılmasın" → (0, 0)'a git. İkisini de güvenlik katmanı G8 durduruyor ("Araç zaten
+  yerde." / "Araç yerde; önce kalkmalı."), drone hareket etmiyor. Yanlışlar: "eve iniş sağına ve dronu şarja tak"
+  → in, "141 - 33 komutuna gider misin" → soru, "pil durmumuz nedir" → soru (zararsız).
+- **Amaç model yarışı değil:** Sistem tek bir modele bağlı değil. Dört farklı şirketin modeliyle (Alibaba, Meta,
+  OpenAI, Google) denendi; iki küçük yerel modelde bekçiler 11'er kez araya girdi, model yanıldığında komut drone'a
+  ulaşmadı.
+- **gemini-4-hydrogen ve gemini-3.8-flash** ölçülemedi (Hydrogen 11 Aralık'ta menüden çıkarıldı, yerine Llama): 11 Aralık 18:30–19:40 (TR) arası istekler HTTP 503
   "yoğun talep" ya da 20 sn zaman aşımıyla düştü. Sabah tekrar denenecek.
 - Bu küme geliştirme setidir (kurallar buna bakılarak yazıldı). Asıl sonuç D1 ile ölçülecek.
