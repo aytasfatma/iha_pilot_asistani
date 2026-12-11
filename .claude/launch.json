@@ -22,6 +22,17 @@
       "autoPort": false
     },
     {
+      "name": "pilot-ekrani-gemini",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "araclar/pilot_ekrani.py",
+        "--model",
+        "gemini"
+      ],
+      "port": 8000,
+      "autoPort": false
+    },
+    {
       "name": "pilot-ekrani-sitl",
       "runtimeExecutable": ".venv/Scripts/python.exe",
       "runtimeArgs": [
