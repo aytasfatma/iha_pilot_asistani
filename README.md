@@ -166,6 +166,14 @@ kaydedilebilir (aynı adlarla); program bunları kendisi okur. Groq'un ücretsiz
 kullanım sınırı** vardır: sınır dolunca sistem yine kendiliğinden yerel modele geçer ve ekranda
 "Yerel modele geçildi" yazar. Servisin hata mesajındaki hesap kimliği ekrana ve kayda yazılmaz.
 
+**Google Gemini** ayrı ayarlarla çalışır, Groq ayarları olduğu gibi kalır. Google AI Studio'dan
+alınan anahtar `IHA_GEMINI_ANAHTARI` adıyla kullanıcı ortam değişkenine kaydedilir; model adı
+istenirse `IHA_GEMINI_MODEL` ile değiştirilir (varsayılan `gemini-3.5-flash-lite`):
+
+```powershell
+.venv\Scripts\python araclar\pilot_ekrani.py --model gemini
+```
+
 ## Kural yolları (dil modeli çağrılmadan)
 
 Bir cümle modele gitmeden önce şu sırayla dört kuraldan geçer (tez Şekil 2:

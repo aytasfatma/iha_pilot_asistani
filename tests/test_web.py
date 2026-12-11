@@ -284,6 +284,7 @@ def test_bulut_modeli_yerel_yedekle_kurulur(monkeypatch):
 def test_harita_model_servisini_soyler(istemci_ve_sunucu):
     istemci, sunucu = istemci_ve_sunucu
     for adres, beklenen in (("https://api.groq.com/openai/v1", "Groq"),
+                            ("https://generativelanguage.googleapis.com/v1beta/openai", "Gemini"),
                             ("http://localhost:11434", "bilgisayar (Ollama)")):
         sunucu.yonetici.anlayici.istemci.adres = adres
         assert istemci.get("/api/harita").json()["model_servisi"] == beklenen

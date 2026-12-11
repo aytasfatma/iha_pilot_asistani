@@ -8,6 +8,11 @@ ortam değişkenleriyle seçilir; API anahtarı KODA YAZILMAZ:
     IHA_BULUT_MODEL    servisteki model adı (servisin model listesinden seçilir)
     IHA_BULUT_ANAHTARI API anahtarı
 
+Google Gemini ayrı ayarlarla çalışır (Groq ayarlarına dokunmadan ikisi de kullanılabilsin):
+
+    IHA_GEMINI_ANAHTARI  Google AI Studio API anahtarı
+    IHA_GEMINI_MODEL     isteğe bağlı; yoksa VARSAYILAN_GEMINI_MODELI
+
 Not: Komut metni internete, seçilen servise gönderilir (tezde gizlilik sınırlılığı).
 """
 
@@ -31,7 +36,12 @@ SERVIS_ADRESLERI: dict[str, str] = {
     "openai": "https://api.openai.com/v1",
     "groq": "https://api.groq.com/openai/v1",
     "nvidia": "https://integrate.api.nvidia.com/v1",
+    # Gemini'nin OpenAI uyumlu adresi (Google belgeleri, 11 Aralık 2026).
+    "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
 }
+
+# Google'ın yeni projeler için önerdiği hızlı ve ucuz model (belgeler, 11 Aralık 2026).
+VARSAYILAN_GEMINI_MODELI = "gemini-3.5-flash-lite"
 
 
 def _windows_kullanici_ayari(ad: str) -> str:
@@ -84,6 +94,15 @@ class BulutIstemcisi:
         if eksik:
             raise BulutAyarHatasi("Eksik ayar: " + ", ".join(eksik))
         return cls(adres, anahtar), model
+
+    @classmethod
+    def gemini_ortamdan(cls) -> tuple["BulutIstemcisi", str]:
+        """Google Gemini: IHA_GEMINI_ANAHTARI (zorunlu) ve IHA_GEMINI_MODEL (isteğe bağlı)."""
+        anahtar = ayar_oku("IHA_GEMINI_ANAHTARI")
+        if not anahtar:
+            raise BulutAyarHatasi("Eksik ayar: IHA_GEMINI_ANAHTARI")
+        model = ayar_oku("IHA_GEMINI_MODEL") or VARSAYILAN_GEMINI_MODELI
+        return cls(SERVIS_ADRESLERI["gemini"], anahtar), model
 
     def _govde(self, model: str, mesajlar: list[dict[str, str]], bicim: dict[str, Any],
                secenekler: dict[str, Any]) -> dict[str, Any]:

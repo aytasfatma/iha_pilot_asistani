@@ -82,9 +82,9 @@ def main() -> None:
         anlayici = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
         bekleme_s = 0.0
     else:
-        istemci, model = BulutIstemcisi.ortamdan()
+        istemci, model = BulutIstemcisi.gemini_ortamdan() if secim == "gemini" else BulutIstemcisi.ortamdan()
         anlayici = KomutAnlayici(istemci, model=model, nokta_adlari=adlar)
-        bekleme_s = 9.0  # ücretsiz Groq'ta dakikada ~7 komut
+        bekleme_s = 9.0  # ücretsiz Groq'ta dakikada ~7 komut (Gemini için de temkinli)
     anlayici.kanit_denetimi = not kanitsiz
     anlayici.hizli_yol = not hizlisiz
     print(f"Model: {anlayici.model}  |  kanıt denetimi: {'kapalı' if kanitsiz else 'açık'}  |  "

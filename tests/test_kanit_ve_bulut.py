@@ -422,3 +422,41 @@ def test_sarj_sorusu_kural_ile_reddedilmez(cumle):
 def test_inmeme_sozu_kelime_olarak_aranir(cumle, inmeden):
     s = anla(cumle, {"eylem": "git", "hedef_x": 0, "hedef_y": 0})
     assert (s.komut == Git(hedef=Nokta(x=0, y=0))) is inmeden
+
+
+# ----------------------------- Google Gemini (ayrı ayarlar; Groq ayarlarına dokunmaz)
+
+def _ayarlari_temizle(monkeypatch):
+    for ad in ("IHA_GEMINI_ANAHTARI", "IHA_GEMINI_MODEL"):
+        monkeypatch.delenv(ad, raising=False)
+    monkeypatch.setattr("iha_asistani.anlama.bulut_istemcisi._windows_kullanici_ayari", lambda ad: "")
+
+
+def test_gemini_yalniz_anahtarla_varsayilan_modeli_kullanir(monkeypatch):
+    from iha_asistani.anlama.bulut_istemcisi import VARSAYILAN_GEMINI_MODELI
+
+    _ayarlari_temizle(monkeypatch)
+    monkeypatch.setenv("IHA_GEMINI_ANAHTARI", "k")
+    istemci, model = BulutIstemcisi.gemini_ortamdan()
+    assert istemci.adres == "https://generativelanguage.googleapis.com/v1beta/openai"
+    assert model == VARSAYILAN_GEMINI_MODELI
+
+
+def test_gemini_modeli_ayarla_degistirilir(monkeypatch):
+    _ayarlari_temizle(monkeypatch)
+    monkeypatch.setenv("IHA_GEMINI_ANAHTARI", "k")
+    monkeypatch.setenv("IHA_GEMINI_MODEL", "gemini-baska")
+    assert BulutIstemcisi.gemini_ortamdan()[1] == "gemini-baska"
+
+
+def test_gemini_anahtari_yoksa_acikca_soylenir(monkeypatch):
+    _ayarlari_temizle(monkeypatch)
+    with pytest.raises(BulutAyarHatasi, match="IHA_GEMINI_ANAHTARI"):
+        BulutIstemcisi.gemini_ortamdan()
+
+
+def test_gemini_ayari_groq_ayarlarini_kullanmaz(monkeypatch):
+    _ayarlari_temizle(monkeypatch)
+    monkeypatch.setenv("IHA_BULUT_ANAHTARI", "groq-anahtari")
+    with pytest.raises(BulutAyarHatasi):
+        BulutIstemcisi.gemini_ortamdan()

@@ -424,6 +424,8 @@ class Sunucu:
             return "OpenAI"
         if "nvidia" in adres:
             return "NVIDIA"
+        if "generativelanguage.googleapis.com" in adres:
+            return "Gemini"
         if "11434" in adres or "localhost" in adres or "127.0.0.1" in adres:
             return "bilgisayar (Ollama)"
         return adres or None
@@ -890,12 +892,13 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
         senkron = None
         arac = BasitSimulator()
     adlar = list(baglam.noktalar)
-    if model == "bulut":
-        # Büyük internet modeli; ulaşılamazsa yerel Qwen'e geçilir.
+    if model in ("bulut", "gemini"):
+        # Büyük internet modeli (Groq ya da Gemini); ulaşılamazsa yerel Qwen'e geçilir.
         from iha_asistani.anlama import MODELLER
         from iha_asistani.anlama.bulut_istemcisi import BulutIstemcisi
 
-        bulut_istemci, bulut_modeli = BulutIstemcisi.ortamdan()
+        bulut_istemci, bulut_modeli = (BulutIstemcisi.gemini_ortamdan() if model == "gemini"
+                                       else BulutIstemcisi.ortamdan())
         yerel = KomutAnlayici(OllamaIstemcisi(), model=MODELLER["qwen"], nokta_adlari=adlar)
         anlayici = KomutAnlayici(bulut_istemci, model=bulut_modeli, nokta_adlari=adlar, yedek=yerel)
     else:

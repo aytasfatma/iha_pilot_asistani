@@ -22,9 +22,10 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     ayristirici = argparse.ArgumentParser(description="İHA Pilot Asistanı web arayüzü")
     ayristirici.add_argument(
-        "--model", choices=[*sorted(MODELLER), "bulut"], default="qwen",
+        "--model", choices=[*sorted(MODELLER), "bulut", "gemini"], default="qwen",
         help="qwen / llama: bilgisayardaki model; bulut: internetteki büyük model "
-             "(IHA_BULUT_SERVIS, IHA_BULUT_MODEL, IHA_BULUT_ANAHTARI gerekir; ulaşılamazsa qwen'e geçer)",
+             "(IHA_BULUT_SERVIS, IHA_BULUT_MODEL, IHA_BULUT_ANAHTARI gerekir; ulaşılamazsa qwen'e geçer); "
+             "gemini: Google Gemini (IHA_GEMINI_ANAHTARI gerekir, IHA_GEMINI_MODEL isteğe bağlı)",
     )
     ayristirici.add_argument("--arac", choices=["basit", "sitl"], default="basit",
                              help="basit: kendi simülatörümüz, sitl: ArduPilot SITL")
@@ -36,7 +37,7 @@ def main() -> None:
                              help="Open-Meteo'dan canlı hava çekme; hava yalnız deney panelinden girilir")
     secim = ayristirici.parse_args()
 
-    model = "bulut" if secim.model == "bulut" else MODELLER[secim.model]
+    model = secim.model if secim.model in ("bulut", "gemini") else MODELLER[secim.model]
     try:
         sunucu = varsayilan_sunucu(model, secim.arac, secim.sitl_adresi, kayit=not secim.kayit_yok,
                                    canli_hava=not secim.canli_hava_yok)
