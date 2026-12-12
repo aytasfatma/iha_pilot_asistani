@@ -449,9 +449,12 @@ class Sunucu:
             raise HTTPException(400, f"Bilinmeyen model: {kod}") from None
         except BulutAyarHatasi as hata:
             raise HTTPException(400, f"Bu model kullanılamıyor: {hata}") from None
-        if isinstance(yeni.istemci, OllamaIstemcisi) and yeni is not self.yonetici.anlayici:
-            # Bilgisayardaki model belleğe yüklenirken ilk cümle 30-60 sn beklemesin: arka planda ısıt.
-            threading.Thread(target=_isit, args=(yeni,), name="model-isindirma", daemon=True).start()
+        isitilacak = _isitilacak(yeni)
+        if isitilacak is not None and yeni is not self.yonetici.anlayici:
+            # Bilgisayara aynı anda tek yerel model sığıyor. Llama seçilince Qwen bellekten çıkar; sonra
+            # internet modeli yoğun olunca yedek Qwen diskten yüklenir ve cevap dakikalar sürer (12 Aralık:
+            # 212 sn). Bu yüzden seçilen yerel model ya da internet modelinin yedeği arka planda ısıtılır.
+            threading.Thread(target=_isit, args=(isitilacak,), name="model-isindirma", daemon=True).start()
         with self.kilit:
             eski = self.yonetici.anlayici.model if self.yonetici.anlayici else None
             self.yonetici.anlayici = yeni
@@ -959,6 +962,14 @@ def varsayilan_sunucu(model: str, arac_turu: str = "basit", sitl_adresi: str = "
         # Dinamik O1: yasak bölgeler değişince otopilot çiti de yeniden yazılır.
         sunucu.izleyici.bolge_degisince.append(senkron.yasak_bolgeleri_guncelle)
     return sunucu
+
+
+def _isitilacak(anlayici: KomutAnlayici) -> KomutAnlayici | None:
+    """Belleğe önceden yüklenmesi gereken bilgisayardaki model: kendisi yerelse kendisi, internet modeliyse yedeği."""
+    for aday in (anlayici, anlayici.yedek):
+        if aday is not None and hasattr(aday.istemci, "isit"):
+            return aday
+    return None
 
 
 def _isit(anlayici: KomutAnlayici) -> None:

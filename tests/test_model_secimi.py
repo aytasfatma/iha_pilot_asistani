@@ -128,3 +128,25 @@ def test_menusuz_oturumda_model_degistirilemez():
     with TestClient(uygulama_olustur(sunucu)) as istemci:
         assert istemci.get("/api/modeller").json()["secenekler"] == []
         assert istemci.post("/api/model", json={"kod": "gemini"}).status_code == 409
+
+
+class IsinanSahte(Sahte):
+    """Bilgisayardaki model gibi: belleğe yüklenebilir (Ollama'nın isit'i)."""
+
+
+IsinanSahte.isit = lambda self, model: True
+
+
+def test_internet_modeline_gecince_yedek_qwen_isitilir(monkeypatch):
+    """12 Aralık: Llama seçilip Gemini'ye dönülünce Qwen bellekte değildi; Gemini 503 verince yedek 212 sn sürdü."""
+    import threading
+    import iha_asistani.web.sunucu as sunucu_modulu
+
+    isitilanlar: list[str] = []
+    monkeypatch.setattr(sunucu_modulu, "_isit", lambda anlayici: isitilanlar.append(anlayici.model))
+    monkeypatch.setattr(threading.Thread, "start", lambda self: self.run())   # ısıtma hemen olsun
+    sunucu = _sunucu(monkeypatch)
+    sunucu.model_kurucu.yerel.istemci = IsinanSahte()
+    sunucu.model_degistir("llama")
+    sunucu.model_degistir("gemini")
+    assert isitilanlar == ["llama3.1:8b", "qwen2.5:7b"]
