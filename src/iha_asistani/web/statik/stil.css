@@ -39,13 +39,13 @@ body::before {
 }
 svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 h2 { font-size: 14px; margin: 0; font-weight: 600; }
-button, input, select {
+button, input, select, textarea {
   font: inherit; color: var(--yazi); background: var(--dugme-zemin, rgba(9, 22, 37, 0.95));
   border: 1px solid var(--kenar); border-radius: 8px; padding: 6px 9px;
 }
 button { cursor: pointer; transition: border-color .15s, box-shadow .15s, background .15s; }
 button:hover:not(:disabled) { border-color: var(--kenar-guclu); box-shadow: 0 0 10px rgba(56, 189, 248, .25); }
-button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible, .menu-oge:focus-visible {
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible, .menu-oge:focus-visible {
   outline: 2px solid var(--neon); outline-offset: 1px;
 }
 button:disabled { opacity: .45; cursor: default; }
@@ -409,8 +409,12 @@ button.buyuk:disabled { opacity: .35; filter: grayscale(.6); box-shadow: none; }
 .satir .ek { display: block; color: var(--soluk); font-size: 10.5px; margin-top: 2px; }
 .oneri-dugmeleri { display: flex; gap: 6px; margin-top: 4px; }
 .oneri-dugmeleri button { padding: 2px 8px; font-size: 11.5px; }
-.komut-formu { display: flex; gap: 6px; }
-.komut-formu input { flex: 1; min-width: 0; border-radius: 999px; padding: 6px 12px; }
+.komut-formu { display: flex; gap: 6px; align-items: flex-end; }
+/* Mesaj kutusu yazdıkça aşağı doğru büyür (en çok ~5 satır), sonra kendi içinde kayar. */
+.komut-formu textarea {
+  flex: 1; min-width: 0; border-radius: 17px; padding: 6px 12px; line-height: 20px;
+  height: 34px; max-height: 112px; resize: none; overflow-y: hidden; display: block;
+}
 button.ses, button.gonder { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 50%; flex: none; }
 button.ses { color: var(--neon); }
 button.ses rect { stroke: none; }
@@ -678,7 +682,7 @@ html[data-tema="acik"] .zil { background: rgba(255, 255, 255, .75); border-color
 html[data-tema="acik"] .satir { background: rgba(255, 255, 255, .8); border-color: rgba(203, 216, 232, .8); box-shadow: 0 2px 6px rgba(30, 64, 120, .05); }
 html[data-tema="acik"] .satir.pilot { background: linear-gradient(135deg, #3b82f6, #2563eb); color: #fff; border-color: transparent; }
 html[data-tema="acik"] .satir.pilot .kim { color: #dbeafe; }
-html[data-tema="acik"] .komut-formu input { background: rgba(255, 255, 255, .85); border-color: rgba(203, 216, 232, .9); }
+html[data-tema="acik"] .komut-formu textarea { background: rgba(255, 255, 255, .85); border-color: rgba(203, 216, 232, .9); }
 html[data-tema="acik"] .harita-alani { border: 1px solid rgba(255, 255, 255, .9); box-shadow: 0 12px 34px rgba(30, 64, 120, .16); }
 html[data-tema="acik"] .grafik .cizgi { stroke: #2563eb; filter: drop-shadow(0 2px 3px rgba(37, 99, 235, .35)); }
 html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }

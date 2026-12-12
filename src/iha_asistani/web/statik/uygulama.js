@@ -897,6 +897,7 @@ function sesliKomut() {
       }
     }
     kutu.value = metin;
+    kutuyuBoyutla();
     if (e.results[e.results.length - 1].isFinal) {
       ses.metin = metin.trim();
       if (ses.sonucAni === null) ses.sonucAni = performance.now();
@@ -1219,12 +1220,31 @@ $("d-pil-ayarla").addEventListener("click", () => {
 
 // --------------------------------------------------------------- olaylar
 
+// Mesaj kutusu yazı uzadıkça büyür; CSS'teki max-height'a (~5 satır) gelince kendi içinde kayar.
+function kutuyuBoyutla() {
+  const kutu = $("komut-metni");
+  kutu.style.height = "auto";
+  const azami = parseFloat(getComputedStyle(kutu).maxHeight) || 112;
+  const yukseklik = Math.min(kutu.scrollHeight + 2, azami);   // +2: üst ve alt kenarlık
+  kutu.style.height = `${Math.max(yukseklik, 34)}px`;
+  kutu.style.overflowY = kutu.scrollHeight + 2 > azami ? "auto" : "hidden";
+}
+$("komut-metni").addEventListener("input", kutuyuBoyutla);
+// Enter gönderir (tek satırlık kutudaki gibi); Shift+Enter alt satıra geçer.
+$("komut-metni").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+    e.preventDefault();
+    $("komut-formu").requestSubmit();
+  }
+});
+
 $("komut-formu").addEventListener("submit", (e) => {
   e.preventDefault();
   const kutu = $("komut-metni");
-  const metin = kutu.value.trim();
+  const metin = kutu.value.replace(/\s+/g, " ").trim();   // alt satırlar tek boşluk olur
   if (!metin || durum.mesgul) return;
   kutu.value = "";
+  kutuyuBoyutla();
   metinGonder(metin);
 });
 

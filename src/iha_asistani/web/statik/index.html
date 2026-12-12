@@ -9,7 +9,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- Seçilen tema (açık/koyu) sayfa çizilmeden uygulanır, ekran bir an yanıp sönmesin; ?tema=acik / ?tema=koyu ile de seçilebilir (tez görüntüleri için) -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/stil.css?v=85">
+  <link rel="stylesheet" href="/statik/stil.css?v=86">
 </head>
 <body>
 <div class="iskelet">
@@ -256,7 +256,8 @@
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>
             </svg>
           </button>
-          <input id="komut-metni" type="text" autocomplete="off" placeholder="Mesajınızı yazın…" maxlength="500">
+          <textarea id="komut-metni" rows="1" autocomplete="off" placeholder="Mesajınızı yazın…" maxlength="500"
+                    title="Enter: gönder · Shift+Enter: alt satır"></textarea>
           <button type="submit" class="gonder" aria-label="Gönder">
             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12l16-8-6 16-2-6z"/></svg>
           </button>
@@ -328,6 +329,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/statik/gercek_harita.js?v=82"></script>
-  <script src="/statik/uygulama.js?v=84"></script>
+  <script src="/statik/uygulama.js?v=85"></script>
 </body>
 </html>
