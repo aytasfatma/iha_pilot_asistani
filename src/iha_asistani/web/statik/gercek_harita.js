@@ -60,7 +60,9 @@
     });
     const uydu = L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-        maxZoom: 19,
+        // Esri'de bu bölgenin 19. seviye fotoğrafı yok ("Map data not yet available" gri kareleri, 12 Aralık):
+        // 18'in fotoğrafı istenir, 19'da büyütülerek gösterilir.
+        maxZoom: 19, maxNativeZoom: 18,
         attribution: "Tiles &copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community",
       });
     const katmanlar = { "Uydu (Esri)": uydu, "Sokak (OpenStreetMap)": sokak };
