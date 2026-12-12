@@ -550,7 +550,7 @@ class UcusYoneticisi:
         kaynak = "canlı ölçüm, Open-Meteo" if self.hava_canli else "elle girilen hava"
         yon = _ESTIGI_YON[round((h.ruzgar_yonu_derece % 360) / 45) % 8]
         gorus = "10 km'den fazla" if h.gorus_m >= 10_000 else f"{_sayi(h.gorus_m)} m"
-        olcum = (f"Şu anki hava ({kaynak}): rüzgâr {_sayi(h.ruzgar_kt)} kt, {yon} esiyor; görüş {gorus}; "
+        olcum = (f"Şu anki hava ({kaynak}): rüzgâr {h.ruzgar_kt:.0f} kt, {yon} esiyor; görüş {gorus}; "
                  f"yağış saatte {_sayi(h.yagis_mm_saat)} mm.")
         asilan = []
         if h.ruzgar_kt > a.ucus_azami_ruzgar_kt:
