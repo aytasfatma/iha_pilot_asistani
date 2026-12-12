@@ -51,6 +51,9 @@
     harita = L.map(kap, { zoomControl: true, attributionControl: true, zoomSnap: 0.25 });
     // Leaflet kuralı: üzerine çizim yapmadan önce haritanın bir görünümü olmalı.
     harita.setView(kuresele(0, 0), 16);
+    // Drone ve ev her zaman en üstte: Leaflet yazı etiketlerini (650) simgelerin (600) üstüne çiziyor; harita
+    // uzaklaşınca "Akaryakıt istasyonu" gibi etiketler ortadaki drone'u ve evi kapatıyordu (12 Aralık).
+    harita.createPane("ustSimgeler").style.zIndex = 660;
     const sokak = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> katkıda bulunanlar',
@@ -85,7 +88,8 @@
     rotaCizgisi = L.polyline([], { color: "#34d399", weight: 2.5, dashArray: "6 6", opacity: 0.85, interactive: false })
       .addTo(harita);
     // Araç: parlayan halka içinde drone simgesi (yerdeyken gri).
-    arac = L.marker(kuresele(0, 0), { icon: droneSimgesi(false), interactive: false, keyboard: false })
+    arac = L.marker(kuresele(0, 0), { icon: droneSimgesi(false), interactive: false, keyboard: false,
+                                      pane: "ustSimgeler", zIndexOffset: 1000 })
       .addTo(harita).bindTooltip("", { permanent: true, direction: "right", offset: [18, 0], className: "harita-etiket" });
     harita.on("click", (e) => {
       const [x, y] = yerele(e.latlng.lat, e.latlng.lng);
@@ -149,7 +153,7 @@
         .addTo(katman).bindTooltip(`<span class="igne">⬤</span>${ad}`, { permanent: true, direction: "right", className: "harita-etiket yer" });
     }
     L.marker(kuresele(0, 0), {
-      icon: L.divIcon({ className: "harita-ev", html: "H", iconSize: [16, 16] }),
+      icon: L.divIcon({ className: "harita-ev", html: "H", iconSize: [16, 16] }), pane: "ustSimgeler",
       title: H.ev_konumu && !H.ev_konumu.dogrulandi ? "Ev (yaklaşık konum, doğrulanmadı)" : "Ev",
     }).addTo(katman);
     if (secili) secili.addTo(katman);
