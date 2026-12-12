@@ -89,3 +89,19 @@ Gemini kayıtları fa996a0'dan sonra. Ham sonuçlar: `kayitlar/olcum_kullanim_se
 - **gemini-4-hydrogen ve gemini-3.8-flash** ölçülemedi (Hydrogen 11 Aralık'ta menüden çıkarıldı, yerine Llama): 11 Aralık 18:30–19:40 (TR) arası istekler HTTP 503
   "yoğun talep" ya da 20 sn zaman aşımıyla düştü. Sabah tekrar denenecek.
 - Bu küme geliştirme setidir (kurallar buna bakılarak yazıldı). Asıl sonuç D1 ile ölçülecek.
+
+## 12 Aralık: talimat sürüm 4 ("bilgi" eylemi, C yolu)
+
+Model artık soru ve yapamadığı isteklerde yalnız konuyu seçiyor (hava, hiz, goreli_yon, engel, kalabalik,
+hava_kosulu, inis_noktasi); cevabı ve sayıları uçuş yöneticisi gerçek veriden kuruyor. Aynı gün kodla 3 düzeltme
+de yapıldı (yükseklik sözcüğü şartı, mesafesiz yön sorusu, evin üstünde "eve dön").
+
+| Model | Doğru (64) | Uydurma | Yanlış | Ortanca süre |
+|---|---|---|---|---|
+| Qwen 2.5 7B (yerel) | 60 (%94) | 3 | 1 | 5,2 sn |
+| gemini-3.5-flash-lite (Google) | 64 (%100) | 0 | 0 | 0,7 sn |
+
+- **Qwen:** toplam değişmedi. "pil durmumuz nedir" artık doğru (durum). Yeni hata: anlamsız "geniş sağlamdı diye
+  biliyorum" → bilgi/engel (beklenen: soru). Araç hareket etmez, yalnız yersiz bir bilgi cümlesi çıkar.
+- **12 Aralık elle deneme cümleleri** (Fatma'nın Gemini denemesi, 15 cümle, geliştirme): Qwen 11/15, Gemini 14/15.
+  Kaçanlar soruya döndü; Qwen "ileriye git"e "100 m doğu" uydurdu, uydurma yakalayıcı durdurdu.
