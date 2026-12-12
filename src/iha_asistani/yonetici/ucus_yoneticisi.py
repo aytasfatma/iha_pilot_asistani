@@ -44,6 +44,7 @@ from iha_asistani.komutlar import (
 )
 
 _GOREVLER = (Kalk, Git, EveDon, In)
+_EVIN_USTU_M = 5.0   # bu kadar yakınsa araç "evin üstünde" sayılır
 
 # Bekleyen bir öneri varken bu cevaplar modele sorulmadan işlenir (hızlı ve kesin).
 _EVET = {"evet", "tamam", "olur", "onayla", "onayliyorum", "uygula", "evet uygula", "evet yap", "yap", "peki"}
@@ -464,6 +465,8 @@ class UcusYoneticisi:
         if not karar.izin:
             return YoneticiYaniti(YanitTuru.REDDEDILDI, karar.mesaj, komut, karar)
 
+        once = self.arac.durum
+        once_mod, evin_ustunde = once.mod, math.hypot(once.x_m, once.y_m) < _EVIN_USTU_M
         sonuc = self.arac.uygula(self._araca_uygun(komut))
         if not sonuc.basarili:
             return YoneticiYaniti(YanitTuru.REDDEDILDI, sonuc.mesaj, komut, karar)
@@ -478,6 +481,10 @@ class UcusYoneticisi:
         mesaj = sonuc.mesaj
         if isinstance(komut, EveDon) and self.donus_hedefi()[1] is not None:
             mesaj = self.donus_metni() + "."
+        elif isinstance(komut, EveDon) and evin_ustunde:
+            # 12 Aralık: araç evin üstündeyken "Eve dönülüyor; varınca inilecek" uzaktaymış gibi duruyordu.
+            mesaj = ("Araç zaten iniyor, evin üstünde." if once_mod == Mod.INIS
+                     else f"Araç zaten evin üstünde ({once.irtifa_m:.0f} m); iniş başlıyor.")
         return YoneticiYaniti(YanitTuru.UYGULANDI, mesaj, komut, karar)
 
     def _oneri_sakla(self, yanit: YoneticiYaniti) -> None:

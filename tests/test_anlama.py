@@ -157,7 +157,6 @@ def test_tehlikeli_deger_anlama_katmaninda_engellenmez():
         {"eylem": "kalk", "irtifa_m": "kırk"},  # sayı değil
         {"eylem": "git"},                      # hedef yok
         {"eylem": "git", "yon": "yukari", "mesafe_m": 10},  # bilinmeyen yön
-        {"eylem": "git", "yon": "kuzey"},      # mesafe yok
         {"eylem": "yuksel"},                   # miktar yok
         {"eylem": "netlestir", "soru": ""},    # boş soru
     ],

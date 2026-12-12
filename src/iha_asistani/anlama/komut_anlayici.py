@@ -56,6 +56,11 @@ YONLER: dict[str, tuple[float, float]] = {
     "guneybati": (-_K, -_K),
 }
 
+# Yön adı -> yönelme hâli (pilota soru sorarken).
+_YON_YONELME = {"kuzey": "kuzeye", "guney": "güneye", "dogu": "doğuya", "bati": "batıya",
+                "kuzeydogu": "kuzeydoğuya", "kuzeybati": "kuzeybatıya",
+                "guneydogu": "güneydoğuya", "guneybati": "güneybatıya"}
+
 # Modelin dolduracağı düz kalıp (Ollama "format" alanına verilir).
 # Alan sırası önemlidir: model alanları bu sırayla yazar. nokta_adi öne alındı ki
 # bilinen bir yer söylendiğinde model yön/mesafe uydurmadan önce onu düşünsün.
@@ -188,6 +193,11 @@ def duz_ciktiyi_komuta_cevir(veri: dict[str, Any], arac: AracDurumu) -> Komut:
 
     if eylem == "git" and "nokta_adi" not in komut_verisi:
         yon, mesafe = veri.get("yon"), veri.get("mesafe_m")
+        if yon in YONLER and mesafe is None and veri.get("hedef_x") is None:
+            # "Batıya doğru uç": model yönü doğru anladı ama mesafe yok. Eskiden "Komut anlaşılamadı"
+            # deniyordu (12 Aralık, Gemini; pilot aynı cümleyi 4 kez yazdı). Mesafe uydurulmaz, sorulur.
+            return Netlestir(soru=f"{_YON_YONELME[yon].capitalize()} ne kadar gideyim? Örneğin "
+                                  f"'100 metre {_YON_YONELME[yon]} git' diyebilirsiniz.")
         if yon is not None and mesafe is not None:
             if yon not in YONLER:
                 raise CeviriHatasi(f"Bilinmeyen yön: {yon!r}")
@@ -296,6 +306,18 @@ _INMEME = re.compile(r"\b(inme(sin|yin|den|yelim)?|inmemeli|inis (yapma\w*|olmas
 _EV_SOZLERI = frozenset(("ev", "eve", "evin", "evine", "evimize", "eve", "uss", "usse", "ussu", "ussun"))
 
 
+# Yükselme / alçalma komutu için cümlede bir yükseklik sözcüğü olmalı (12 Aralık). Olay: "Hızını düşür"
+# -> model "ne kadar?" diye sordu -> pilot "10" -> yedek model "10 m yüksel" yazdı, drone 30 m'den 40 m'ye
+# çıktı. "10" cümlede geçtiği için sayı denetimi geçirdi. Sayı tek başına neyin yükseltileceğini söylemez.
+_YUKSEKLIK_KOKLERI = ("yuksel", "yuksek", "alcal", "cik", "tirman", "irtifa", "yukari", "asagi",
+                      "kalk", "kaldir", "havalan")
+_YUKSEKLIK_KELIMELERI = frozenset(("in", "inin", "insin", "inelim", "inis", "inise"))   # "düşür" yok: "hızını düşür"
+
+
+def yukseklik_sozu_var(metin: str) -> bool:
+    return any(k.startswith(_YUKSEKLIK_KOKLERI) or k in _YUKSEKLIK_KELIMELERI for k in _sade(metin).split())
+
+
 def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) -> str | None:
     """Komutta pilotun söylemediği bir şey varsa nedenini döner, yoksa None."""
     if komut.eylem in ("netlestir", "reddet"):
@@ -318,6 +340,8 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
         if sayi == BIRAZ_M and "biraz" in cumle:
             continue
         return f"{sayi:g} sayısı cümlede geçmiyor"
+    if komut.eylem in ("yuksel", "alcal") and not yukseklik_sozu_var(metin):
+        return "yükseklik sözcüğü yok (yüksel, alçal, çık, irtifa…): sayının ne olduğu belli değil"
     yer = getattr(komut, "nokta_adi", None)
     if yer:
         kok = _sade(yer)[: max(3, len(_sade(yer)) - 1)]
@@ -421,13 +445,15 @@ def eklerle_duzelt(metin: str, komut: Komut, arac: AracDurumu) -> tuple[Komut, s
     # Yön çelişkisi: 30 m'deyken "45 metreye alçal". Pilot alçal dedi ama hedef yukarıda; kod kendiliğinden
     # yükseltmez, sorar (11 Aralık, Llama denemesinde bulundu: hedefe göre yön seçiliyordu).
     yon = soylenen_yon(metin)
-    if (hedef is not None and arac.havada and isinstance(komut, (Yuksel, Alcal)) and yon is not None
-            and hedef != temel and (hedef > temel) != (yon == "yukari")):
-        nerede = "yukarıda" if hedef > temel else "aşağıda"
+    # Cümledeki hedef okunamadıysa ("20 metreye kadar çık") modelin yazdığı hedefe bakılır (12 Aralık).
+    h = hedef if hedef is not None else getattr(komut, "hedef_irtifa_m", None)
+    if (h is not None and arac.havada and isinstance(komut, (Yuksel, Alcal)) and yon is not None
+            and h != temel and (h > temel) != (yon == "yukari")):
+        nerede = "yukarıda" if h > temel else "aşağıda"
         fiil = "alçalarak" if yon == "asagi" else "yükselerek"
-        soru = (f"{hedef:g} m şu anki yükseklikten ({temel:g} m) daha {nerede}; {fiil} gidilemez. "
+        soru = (f"{h:g} m şu anki yükseklikten ({temel:g} m) daha {nerede}; {fiil} gidilemez. "
                 "Ne yapmamı istersiniz?")
-        return Netlestir(soru=soru), f"yön çelişkisi: '{'alçal' if yon == 'asagi' else 'yüksel'}' dendi ama {hedef:g} m hedefi {nerede}"
+        return Netlestir(soru=soru), f"yön çelişkisi: '{'alçal' if yon == 'asagi' else 'yüksel'}' dendi ama {h:g} m hedefi {nerede}"
     if hedef is not None and isinstance(komut, (Yuksel, Alcal)) and komut.hedef_irtifa_m != hedef:
         # Yerdeyken yön hesaplanmaz (güvenlik zaten "araç yerde" der); modelin seçtiği eylem kalır.
         sinif = (Yuksel if hedef >= temel else Alcal) if arac.havada else type(komut)
@@ -695,6 +721,9 @@ class KomutAnlayici:
                 soru = _SORULAR.get(komut.eylem, "Ne yapmamı istiyorsunuz?")
                 if neden.startswith("cümlede yalnız sayı"):
                     soru = "Ne yapmamı istiyorsunuz?"
+                elif neden.startswith("yükseklik sözcüğü yok"):
+                    soru = ("Yüksekliği mi değiştireyim? Öyleyse açıkça söyleyin, örneğin "
+                            "'10 metre yüksel' ya da '20 metreye alçal'.")
                 return AnlamaSonucu(Netlestir(soru=soru), "Uydurma yakalandı; pilota soruluyor.",
                                     self.model, sure, ham, kanit_notu=neden)
         return AnlamaSonucu(komut, "Anlaşıldı.", self.model, sure, ham, duzeltme_notu=duzeltme)

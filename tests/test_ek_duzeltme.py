@@ -194,3 +194,57 @@ def test_yon_celiskisinde_kendiliginden_yon_secilmez_sorulur(metin, model, arac,
 ])
 def test_yon_tutarliysa_ya_da_soylenmediyse_soru_sorulmaz(metin, model, arac, beklenen):
     assert anla(metin, model, arac).komut == beklenen
+
+
+# ------------------------------------------------------------------ 12 Aralık: Gemini elle denemesi
+
+def test_hizini_dusur_sonra_yalniz_sayi_yukseltmez():
+    """Olay: "Hızını düşür" -> "Hızı ne kadar düşüreyim?" -> "10" -> yedek Qwen "10 m yüksel" -> 30'dan 40 m'ye.
+    Sayı cümlede geçiyordu; ama yükseklik sözcüğü yok: sorulur."""
+    from iha_asistani.anlama.komut_anlayici import AcikSoru
+    onceki = AcikSoru(cumle="Önümüzdeki bölgede rüzgar biraz kuvvetleniyor. Hızını düşür",
+                      soru="Hızı ne kadar düşüreyim?")
+    s = KomutAnlayici(Sahte({"eylem": "yuksel", "miktar_m": 10}), nokta_adlari=NOKTALAR, hizli_yol=False).anla(
+        "10", HAVADA, onceki, 30)
+    assert isinstance(s.komut, Netlestir) and "yükseklik sözcüğü" in s.kanit_notu
+    assert "10 metre yüksel" in s.komut.soru
+
+
+@pytest.mark.parametrize("metin, model, beklenen", [
+    ("biraz daha yüksel", {"eylem": "yuksel", "miktar_m": 5}, Yuksel(miktar_m=5)),
+    ("irtifayı 60 metreye çıkar", {"eylem": "yuksel", "hedef_irtifa_m": 60}, Yuksel(hedef_irtifa_m=60)),
+    ("10 metre aşağı in", {"eylem": "alcal", "miktar_m": 10}, Alcal(miktar_m=10)),
+    ("60 metreye kalk", {"eylem": "kalk", "irtifa_m": 60}, Yuksel(hedef_irtifa_m=60)),   # havada: yükselme
+    ("Biraz daha yüksel, 20 metreye kadar çık.", {"eylem": "yuksel", "hedef_irtifa_m": 20}, Alcal(hedef_irtifa_m=20)),
+])
+def test_yukseklik_sozu_olan_cumleler_eskisi_gibi(metin, model, beklenen):
+    # Son örnek 50 m'deyken: 20 m hedefi aşağıda, "yüksel" denmiş -> yön çelişkisi (11 Aralık kuralı) sorar.
+    s = anla(metin, model)
+    if metin.startswith("Biraz daha yüksel, 20"):
+        assert isinstance(s.komut, Netlestir) and "yön çelişkisi" in s.duzeltme_notu
+    else:
+        assert s.komut == beklenen
+
+
+@pytest.mark.parametrize("yon, yazi", [("bati", "Batıya"), ("kuzeydogu", "Kuzeydoğuya"), ("guney", "Güneye")])
+def test_mesafesiz_yon_anlasilamadi_degil_mesafe_sorulur(yon, yazi):
+    s = anla("batıya doğru uç", {"eylem": "git", "yon": yon})
+    assert isinstance(s.komut, Netlestir) and s.komut.soru.startswith(f"{yazi} ne kadar gideyim?")
+
+
+def test_mesafe_sorusunun_cevabi_yonle_birlesir():
+    from iha_asistani.anlama.komut_anlayici import AcikSoru
+    onceki = AcikSoru(cumle="batıya doğru uç", soru="Batıya ne kadar gideyim?")
+    s = KomutAnlayici(Sahte({"eylem": "git", "yon": "bati", "mesafe_m": 100}), nokta_adlari=NOKTALAR,
+                      hizli_yol=False).anla("100", HAVADA, onceki, 30)
+    assert isinstance(s.komut, Git) and s.komut.hedef == Nokta(x=-100, y=0) and s.kanit_notu is None
+
+
+def test_evin_ustundeyken_eve_don_mesaji():
+    ustunde = AracDurumu(irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30)
+    y = UcusYoneticisi(BasitSimulator(baslangic=ustunde), GuvenlikKatmani())
+    cevap = y.komut_isle(EveDon())
+    assert cevap.mesaj == "Araç zaten evin üstünde (30 m); iniş başlıyor."
+    uzakta = AracDurumu(x_m=100, y_m=50, irtifa_m=30, havada=True, mod=Mod.BEKLE, hedef_irtifa_m=30)
+    y2 = UcusYoneticisi(BasitSimulator(baslangic=uzakta), GuvenlikKatmani())
+    assert y2.komut_isle(EveDon()).mesaj == "Eve dönülüyor; varınca inilecek."
