@@ -106,3 +106,18 @@ def test_canli_hava_alinamadiysa_guvenlik_panelinde_sari():
     s = Sunucu(yon, zamani_otomatik_ilerlet=False, canli_hava=c)
     hava = next(x for x in s.telemetri()["guvenlik"] if x["ad"] == "Hava")
     assert hava["durum"] == "uyari" and "alınamadı" in hava["metin"]
+
+
+def test_gokyuzu_alanlari_ayristirilir_yoksa_none():
+    """12 Aralık: simge ve panel rengi için sıcaklık, bulut, gündüz ve hava kodu (kurallara girmez)."""
+    yanit = {"current": {**ORNEK_YANIT["current"], "temperature_2m": -2.5, "cloud_cover": 85,
+                         "is_day": 0, "weather_code": 71}}
+    o = yanittan_olcum(yanit)
+    assert (o.sicaklik_c, o.bulut_yuzde, o.gunduz, o.hava_kodu) == (-2.5, 85.0, False, 71)
+    eski = yanittan_olcum(ORNEK_YANIT)   # eski biçim: bu alanlar yok
+    assert (eski.sicaklik_c, eski.bulut_yuzde, eski.gunduz, eski.hava_kodu) == (None, None, None, None)
+
+
+def test_gokyuzu_guvenlik_havasina_girmez():
+    o = yanittan_olcum({"current": {**ORNEK_YANIT["current"], "temperature_2m": -10, "cloud_cover": 100}})
+    assert o.hava_durumu(0) == yanittan_olcum(ORNEK_YANIT).hava_durumu(0)

@@ -9,7 +9,7 @@
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <!-- Seçilen tema (açık/koyu) sayfa çizilmeden uygulanır, ekran bir an yanıp sönmesin; ?tema=acik / ?tema=koyu ile de seçilebilir (tez görüntüleri için) -->
   <script>try { const q = new URLSearchParams(location.search).get("tema"); if (q === "acik" || q === "koyu") localStorage.setItem("tema", q); if (localStorage.getItem("tema") === "acik") document.documentElement.dataset.tema = "acik"; } catch (e) {}</script>
-  <link rel="stylesheet" href="/statik/stil.css?v=86">
+  <link rel="stylesheet" href="/statik/stil.css?v=90">
 </head>
 <body>
 <div class="iskelet">
@@ -300,6 +300,7 @@
           <span><small>Görüş</small><b id="s-gorus">—</b></span>
           <span><small>Yağış</small><b id="s-yagis">—</b></span>
           <span title="Ani rüzgâr (son 15 dk en yüksek, 10 m); yalnız gösterilir, kurallara girmez"><small>Hamle</small><b id="s-hamle">—</b></span>
+          <span title="2 m sıcaklık (Open-Meteo); yalnız gösterilir, kurallara girmez"><small>Sıcaklık</small><b id="s-sicaklik">—</b></span>
         </div>
         <b id="t-hava" hidden>—</b>
         <span hidden>Oturum: <span id="s-sure">—</span></span>
@@ -329,6 +330,6 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script src="/statik/gercek_harita.js?v=84"></script>
-  <script src="/statik/uygulama.js?v=85"></script>
+  <script src="/statik/uygulama.js?v=86"></script>
 </body>
 </html>

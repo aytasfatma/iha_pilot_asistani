@@ -386,6 +386,9 @@ class Sunucu:
                 "hata": c.hata, "yas_dk": None if yas is None else round(yas, 1),
                 "zaman": o.zaman if o else None,
                 "hamle_kt": o.hamle_kt if o else None,
+                # Yalnız simge, sıcaklık yazısı ve panel rengi için (kurallara girmez).
+                "gokyuzu": {"sicaklik_c": o.sicaklik_c, "bulut_yuzde": o.bulut_yuzde,
+                            "gunduz": o.gunduz, "hava_kodu": o.hava_kodu} if o else None,
                 "ruzgar_kt": {"10": o.ruzgar_10m_kt, "80": o.ruzgar_80m_kt, "120": o.ruzgar_120m_kt} if o else None,
             })
         return bilgi

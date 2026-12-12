@@ -12,6 +12,10 @@ Rüzgâr yükseklikle artar: güvenlik katmanına aracın o anki irtifasındaki 
 (10, 80, 120 m değerleri arasında doğrusal ara değer). Yerdeyken 10 m değeri kullanılır.
 Hamle şimdilik yalnız ekranda gösterilir, kurallara girmez.
 
+Gökyüzü (12 Aralık): sıcaklık (2 m, °C), bulut oranı (%), gündüz mü (is_day) ve WMO hava kodu da alınır.
+Bunlar YALNIZ ekrandaki hava simgesi ve panel rengi içindir; güvenlik kurallarına girmez. (Soğukta pil
+daha çabuk biter; bunun kurala dönüşmesi gelecek çalışmadır.) Eski kayıtlarda bu alanlar yoktur: None.
+
 Bu modül deney ölçümlerinde (D2, D3) ve testlerde kullanılmaz; yalnız pilot ekranı açar.
 """
 
@@ -28,7 +32,8 @@ from iha_asistani.hava import HavaDurumu
 
 ADRES = "https://api.open-meteo.com/v1/forecast"
 ALANLAR = ("wind_speed_10m", "wind_speed_80m", "wind_speed_120m", "wind_direction_10m",
-           "wind_gusts_10m", "visibility", "precipitation")
+           "wind_gusts_10m", "visibility", "precipitation",
+           "temperature_2m", "cloud_cover", "is_day", "weather_code")
 KAYNAK_ADI = "Open-Meteo"
 
 
@@ -42,6 +47,11 @@ class CanliOlcum:
     gorus_m: float
     yagis_mm_saat: float
     zaman: str          # Open-Meteo'nun verdiği geçerlilik zamanı (yerel saat)
+    # Yalnız ekran için (kurallara girmez); yanıtta yoksa None.
+    sicaklik_c: float | None = None
+    bulut_yuzde: float | None = None
+    gunduz: bool | None = None
+    hava_kodu: int | None = None   # WMO kodu: 45/48 sis, 71-77 ve 85/86 kar, 95-99 fırtına
 
     def yukseklikteki_ruzgar_kt(self, irtifa_m: float) -> float:
         """10 / 80 / 120 m değerleri arasında doğrusal ara değer; dışında uçtaki değer."""
@@ -71,7 +81,15 @@ def yanittan_olcum(veri: dict) -> CanliOlcum:
         gorus_m=float(c["visibility"]),
         yagis_mm_saat=round(float(c["precipitation"]) * 3600 / aralik_s, 2),
         zaman=str(c["time"]),
+        sicaklik_c=_sayi(c.get("temperature_2m")),
+        bulut_yuzde=_sayi(c.get("cloud_cover")),
+        gunduz=None if c.get("is_day") is None else bool(c["is_day"]),
+        hava_kodu=None if c.get("weather_code") is None else int(c["weather_code"]),
     )
+
+
+def _sayi(deger: object) -> float | None:
+    return None if deger is None else float(deger)
 
 
 def open_meteo_cek(enlem: float, boylam: float, zaman_asimi_s: float = 10.0) -> CanliOlcum:

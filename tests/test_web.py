@@ -384,18 +384,19 @@ def test_arayuz_sesli_yanit_verir(istemci_ve_sunucu):
 
 def test_yeni_pilot_ekrani_duzeni(istemci_ve_sunucu):
     """Yeni düzen: üst bilgi kartları, uydu/sokak katmanı, kontrol paneli, sohbet, sistem durumu şeridi.
-    Ekranda yalnız sistemin ürettiği bilgiler olmalı (sahte sıcaklık, nem, sinyal yok)."""
+    Ekranda yalnız sistemin ürettiği bilgiler olmalı (sahte nem, sinyal yok). Sıcaklık 12 Aralık'tan beri
+    gerçek: Open-Meteo'dan gelir, canlı hava yoksa "—" yazar (test_canli_hava)."""
     istemci, _ = istemci_ve_sunucu
     sayfa = istemci.get("/").text
     for oge in ("t-mod", "t-irtifa", "t-hiz", "t-pil", "pil-cubuk", "t-kalan-ucus", "guvenlik-listesi",
                 "guvenlik-ozet", "t-gorev", "t-hava", "t-eve-donus", "t-eve-pil", "s-ruzgar", "s-gorus", "s-yagis",
-                "s-hamle", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
+                "s-hamle", "s-sicaklik", "hava-kaynak", "s-zaman", "s-sure", "konsol", "komut-formu", "menu-deney", "menu-yardim",
                 "yardim-kutusu", "zil", "zil-sayi", "uyari-listesi", "uyari-satirlari", "t-son-karar", "t-son-komut", "oneri-uygula", "guvenlik-kart",
                 "t-ucus-sure", "t-irtifa-degisim", "telemetri-grafik", "hava-karar",
                 "nokta-ara", "kalk-azalt", "kalk-artir", "sekme-kontrol", "sekme-deney",
                 "dugme-notu", "s-firtina", "s-pil-kritik", "s-baglanti", "s-notam-rota", "s-normal"):
         assert f'id="{oge}"' in sayfa, oge
-    for sahte in ("Sıcaklık", "Nem", "Sinyal", "Yağış ihtimali", "Kurs", "Görevler", "Ayarlar"):
+    for sahte in ("Nem", "Sinyal", "Yağış ihtimali", "Kurs", "Görevler", "Ayarlar"):
         assert sahte not in sayfa, sahte
     assert set(istemci.get("/api/harita").json()["hava_sinirlari"]) == {
         "azami_ruzgar_kt", "asgari_gorus_m", "azami_yagis_mm_saat"}

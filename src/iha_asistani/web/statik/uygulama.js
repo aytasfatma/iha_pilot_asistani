@@ -426,6 +426,8 @@ function havaKaynagiGoster(k) {
     $("d-hava-normal").title = "Havayı sakin yapar (rüzgâr 0, görüş 10 km, yağış 0)";
   }
   $("s-hamle").textContent = k.tur === "canli" && k.hamle_kt != null ? `${k.hamle_kt.toFixed(0)} kt` : "—";
+  const g = k.tur === "canli" ? k.gokyuzu : null;
+  $("s-sicaklik").textContent = g && g.sicaklik_c != null ? `${Math.round(g.sicaklik_c)} °C` : "—";
 }
 
 // Hava paneli: sistemin kullandığı hava ve uçuş sınırlarına göre karar.
@@ -438,13 +440,39 @@ function havaPaneli(h) {
   const karar = $("hava-karar");
   karar.textContent = sorunlar.length ? `Sınır aşıldı: ${sorunlar.join(", ")}` : "Uçuşa uygun";
   karar.classList.toggle("uyari", sorunlar.length > 0);
-  const tur = h.yagis_mm_saat > 0 ? "yagmur" : h.gorus_m < 3000 ? "sis" : h.ruzgar_kt >= 15 ? "ruzgar" : "acik";
+  // Gökyüzü (Open-Meteo: bulut, gündüz, sıcaklık, hava kodu) yalnız canlı havada var; elle / deney havasında
+  // eskisi gibi yalnız rüzgâr, görüş ve yağışa bakılır. Uçuşu etkileyenler (yağış, kar, sis, rüzgâr) önce gelir.
+  const k = durum.havaKaynagi;
+  const g = (k && k.tur === "canli" && k.gokyuzu) || {};
+  const kod = g.hava_kodu;
+  const kar = (kod >= 71 && kod <= 77) || kod === 85 || kod === 86
+    || (h.yagis_mm_saat > 0 && g.sicaklik_c != null && g.sicaklik_c <= 0);
+  const gece = g.gunduz === false;
+  const tur = kar ? "kar" : h.yagis_mm_saat > 0 ? "yagmur" : (h.gorus_m < 3000 || kod === 45 || kod === 48) ? "sis"
+    : h.ruzgar_kt >= 15 ? "ruzgar"
+    : g.bulut_yuzde == null ? (gece ? "gece" : "parcali")
+    : g.bulut_yuzde >= 70 ? "kapali" : gece ? (g.bulut_yuzde >= 30 ? "gece-bulutlu" : "gece")
+    : g.bulut_yuzde >= 30 ? "parcali" : "acik";
+  // Panel rengi: havaya göre hafif bir ışıma. Kırmızı yalnız sınır aşılınca (kenarlık), hava türü için değil.
+  const soguk = g.sicaklik_c != null && g.sicaklik_c <= 0 && ["acik", "parcali", "kapali", "gece", "gece-bulutlu"].includes(tur);
+  const panel = $("hava-simge").closest(".hava-panel");
+  panel.dataset.gokyuzu = soguk ? "soguk" : tur;
+  panel.classList.toggle("sinir-asildi", sorunlar.length > 0);
+  panel.title = g.bulut_yuzde != null ? `Bulut %${Math.round(g.bulut_yuzde)}${gece ? " · gece" : " · gündüz"}`
+    + " (simge ve renk için; kurallara girmez)" : "";
   if ($("hava-simge").dataset.tur === tur) return;
   $("hava-simge").dataset.tur = tur;
   const gunes = '<circle cx="22" cy="18" r="9" fill="#fbbf24" stroke="none"/><g stroke="#fbbf24" stroke-width="2.5"><path d="M22 3v4M22 29v4M7 18h4M33 18h4M11 7l3 3M30 26l3 3M11 29l3-3M30 10l3-3"/></g>';
   const bulut = '<path d="M18 40h30a9 9 0 0 0 0-18 13 13 0 0 0-25 2 8 8 0 0 0-5 16z" fill="#dbe7f3" stroke="none"/>';
+  const kucukBulut = '<path d="M26 42h26a8 8 0 0 0 0-16 11 11 0 0 0-21 2 7 7 0 0 0-5 14z" fill="#cbd9e8" stroke="none" opacity=".9"/>';
+  const ay = '<path d="M27 6a13 13 0 1 0 12 19A11 11 0 0 1 27 6z" fill="#e2e8f0" stroke="none"/><circle cx="46" cy="9" r="1.3" fill="#e2e8f0" stroke="none"/><circle cx="52" cy="17" r="1" fill="#e2e8f0" stroke="none"/>';
   const ciz = {
-    acik: gunes + '<path d="M26 42h26a8 8 0 0 0 0-16 11 11 0 0 0-21 2 7 7 0 0 0-5 14z" fill="#cbd9e8" stroke="none" opacity=".9"/>',
+    acik: '<g transform="translate(10 6)">' + gunes + '</g>',
+    parcali: gunes + kucukBulut,
+    kapali: '<path d="M10 30h22a7 7 0 0 0 0-14 10 10 0 0 0-19 2 6 6 0 0 0-3 12z" fill="#94a3b8" stroke="none"/>' + bulut,
+    gece: '<g transform="translate(6 6)">' + ay + '</g>',
+    "gece-bulutlu": ay + kucukBulut,
+    kar: bulut + '<g fill="#e0f2fe" stroke="none"><circle cx="24" cy="45" r="1.8"/><circle cx="33" cy="47" r="1.8"/><circle cx="42" cy="45" r="1.8"/></g>',
     ruzgar: bulut + '<g stroke="#7dd3fc" stroke-width="2.5"><path d="M4 30h14M8 36h12M2 24h10"/></g>',
     sis: bulut + '<g stroke="#94a3b8" stroke-width="2.5"><path d="M10 44h44M16 48h32"/></g>',
     yagmur: bulut + '<g stroke="#60a5fa" stroke-width="2.5"><path d="M24 44l-3 4M34 44l-3 4M44 44l-3 4"/></g>',

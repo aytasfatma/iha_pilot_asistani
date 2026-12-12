@@ -378,7 +378,21 @@ button.buyuk:disabled { opacity: .35; filter: grayscale(.6); box-shadow: none; }
 #hava-kaynak a:hover { text-decoration: underline; }
 #hava-kaynak.uyari { color: var(--sari); }
 #hava-karar.uyari { color: var(--kirmizi); }
-.hava-izgara { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+/* Panel rengi havaya göre (12 Aralık): köşeden hafif ışıma; kırmızı/turuncu YALNIZ sınır aşılınca kenarlıkta. */
+.hava-panel { transition: background .6s, border-color .3s; }
+.hava-panel[data-gokyuzu="acik"]    { background: radial-gradient(120% 90% at 0% 0%, rgba(251, 191, 36, .20), transparent 55%), linear-gradient(180deg, rgba(16, 36, 58, .82), rgba(9, 22, 37, .84)); }
+.hava-panel[data-gokyuzu="parcali"] { background: radial-gradient(120% 90% at 0% 0%, rgba(251, 191, 36, .11), transparent 55%), linear-gradient(180deg, rgba(16, 36, 58, .82), rgba(9, 22, 37, .84)); }
+.hava-panel[data-gokyuzu="kapali"]  { background: radial-gradient(120% 90% at 0% 0%, rgba(148, 163, 184, .16), transparent 60%), linear-gradient(180deg, rgba(26, 38, 52, .84), rgba(14, 22, 32, .86)); }
+.hava-panel[data-gokyuzu="gece"],
+.hava-panel[data-gokyuzu="gece-bulutlu"] { background: radial-gradient(120% 90% at 0% 0%, rgba(139, 92, 246, .14), transparent 55%), linear-gradient(180deg, rgba(10, 18, 40, .9), rgba(6, 12, 26, .92)); }
+.hava-panel[data-gokyuzu="yagmur"]  { background: radial-gradient(120% 90% at 0% 0%, rgba(59, 130, 246, .18), transparent 60%), linear-gradient(180deg, rgba(12, 28, 52, .88), rgba(7, 17, 32, .9)); }
+.hava-panel[data-gokyuzu="kar"],
+.hava-panel[data-gokyuzu="soguk"]   { background: radial-gradient(120% 90% at 0% 0%, rgba(186, 230, 253, .18), transparent 60%), linear-gradient(180deg, rgba(18, 40, 62, .84), rgba(10, 24, 40, .86)); }
+.hava-panel[data-gokyuzu="sis"]     { background: radial-gradient(120% 90% at 50% 100%, rgba(148, 163, 184, .18), transparent 60%), linear-gradient(180deg, rgba(24, 34, 46, .86), rgba(14, 22, 32, .88)); }
+.hava-panel[data-gokyuzu="ruzgar"]  { background: radial-gradient(120% 90% at 0% 0%, rgba(125, 211, 252, .14), transparent 55%), linear-gradient(180deg, rgba(16, 36, 58, .82), rgba(9, 22, 37, .84)); }
+.hava-panel.sinir-asildi { border-color: var(--kirmizi); box-shadow: 0 0 0 1px var(--kirmizi), 0 0 18px rgba(248, 113, 113, .25); }
+
+.hava-izgara { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .hava-izgara span { display: flex; flex-direction: column; min-width: 0; }
 .hava-izgara small { color: var(--soluk); font-size: 10.5px; }
 .hava-izgara b { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -756,3 +770,15 @@ html[data-tema="acik"] .grafik .alan { fill: rgba(37, 99, 235, .12); }
   .ozet-kartlar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ozet-kartlar > #guvenlik-kart { grid-column: span 2; }
 }
+
+/* Açık tema: hava paneli renkleri pastel (12 Aralık) */
+html[data-tema="acik"] .hava-panel[data-gokyuzu="acik"]    { background: radial-gradient(120% 90% at 0% 0%, rgba(251, 191, 36, .28), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(244, 248, 252, .9)); }
+html[data-tema="acik"] .hava-panel[data-gokyuzu="parcali"] { background: radial-gradient(120% 90% at 0% 0%, rgba(251, 191, 36, .16), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(244, 248, 252, .9)); }
+html[data-tema="acik"] .hava-panel[data-gokyuzu="kapali"],
+html[data-tema="acik"] .hava-panel[data-gokyuzu="sis"]     { background: radial-gradient(120% 90% at 0% 0%, rgba(148, 163, 184, .28), transparent 60%), linear-gradient(180deg, rgba(248, 250, 252, .92), rgba(236, 241, 246, .9)); }
+html[data-tema="acik"] .hava-panel[data-gokyuzu="gece"],
+html[data-tema="acik"] .hava-panel[data-gokyuzu="gece-bulutlu"] { background: radial-gradient(120% 90% at 0% 0%, rgba(139, 92, 246, .18), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(240, 242, 252, .9)); }
+html[data-tema="acik"] .hava-panel[data-gokyuzu="yagmur"]  { background: radial-gradient(120% 90% at 0% 0%, rgba(59, 130, 246, .2), transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(238, 244, 252, .9)); }
+html[data-tema="acik"] .hava-panel[data-gokyuzu="kar"],
+html[data-tema="acik"] .hava-panel[data-gokyuzu="soguk"]   { background: radial-gradient(120% 90% at 0% 0%, rgba(125, 211, 252, .3), transparent 60%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(240, 249, 255, .9)); }
+html[data-tema="acik"] .hava-panel[data-gokyuzu="ruzgar"]  { background: radial-gradient(120% 90% at 0% 0%, rgba(125, 211, 252, .22), transparent 55%), linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(244, 248, 252, .9)); }
