@@ -118,8 +118,7 @@
     if (!harita) return;
     const r = (H.ev_yaricapi_m || 500) + 30;
     harita.invalidateSize();
-    // Kenar payı: uçuş alanı dairesi haritayı baştan başa doldurmasın, çevresi de görünsün.
-    harita.fitBounds([kuresele(-r, -r), kuresele(r, r)], { padding: [45, 45] });
+    harita.fitBounds([kuresele(-r, -r), kuresele(r, r)]);
   }
 
   function bolgeleriCiz(H) {
