@@ -215,15 +215,7 @@ class SurekliIzleyici:
         return []
 
     def _ulasilabilir_inis_noktasi(self, konum: Nokta, pil: float) -> Nokta | None:
-        a = self._guvenlik.ayarlar
-        bolgeler = self._guvenlik.baglam.yasak_bolgeler
-        adaylar = []
-        for n in self._guvenlik.baglam.guvenli_inis_noktalari:
-            gereken = self._guvenlik.yol_pil_yuzde(uzaklik(konum, n)) + a.kritik_pil_payi_yuzde
-            temiz = not any(rota_cokgenden_gecer_mi(konum, n, b.kose_noktalari) for b in bolgeler)
-            if gereken <= pil and temiz:
-                adaylar.append(n)
-        return min(adaylar, key=lambda n: uzaklik(konum, n), default=None)
+        return self._guvenlik.ulasilabilir_inis_noktasi(konum, pil)
 
     def _s2_varis(self, d: AracDurumu) -> None:
         h = self._b.s2_hedef

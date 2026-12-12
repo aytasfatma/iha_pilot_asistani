@@ -48,7 +48,7 @@ def test_butun_eylemler_semada_var():
     sema = json.dumps(komut_json_semasi())
     for eylem in EYLEMLER:
         assert f'"{eylem}"' in sema
-    assert len(EYLEMLER) == 12
+    assert len(EYLEMLER) == 13
 
 
 def test_json_metninden_cozulur():

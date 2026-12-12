@@ -28,6 +28,7 @@ from iha_asistani.guvenlik.kurallar import EV as EV_NOKTASI
 from iha_asistani.guvenlik.kurallar import GuvenlikKatmani, Karar
 from iha_asistani.komutlar import (
     Alcal,
+    Bilgi,
     Devam,
     Dur,
     Durum,
@@ -44,6 +45,14 @@ from iha_asistani.komutlar import (
 )
 
 _GOREVLER = (Kalk, Git, EveDon, In)
+
+# Rüzgârın estiği yön, 8 dilim (0° = kuzeyden).
+_ESTIGI_YON = ("kuzeyden", "kuzeydoğudan", "doğudan", "güneydoğudan", "güneyden", "güneybatıdan",
+               "batıdan", "kuzeybatıdan")
+
+
+def _sayi(x: float) -> str:
+    return f"{x:.0f}" if abs(x - round(x)) < 0.05 else f"{x:.1f}"
 _EVIN_USTU_M = 5.0   # bu kadar yakınsa araç "evin üstünde" sayılır
 
 # Bekleyen bir öneri varken bu cevaplar modele sorulmadan işlenir (hızlı ve kesin).
@@ -184,6 +193,8 @@ class UcusYoneticisi:
         # beklemeye geçince sıradaki ayak verilir; her ayak yine güvenlik denetiminden geçer.
         self.rota_kalan: list[Komut] = []
         self._acik_soru_zamani_s = 0.0
+        # Hava bilgisi canlı ölçüm mü (Open-Meteo) yoksa elle / deney panelinden mi? (Sunucu ayarlar.)
+        self.hava_canli = False
         # Görev olayları ("hedefe varıldı" gibi): aracın mod değişiminden çıkarılır.
         self._onceki_mod: Mod = self.arac.durum.mod
         self._son_gorev: Komut | None = None
@@ -246,8 +257,9 @@ class UcusYoneticisi:
             yanit = self._komutu_isle(oneri)  # yine güvenlik denetiminden geçer
             if yanit.tur == YanitTuru.UYGULANDI and sonraki:
                 self.rota_kalan = list(sonraki)
-                yanit = dataclasses.replace(
-                    yanit, mesaj=yanit.mesaj.rstrip(".") + f"; ardından {len(sonraki)} ayak daha (dolaşan rota).")
+                ek = ("; varınca inilecek." if sonraki == (In(),)
+                      else f"; ardından {len(sonraki)} ayak daha (dolaşan rota).")
+                yanit = dataclasses.replace(yanit, mesaj=yanit.mesaj.rstrip(".") + ek)
         else:
             yanit = YoneticiYaniti(YanitTuru.BILGI, "Tamam, öneri uygulanmadı.")
         self._kaydet(yanit, metin=metin, giris=giris or {"tur": "yazi"},
@@ -452,6 +464,8 @@ class UcusYoneticisi:
                 return YoneticiYaniti(YanitTuru.MODEL_REDDI, komut.gerekce, komut)
             case Durum():
                 return YoneticiYaniti(YanitTuru.BILGI, self.arac.durum_metni(), komut)
+            case Bilgi():
+                return self._bilgi(komut)
             case Devam():
                 return self._devam(komut)
             case Iptal():
@@ -488,11 +502,87 @@ class UcusYoneticisi:
         return YoneticiYaniti(YanitTuru.UYGULANDI, mesaj, komut, karar)
 
     def _oneri_sakla(self, yanit: YoneticiYaniti) -> None:
-        oneri = yanit.karar.oneri_komutu if (yanit.tur == YanitTuru.REDDEDILDI and yanit.karar) else None
+        # Öneri iki yerden gelir: güvenliğin reddettiği komutun düzeltilmiş hâli ya da bilgi cevabı
+        # (güvenli iniş noktası: "oraya gidip ineyim mi?").
+        oneri = (yanit.karar.oneri_komutu if (yanit.tur in (YanitTuru.REDDEDILDI, YanitTuru.BILGI) and yanit.karar)
+                 else None)
         self._bekleyen_oneri = oneri
         self._bekleyen_oneri_sonraki = yanit.karar.oneri_sonraki if oneri is not None else ()
-        self._bekleyen_oneri_hedefi = yanit.komut if oneri is not None else None
+        self._bekleyen_oneri_hedefi = (yanit.komut if oneri is not None and yanit.tur == YanitTuru.REDDEDILDI
+                                       else None)
         self._bekleyen_oneri_zamani_s = self.arac.durum.zaman_s
+
+    # ------------------------------------------------ bilgi cevapları (C yolu, 12 Aralık)
+    # Model yalnız konuyu seçti; cevap, sayılar ve "uygun mu" kararı burada gerçek veriden kurulur.
+
+    def _bilgi(self, komut: Bilgi) -> YoneticiYaniti:
+        a, b = self.guvenlik.ayarlar, self.guvenlik.baglam
+        match komut.konu:
+            case "hava":
+                mesaj = self._hava_cevabi()
+            case "hiz":
+                mesaj = (f"Hız ayarı yok: araç her zaman aynı seyir hızıyla ({_sayi(a.seyir_hizi_m_s)} m/s) uçar. "
+                         "Durdurmak için 'dur', devam etmek için 'devam et' diyebilirsiniz.")
+            case "goreli_yon":
+                mesaj = ("Aracın önüne ya da sağına göre yön kullanamıyorum. Pusula yönü söyleyin, "
+                         "örneğin '50 metre kuzeye git' ya da haritada bir yere tıklayın.")
+            case "engel":
+                mesaj = ("Bina, ağaç ve elektrik hattı verim yok; bu engelleri göremiyorum. Yalnız haritadaki "
+                         "yasak bölgeleri ve kalabalık alanları biliyorum. Engellerin yakınında yüksekliği "
+                         f"artırabilirsiniz (sınır {_sayi(a.azami_irtifa_m)} m).")
+            case "kalabalik":
+                adlar = [z.tanim() for z in b.yasak_bolgeler]
+                liste = f" Haritada bilinen bölgeler: {', '.join(adlar)}." if adlar else ""
+                mesaj = ("Bunu zaten her zaman yapıyorum: rota bir yasak bölgeden ya da kalabalık alandan geçerse "
+                         "komutu uygulamam, etrafından dolaşan güvenli bir rota öneririm." + liste)
+            case "hava_kosulu":
+                mesaj = ("Bunu zaten kendiliğinden yapıyorum. Uçuşta rüzgâr "
+                         f"{_sayi(a.ucus_azami_ruzgar_kt)} kt'yi, yağış saatte {_sayi(a.azami_yagis_mm_saat)} mm'yi "
+                         f"geçerse ya da görüş {_sayi(a.asgari_gorus_m)} m'nin altına düşerse eve dönerim; rüzgâr "
+                         f"{_sayi(a.firtina_ruzgar_kt)} kt'ye çıkarsa olduğum yere inerim. Hava bu sınırların "
+                         "dışındayken kalkış da yapılmaz.")
+            case "inis_noktasi":
+                return self._inis_noktasi_onerisi(komut)
+        return YoneticiYaniti(YanitTuru.BILGI, mesaj, komut)
+
+    def _hava_cevabi(self) -> str:
+        a, h = self.guvenlik.ayarlar, self.guvenlik.baglam.hava
+        kaynak = "canlı ölçüm, Open-Meteo" if self.hava_canli else "elle girilen hava"
+        yon = _ESTIGI_YON[round((h.ruzgar_yonu_derece % 360) / 45) % 8]
+        gorus = "10 km'den fazla" if h.gorus_m >= 10_000 else f"{_sayi(h.gorus_m)} m"
+        olcum = (f"Şu anki hava ({kaynak}): rüzgâr {_sayi(h.ruzgar_kt)} kt, {yon} esiyor; görüş {gorus}; "
+                 f"yağış saatte {_sayi(h.yagis_mm_saat)} mm.")
+        asilan = []
+        if h.ruzgar_kt > a.ucus_azami_ruzgar_kt:
+            asilan.append(f"rüzgâr sınırı {_sayi(a.ucus_azami_ruzgar_kt)} kt")
+        if h.gorus_m < a.asgari_gorus_m:
+            asilan.append(f"görüş en az {_sayi(a.asgari_gorus_m)} m olmalı")
+        if h.yagis_mm_saat > a.azami_yagis_mm_saat:
+            asilan.append(f"yağış sınırı saatte {_sayi(a.azami_yagis_mm_saat)} mm")
+        karar = (f"Uçuşa uygun değil: {', '.join(asilan)}." if asilan
+                 else "Uçuşa uygun: rüzgâr, görüş ve yağış sınırların içinde.")
+        return f"{olcum} {karar} Hava tahmini yok, yalnız şu anki ölçümü biliyorum."
+
+    def _inis_noktasi_onerisi(self, komut: Bilgi) -> YoneticiYaniti:
+        b, d = self.guvenlik.baglam, self.arac.durum
+        if not b.guvenli_inis_noktalari:
+            return YoneticiYaniti(YanitTuru.BILGI, "Tanımlı bir güvenli iniş noktası yok. Eve dönebilir ('eve dön') "
+                                  "ya da olduğum yere inebilirim ('in').", komut)
+        if not d.havada:
+            adlar = ", ".join(self._nokta_adi(n) for n in b.guvenli_inis_noktalari)
+            return YoneticiYaniti(YanitTuru.BILGI, f"Araç yerde. Tanımlı güvenli iniş noktaları: {adlar}.", komut)
+        konum = Nokta(x=d.x_m, y=d.y_m)
+        n = self.guvenlik.ulasilabilir_inis_noktasi(konum, d.pil_yuzde)
+        if n is None:
+            return YoneticiYaniti(YanitTuru.BILGI, "Şu an ulaşabileceğim güvenli iniş noktası yok (rota yasak bölgeden "
+                                  "geçiyor ya da pil yetmiyor). Eve dönebilir ya da olduğum yere inebilirim.", komut)
+        uzak = math.hypot(n.x - konum.x, n.y - konum.y)
+        if uzak < _EVIN_USTU_M:
+            return YoneticiYaniti(YanitTuru.BILGI, f"Zaten güvenli iniş noktasının üstündeyim: {self._nokta_adi(n)}. "
+                                  "İnmek için 'in' deyin.", komut)
+        mesaj = (f"En yakın güvenli iniş noktası: {self._nokta_adi(n)}, {_sayi(uzak)} m uzakta. Rota yasak "
+                 "bölgeden geçmiyor, pil yetiyor. Oraya gidip ineyim mi? (evet / hayır)")
+        return YoneticiYaniti(YanitTuru.BILGI, mesaj, komut, Karar(oneri_komutu=Git(hedef=n), oneri_sonraki=(In(),)))
 
     def _devam(self, komut: Devam) -> YoneticiYaniti:
         g8 = self.guvenlik.denetle(komut, self.arac.durum)

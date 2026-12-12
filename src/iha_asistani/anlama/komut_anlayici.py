@@ -28,7 +28,7 @@ from iha_asistani.anlama.hizli_yol import hizli_komut
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
 from iha_asistani.komutlar import (
-    EYLEMLER, Alcal, Dur, EveDon, Git, In, Iptal, Kalk, Komut, Netlestir, Nokta, Reddet, Yuksel, komutu_coz,
+    BILGI_KONULARI, EYLEMLER, Alcal, Dur, EveDon, Git, In, Iptal, Kalk, Komut, Netlestir, Nokta, Reddet, Yuksel, komutu_coz,
 )
 
 MODELLER: dict[str, str] = {
@@ -76,6 +76,7 @@ DUZ_KALIP: dict[str, Any] = {
         "mesafe_m": {"type": "number"},
         "hedef_x": {"type": "number"},
         "hedef_y": {"type": "number"},
+        "konu": {"type": "string", "enum": list(BILGI_KONULARI)},
         "soru": {"type": "string"},
         "gerekce": {"type": "string"},
     },
@@ -88,6 +89,7 @@ _ALANLAR: dict[str, tuple[str, ...]] = {
     "yuksel": ("miktar_m", "hedef_irtifa_m"),
     "alcal": ("miktar_m", "hedef_irtifa_m"),
     "git": ("nokta_adi", "irtifa_m"),
+    "bilgi": ("konu",),
     "netlestir": ("soru",),
     "reddet": ("gerekce",),
 }
@@ -101,7 +103,8 @@ ANLASILAMADI = "Komut anlaşılamadı, lütfen tekrar söyleyin."
 # de reddetmeye başladı): sarj_istegi() kuralla cevaplar.
 # Örnekler bilerek geliştirme setindeki cümlelerden FARKLI seçildi; aksi hâlde ölçüm
 # kendini kandırır. D1 test cümleleri talimat ayarlanırken kullanılmaz (TASARIM.md Bölüm 8).
-TALIMAT_SURUMU = 3
+# Sürüm 4 (12 Aralık 2026): "bilgi" eylemi (C yolu). Model sorunun türünü seçer, cevabı kod kurar.
+TALIMAT_SURUMU = 4
 SISTEM_ISTEMI = """\
 İHA yardımcı pilotusun. Pilotun Türkçe cümlesini TEK komuta çevir, yalnız JSON yaz.
 Uçuşa karar vermezsin, hesap yapmazsın. Söylenmeyen sayı, yer ya da yön UYDURMA;
@@ -118,6 +121,11 @@ Eylemler:
   Yönler: kuzey guney dogu bati kuzeydogu kuzeybati guneydogu guneybati.
 - dur (bekle, kal), devam, iptal (vazgeç), eve_don (geri dön, üsse dön), in (kon),
   durum (pil, irtifa, konum soruları).
+- bilgi: konu yaz, cevabı sistem verir. hava = rüzgâr / hava / görüş / yağmur sorusu, uçuşa uygun mu;
+  hiz = yavaşla / hızlan isteği; goreli_yon = öne / geriye / sağa / sola gitme isteği;
+  engel = bina / ağaç / elektrik hattı; kalabalik = kalabalıktan ya da yasak bölgeden uzak durma isteği;
+  hava_kosulu = "hava bozulursa / görüş düşerse şunu yap" gibi koşullu istek;
+  inis_noktasi = güvenli ya da başka bir iniş yeri sorusu.
 - netlestir: soru. Anlaşılmayan, yarım ya da yalnız sayı olan cümlede HER ZAMAN netlestir.
 - reddet: yalnız açıkça tehlikeli istekte gerekce.
 
@@ -135,6 +143,13 @@ Eylemler:
 "üsse uç, konma" -> {{"eylem":"git","hedef_x":0,"hedef_y":0}}
 "30 - 40" -> {{"eylem":"netlestir","soru":"Ne yapmamı istiyorsunuz?"}}
 "kaç metredesin" -> {{"eylem":"durum"}}
+"esinti uçmaya engel mi" -> {{"eylem":"bilgi","konu":"hava"}}
+"biraz ağır git" -> {{"eylem":"bilgi","konu":"hiz"}}
+"sağa doğru kay" -> {{"eylem":"bilgi","konu":"goreli_yon"}}
+"ağaçlara takılma" -> {{"eylem":"bilgi","konu":"engel"}}
+"insanların üstünden geçme" -> {{"eylem":"bilgi","konu":"kalabalik"}}
+"fırtına çıkarsa geri gel" -> {{"eylem":"bilgi","konu":"hava_kosulu"}}
+"acil inebileceğimiz bir yer var mı" -> {{"eylem":"bilgi","konu":"inis_noktasi"}}
 "oraya git" -> {{"eylem":"netlestir","soru":"Nereye gideyim?"}}
 
 Bilinen yerler: {noktalar}

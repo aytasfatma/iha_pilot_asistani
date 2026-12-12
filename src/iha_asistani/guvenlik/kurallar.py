@@ -520,6 +520,16 @@ class GuvenlikKatmani:
         a = self.ayarlar
         return karsi_ruzgar_carpani(a.seyir_hizi_m_s, a.azami_hava_hizi_m_s, self.baglam.hava.ruzgar_kt)
 
+    def ulasilabilir_inis_noktasi(self, konum: Nokta, pil_yuzde: float) -> Nokta | None:
+        """En yakın güvenli iniş noktası: rotası yasak / kalabalık bölgeden geçmeyen ve pili yeten (S2, öneri)."""
+        adaylar = []
+        for n in self.baglam.guvenli_inis_noktalari:
+            gereken = self.yol_pil_yuzde(math.hypot(n.x - konum.x, n.y - konum.y)) + self.ayarlar.kritik_pil_payi_yuzde
+            temiz = not any(rota_cokgenden_gecer_mi(konum, n, b.kose_noktalari) for b in self.baglam.yasak_bolgeler)
+            if gereken <= pil_yuzde and temiz:
+                adaylar.append(n)
+        return min(adaylar, key=lambda n: math.hypot(n.x - konum.x, n.y - konum.y), default=None)
+
     def yol_pil_yuzde(self, mesafe_m: float) -> float:
         """Bu kadar yol için gereken pil (yedeksiz), rüzgâr dahil."""
         carpan = self.ruzgar_carpani()

@@ -116,6 +116,27 @@ class Durum(_TemelKomut):
     eylem: Literal["durum"] = "durum"
 
 
+# Bilgi konuları (12 Aralık, C yolu): model yalnız sorunun / isteğin TÜRÜNÜ seçer; cevabı, içindeki
+# sayıları ve "uygun mu" kararını uçuş yöneticisi gerçek verilerden kurar. Model hava verisini görmez;
+# cevabı ona bırakınca "rüzgârı ölçemiyorum" gibi yanlış şeyler söyledi (Gemini elle denemesi).
+BILGI_KONULARI: tuple[str, ...] = (
+    "hava",          # rüzgâr / görüş / yağış nasıl, uçuşa uygun mu
+    "hiz",           # yavaşla, hızlan: hız ayarı yok
+    "goreli_yon",    # öne, sağa, ileri: araca göre yön yok
+    "engel",         # bina, ağaç, elektrik hattı: verisi yok
+    "kalabalik",     # kalabalıktan / yasak bölgeden uzak dur: zaten yapılıyor (G3, G4)
+    "hava_kosulu",   # hava bozulursa dön, görüş yetersizse kalkma: zaten yapılıyor (G6, G7, S3)
+    "inis_noktasi",  # güvenli / alternatif iniş yeri: öneri, "evet" ile gidilir
+)
+
+
+class Bilgi(_TemelKomut):
+    """Pilotun sorusu ya da sistemin yapamadığı / zaten yaptığı bir istek. Araç hareket etmez."""
+
+    eylem: Literal["bilgi"] = "bilgi"
+    konu: Literal["hava", "hiz", "goreli_yon", "engel", "kalabalik", "hava_kosulu", "inis_noktasi"]
+
+
 class Netlestir(_TemelKomut):
     """Cümle belirsizse modelin pilota sorduğu soru."""
 
@@ -131,14 +152,14 @@ class Reddet(_TemelKomut):
 
 
 Komut = Annotated[
-    Union[Kalk, Yuksel, Alcal, Git, Dur, Devam, Iptal, EveDon, In, Durum, Netlestir, Reddet],
+    Union[Kalk, Yuksel, Alcal, Git, Dur, Devam, Iptal, EveDon, In, Durum, Bilgi, Netlestir, Reddet],
     Field(discriminator="eylem"),
 ]
 """Herhangi bir komut. 'eylem' alanına bakılarak doğru kalıp seçilir."""
 
 EYLEMLER: tuple[str, ...] = (
     "kalk", "yuksel", "alcal", "git", "dur", "devam",
-    "iptal", "eve_don", "in", "durum", "netlestir", "reddet",
+    "iptal", "eve_don", "in", "durum", "bilgi", "netlestir", "reddet",
 )
 
 _komut_cozucu: TypeAdapter[Komut] = TypeAdapter(Komut)

@@ -163,6 +163,17 @@ class PilIstegi(BaseModel):
 class Sunucu:
     """Uygulamanın durumunu (yönetici, kilit, bağlı tarayıcılar) bir arada tutar."""
 
+    @property
+    def hava_kaynagi(self) -> str:
+        return self._hava_kaynagi
+
+    @hava_kaynagi.setter
+    def hava_kaynagi(self, deger: str) -> None:
+        # Uçuş yöneticisi de bilsin: hava sorusunun cevabında "canlı ölçüm" mü "elle girilen" mi yazılır.
+        self._hava_kaynagi = deger
+        self.yonetici.hava_canli = deger == "canli"
+
+
     def __init__(
         self,
         yonetici: UcusYoneticisi,
