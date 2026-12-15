@@ -165,7 +165,7 @@ def _irtifa(kelimeler: list[str], arac: AracDurumu) -> Komut | None:
 def _hiz(kelimeler: list[str]) -> Komut | None:
     """Seyir hızı (m/s). Birim yazılmazsa da m/s sayılır; başka birim ("km") kalıba uymaz, modele gider."""
     metin = " ".join(_sonu_temizle(kelimeler))
-    m = re.fullmatch(rf"(?:seyir )?hiz(?:ini|i|in)? ({_SAYI})(?: ?m s| ms| metre saniye)?(?: (?:e|a|ye|ya))?"
+    m = re.fullmatch(rf"(?:seyir )?hiz(?:ini|i|in)? ({_SAYI})(?: ?m s| ms| metre saniye(?:ye)?)?(?: (?:e|a|ye|ya))?"
                      rf"(?: (?:ayarla|olsun|ol|cikar|dusur|indir|yukselt|getir))?", metin)
     return Hiz(hiz_m_s=float(m[1])) if m else None
 

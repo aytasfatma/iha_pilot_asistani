@@ -149,7 +149,7 @@ def test_otopilota_secilen_hiz_yazilir():
 
 @pytest.mark.parametrize("cumle, hiz", [
     ("hızını 8 yap", 8), ("Hızını 8 m/s yap", 8), ("hızı 3 m/s olsun", 3),
-    ("seyir hızını 6 metre/saniye ayarla", 6), ("hızı 4 m/s'ye düşür", 4),
+    ("seyir hızını 6 metre/saniye ayarla", 6), ("hızı 4 m/s'ye düşür", 4), ("hızı 3 metre saniyeye düşür", 3),
 ])
 def test_hizli_yol_hiz_kaliplari(cumle, hiz):
     assert hizli_komut(cumle, havada()) == Hiz(hiz_m_s=hiz)
@@ -158,6 +158,11 @@ def test_hizli_yol_hiz_kaliplari(cumle, hiz):
 @pytest.mark.parametrize("cumle", ["hızını 20 km yap", "hızlan", "hızın ne", "8 yap"])
 def test_hizli_yol_kalip_disi_hiz_cumleleri_modele_gider(cumle):
     assert hizli_komut(cumle, havada()) is None
+
+
+def test_sayisiz_hiz_ciktisi_bilgiye_doner():
+    # Gemini "hızın kaç" için {"eylem":"hiz"} yazdı (15 Aralık): sayı uydurulmaz, şu anki hız söylenip sorulur.
+    assert duz_ciktiyi_komuta_cevir({"eylem": "hiz"}, havada()) == Bilgi(konu="hiz")
 
 
 def test_model_ciktisi_hiz_komutuna_cevrilir():

@@ -19,7 +19,7 @@ from iha_asistani.arac.konum import VARSAYILAN_EV
 from iha_asistani.arac.mavlink_baglantisi import M, MavlinkBaglantisi
 from iha_asistani.arac.sitl_araci import SitlAraci
 from iha_asistani.guvenlik import GuvenlikAyarlari, GuvenlikBaglami, YasakBolge
-from iha_asistani.komutlar import Devam, Dur, EveDon, Git, Kalk, Nokta
+from iha_asistani.komutlar import Devam, Dur, EveDon, Git, Hiz, Kalk, Nokta
 from iha_asistani.otopilot import OtopilotSenkronu, parametreler
 
 pytestmark = [
@@ -138,3 +138,42 @@ def test_7_eve_don_komutu(ortam):
     assert arac.uygula(EveDon()).basarili
     assert bekle(arac, lambda d: not d.havada, 120)
     assert math.hypot(arac.durum.x_m - kalkis[0], arac.durum.y_m - kalkis[1]) < 3
+
+
+def _olculen_hiz(arac: SitlAraci, sure_s: float = 4.0) -> float:
+    """Yatay hız (m/s): sure_s boyunca konum farkından."""
+    once = arac.durum
+    t0 = time.monotonic()
+    time.sleep(sure_s)
+    sonra = arac.durum
+    return math.hypot(sonra.x_m - once.x_m, sonra.y_m - once.y_m) / (time.monotonic() - t0)
+
+
+def test_8_hiz_komutu_ucusta_ve_eve_donuste_gecerli(ortam):
+    """Hız komutu: DO_CHANGE_SPEED yürüyen hareketi hemen hızlandırır; WPNAV_SPEED eve dönüşte de geçerli."""
+    baglanti, arac, _, _ = ortam
+    bekle(arac, lambda d: not baglanti.silahli_mi(), 30)
+    sonuc = None
+    for _ in range(12):  # tek başına çalıştırılırsa GPS/EKF hazır olana kadar kalkış reddedilebilir
+        sonuc = arac.uygula(Kalk(irtifa_m=15))
+        if sonuc.basarili:
+            break
+        time.sleep(5)
+    assert sonuc.basarili, sonuc.mesaj
+    assert bekle(arac, lambda d: d.irtifa_m > 14, 30)
+    try:
+        assert arac.uygula(Git(hedef=Nokta(x=-250, y=-250))).basarili
+        time.sleep(8)                                   # hızlanma bitsin
+        assert _olculen_hiz(arac) == pytest.approx(5, abs=0.8)
+        assert arac.uygula(Hiz(hiz_m_s=9)).basarili
+        assert baglanti.parametre_oku("WPNAV_SPEED") == pytest.approx(900)
+        time.sleep(5)                                   # hızlanma bitsin
+        assert _olculen_hiz(arac, 3) == pytest.approx(9, abs=1.0)
+        assert arac.uygula(EveDon()).basarili
+        # RTL önce gerekirse tırmanır (RTL_ALT), sonra eve döner: RTL_SPEED = 0 olduğu için WPNAV_SPEED ile.
+        # Dönüşte ulaşılan en yüksek seyir hızı (2 sn'lik pencereler) 9 m/s olmalı, 5 değil.
+        donus = [_olculen_hiz(arac, 2) for _ in range(12)]
+        assert max(donus) == pytest.approx(9, abs=1.0), donus
+        assert bekle(arac, lambda d: not d.havada, 150)
+    finally:
+        arac.uygula(Hiz(hiz_m_s=5))

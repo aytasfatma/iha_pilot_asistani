@@ -105,3 +105,36 @@ de yapıldı (yükseklik sözcüğü şartı, mesafesiz yön sorusu, evin üstü
   biliyorum" → bilgi/engel (beklenen: soru). Araç hareket etmez, yalnız yersiz bir bilgi cümlesi çıkar.
 - **12 Aralık elle deneme cümleleri** (Fatma'nın Gemini denemesi, 15 cümle, geliştirme): Qwen 11/15, Gemini 14/15.
   Kaçanlar soruya döndü; Qwen "ileriye git"e "100 m doğu" uydurdu, uydurma yakalayıcı durdurdu.
+
+## 15 Aralık: talimat sürüm 5 ("hiz" eylemi, G11)
+
+Seyir hızı komutu eklendi ("hızını 8 m/s yap"). Talimata bir satır ve bir örnek eklendi. Asıl amaç, eski
+cümlelerde bir şeyin bozulmadığını görmek (bu sette hız cümlesi yok).
+
+| Model | Doğru (64) | Uydurma | Yanlış | Ortanca süre |
+|---|---|---|---|---|
+| Qwen 2.5 7B (yerel) | 59 (%92) | 3 | 2 | 5,0 sn |
+| gemini-3.5-flash-lite (Google) | 64 (%100) | 0 | 0 | 1,7 sn |
+
+- **Gemini:** değişmedi (64/64).
+- **Qwen:** 60 → 59. Uydurmalar sürüm 4'tekilerle aynı ("evde", "evden m", "geniş sağlamdı diye biliyorum";
+  üçünde de araç yerde, G8 durduruyor ya da araç hareket etmiyor). "pil durmumuz nedir" yine soruya döndü
+  (sürüm 3'te de böyleydi, sürüm 4'te düzelmişti): zararsız, araç hareket etmez. "141 - 33" yine soru.
+- Kayıtlar: `olcum_kullanim_seti_20261215_192022_qwen.json`, `..._191837_gemini.json`.
+
+**Hız deneme seti** (`deneyler/hiz_deneme_seti.json`, 12 cümle, Claude'un yazdığı geliştirme cümleleri; gerçek
+kullanım cümlesi değildir, D1 cümlelerine bakılmadı):
+
+| Model | İlk ölçüm | Düzeltmeden sonra |
+|---|---|---|
+| Qwen 2.5 7B | 11/12 | 12/12 |
+| gemini-3.5-flash-lite | 11/12 | 12/12 |
+
+- Qwen "hızı 3 metre saniyeye düşür" → bilgi/hiz (soru sordu, zararsız). Kural yoluna "metre saniyeye" biçimi
+  eklendi.
+- Gemini "hızın kaç" → `{"eylem":"hiz"}` (sayısız) → "anlaşılamadı". Kod artık sayısız hız çıktısını bilgi/hiz'e
+  çeviriyor: sistem şu anki hızı ve sınırları söyleyip sayı soruyor. Sayı uydurulmuyor.
+- İki düzeltme de bu sete bakılarak yapıldı; 12/12 bu yüzden iyimserdir. Hız cümlelerindeki asıl başarı D1 ile
+  görülecek.
+- ArduPilot SITL'de (tests/test_sitl.py, test 8) uçuş sırasında 5 → 9 m/s geçişi ve eve dönüşün (RTL) 9 m/s ile
+  yapıldığı ölçüldü.

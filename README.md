@@ -15,7 +15,7 @@ Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 </tr>
 <tr>
 <td><i>"Hava nasıl?" sorusu: model sorunun türünü seçer, cevabı kod Open-Meteo'nun canlı verisinden kurar.</i></td>
-<td><i>Açık tema. Harita, güvenlik durumu (G1–G10, S1–S5), telemetri ve hava paneli.</i></td>
+<td><i>Açık tema. Harita, güvenlik durumu (G1–G11, S1–S5), telemetri ve hava paneli.</i></td>
 </tr>
 </table>
 
@@ -25,7 +25,7 @@ Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 
 ![Bir komutun akışı](docs/tez/sekil2_komut_akisi.png)
 
-Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3) **A6** (sürekli izleyici S1–S5, rüzgâr ve pil modeli, deney paneli) ve **A7** (sesli komut).
+Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10, sonradan G11 hız kuralı), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3) **A6** (sürekli izleyici S1–S5, rüzgâr ve pil modeli, deney paneli) ve **A7** (sesli komut).
 
 ## Klasörler
 
@@ -33,7 +33,7 @@ Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2**
 src/iha_asistani/
     komutlar.py              Komut şeması (kalk, yuksel, git, dur, eve_don, ...)
     arac/basit_simulator.py  Basit simülatör (tek çok rotorlu araç)
-    guvenlik/kurallar.py     Güvenlik katmanı: G1–G10 kuralları
+    guvenlik/kurallar.py     Güvenlik katmanı: G1–G11 kuralları
     guvenlik/geometri.py     Yasak bölge / rota hesapları
     anlama/                  Türkçe cümle -> komut (Ollama: qwen2.5:7b, llama3.1:8b)
     yonetici/                Uçuş yöneticisi: anlama -> güvenlik -> araç; dur/devam/iptal

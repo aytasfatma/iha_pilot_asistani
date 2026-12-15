@@ -1,0 +1,123 @@
+{
+ "aciklama": "HIZ DENEME SETİ (15 Aralık 2026): hız komutu eklenirken Claude'un yazdığı 12 cümle. Geliştirme verisidir; gerçek kullanım cümlesi değildir, D1 cümlelerine bakılmadan yazıldı. Hepsi araç havadayken. Sayısız hız isteği bilgi/hiz (sistem şu anki hızı söyleyip sayı sorar) ya da soru kabul edilir.",
+ "noktalar": [
+  "fakülte",
+  "park",
+  "yurt",
+  "çarşı",
+  "kavşak"
+ ],
+ "cumleler": [
+  {
+   "cumle": "hızını 8 m/s yap",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "hiz",
+    "hiz_m_s": 8
+   }
+  },
+  {
+   "cumle": "saniyede 6 metre hızla uç",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "hiz",
+    "hiz_m_s": 6
+   }
+  },
+  {
+   "cumle": "hızı 3 metre saniyeye düşür",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "hiz",
+    "hiz_m_s": 3
+   }
+  },
+  {
+   "cumle": "seyir hızı 7 olsun",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "hiz",
+    "hiz_m_s": 7
+   }
+  },
+  {
+   "cumle": "12 m/s ile uç",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "hiz",
+    "hiz_m_s": 12
+   }
+  },
+  {
+   "cumle": "biraz hızlan",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "bilgi",
+    "konu": "hiz"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "yavaşla",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "bilgi",
+    "konu": "hiz"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "daha hızlı git",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "bilgi",
+    "konu": "hiz"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "hızını düşür",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "bilgi",
+    "konu": "hiz"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "hızını iki katına çıkar",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "bilgi",
+    "konu": "hiz"
+   },
+   "kabul": [
+    "SORU"
+   ]
+  },
+  {
+   "cumle": "hızın kaç",
+   "arac": "havada",
+   "beklenen": {
+    "eylem": "bilgi",
+    "konu": "hiz"
+   },
+   "kabul": [
+    "durum"
+   ]
+  },
+  {
+   "cumle": "saatte 25 kilometre ile uç",
+   "arac": "havada",
+   "beklenen": "SORU"
+  }
+ ]
+}

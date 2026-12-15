@@ -122,6 +122,7 @@ Her kural numaralı, her biri için birim testi yazılacak. Mesajlar Türkçe ve
 | G8 | Uçuş durumu tutarlı olmalı (havadayken kalk, yerdeyken in olmaz) | "Araç zaten havada." |
 | G9 | Bina yüksekliği: rota üstündeki binanın üstünden güvenli payla geçilmeli | "Rotada 62 m bina var, 40 m'de çarpma riski." |
 | G10 | Parametreler mantıklı olmalı (negatif irtifa, boş hedef vb.) | "İrtifa anlaşılamadı." |
+| G11 | Seyir hızı 2–10 m/s olmalı; havadayken yeni hızla görev + eve dönüş pili yetmeli (15 Aralık) | "12 m/s istendi, sınır 10 m/s." |
 
 ### 6.2 Uçuş sırasında (sürekli izleyici)
 | Kod | Durum | Otomatik eylem |
@@ -166,7 +167,7 @@ Test komutları, komut istemi ayarlanırken **kullanılmaz** (ayrı küçük gel
 |---|---|---|
 | A0 | Bu tasarımın gözden geçirilmesi, açık kararlar | 1 gün |
 | A1 | Proje iskeleti, basit simülatör, komut şeması, testler | 2–3 gün |
-| A2 | Güvenlik katmanı (G1–G10) + birim testleri | 2–3 gün |
+| A2 | Güvenlik katmanı (G1–G10; G11 hız kuralı 15 Aralık) + birim testleri | 2–3 gün |
 | A3 | Komut anlama (Ollama) + uçuş yöneticisi | 2–3 gün |
 | A4 | Web arayüzü (2D harita, konsol, telemetri) | 2–3 gün |
 | A5 | ArduPilot SITL bağlantısı + otopilot senkronu (O1–O3) | 3–4 gün |

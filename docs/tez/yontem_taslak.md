@@ -46,7 +46,7 @@ uygulama içindeki güvenlik katmanını, turuncu kutular otopilot içindeki gü
 |---|---|---|
 | 1 | Ses → yazı | Pilotun sesini yazıya çevirir (tarayıcının Türkçe konuşma tanıması) |
 | 2 | Komut anlama | Cümleyi yapılandırılmış bir komuta çevirir (dil modeli) |
-| 3 | Güvenlik katmanı | Komutu G1–G10 kurallarına göre denetler |
+| 3 | Güvenlik katmanı | Komutu G1–G11 kurallarına göre denetler |
 | 4 | Uçuş yöneticisi | Aktif ve bekleyen görevi tutar; dur / devam / iptal |
 | 5 | Araç katmanı | Komutu araca uygular (basit simülatör ya da MAVLink ile ArduPilot) |
 | 6 | Otopilot senkronu | Güvenlik kurallarını otopilota da yazar (O1–O3) |
@@ -177,6 +177,7 @@ Türkçe ve somut bir gerekçe verilir; mümkünse bir alternatif önerilir.
 | G8 | Uçuş durumu tutarlı olmalıdır (havadayken kalkılamaz, yerdeyken inilemez) |
 | G9 | Rotadaki binanın üstünden güvenli payla (10 m) geçilmelidir |
 | G10 | Parametreler anlamlı olmalıdır (negatif irtifa, boş hedef vb.) |
+| G11 | Seyir hızı 2–10 m/s arasında olmalıdır; havadayken yeni hızla yürüyen görev ve eve dönüş için pil yetmelidir |
 
 İki ek ilke uygulanmıştır:
 

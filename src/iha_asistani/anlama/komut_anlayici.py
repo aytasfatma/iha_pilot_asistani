@@ -28,7 +28,7 @@ from iha_asistani.anlama.hizli_yol import hizli_komut
 from iha_asistani.anlama.ollama_istemcisi import DilModeliHatasi, DilModeliIstemcisi
 from iha_asistani.arac.basit_simulator import AracDurumu
 from iha_asistani.komutlar import (
-    BILGI_KONULARI, EYLEMLER, Alcal, Dur, EveDon, Git, In, Iptal, Kalk, Komut, Netlestir, Nokta, Reddet, Yuksel, komutu_coz,
+    BILGI_KONULARI, EYLEMLER, Alcal, Bilgi, Dur, EveDon, Git, In, Iptal, Kalk, Komut, Netlestir, Nokta, Reddet, Yuksel, komutu_coz,
 )
 
 MODELLER: dict[str, str] = {
@@ -212,6 +212,11 @@ def duz_ciktiyi_komuta_cevir(veri: dict[str, Any], arac: AracDurumu) -> Komut:
         # Model "60 metreye yüksel" için irtifa_m yazmış olabilir.
         if veri.get("irtifa_m") is not None:
             komut_verisi["hedef_irtifa_m"] = veri["irtifa_m"]
+
+    if eylem == "hiz" and "hiz_m_s" not in komut_verisi:
+        # "hızın kaç", "hızlan": model hız eylemini seçti ama sayı yok (15 Aralık, Gemini). Sayı uydurulmaz;
+        # bilgi cevabı şu anki hızı ve sınırları söyleyip sayıyı sorar.
+        return Bilgi(konu="hiz")
 
     if eylem == "git" and "nokta_adi" not in komut_verisi:
         yon, mesafe = veri.get("yon"), veri.get("mesafe_m")
