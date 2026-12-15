@@ -256,6 +256,9 @@ class UcusYoneticisi:
             return None  # pilot başka bir şey söyledi: öneri geçersiz
         if cevap:
             yanit = self._komutu_isle(oneri)  # yine güvenlik denetiminden geçer
+            if yanit.tur == YanitTuru.UYGULANDI:
+                # Pilot neyi onayladığını görsün (15 Aralık: düğmeye basıp hızın 10 olduğunu sonradan fark etti).
+                yanit = dataclasses.replace(yanit, mesaj="Öneri uygulandı: " + yanit.mesaj[:1].lower() + yanit.mesaj[1:])
             if yanit.tur == YanitTuru.UYGULANDI and sonraki:
                 self.rota_kalan = list(sonraki)
                 ek = ("; varınca inilecek." if sonraki == (In(),)

@@ -96,7 +96,7 @@ def test_evet_onerilen_komutu_uygular():
     red = y.komut_isle(Kalk(irtifa_m=500))
     assert red.tur == YanitTuru.REDDEDILDI and y.bekleyen_oneri() == Kalk(irtifa_m=120)
     yanit = y.metin_isle("evet")
-    assert yanit.tur == YanitTuru.UYGULANDI and yanit.mesaj == "120 metreye kalkılıyor."
+    assert yanit.tur == YanitTuru.UYGULANDI and yanit.mesaj == "Öneri uygulandı: 120 metreye kalkılıyor."
     assert y.bekleyen_oneri() is None and y.olaylar[-1]["oneri_cevabi"] == "evet"
 
 
@@ -142,7 +142,7 @@ def test_web_oneri_dugmesi_bilgisi():
         y = istemci.post("/api/dogrudan", json={"eylem": "kalk", "irtifa_m": 500}).json()
         assert y["oneri_var"] is True
         y = istemci.post("/api/komut", json={"metin": "evet"}).json()
-    assert y["tur"] == "uygulandi" and y["mesaj"] == "120 metreye kalkılıyor."
+    assert y["tur"] == "uygulandi" and y["mesaj"] == "Öneri uygulandı: 120 metreye kalkılıyor."
 
 
 def test_oneri_beklerken_iptal_gorevi_iptal_eder():
@@ -242,7 +242,7 @@ def test_takip_cumlesi_oneriyi_modele_sormadan_uygular(metin):
     y = yonetici()
     y.komut_isle(Kalk(irtifa_m=500))
     yanit = y.metin_isle(metin)
-    assert yanit.tur == YanitTuru.UYGULANDI and yanit.mesaj == "120 metreye kalkılıyor."
+    assert yanit.tur == YanitTuru.UYGULANDI and yanit.mesaj == "Öneri uygulandı: 120 metreye kalkılıyor."
 
 
 def test_olumsuz_takip_cumlesi_oneriyi_dusurur():

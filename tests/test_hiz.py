@@ -129,7 +129,9 @@ def test_reddedilen_hiz_uygulanmaz_oneri_evet_ile_uygulanir():
     cevap = y.komut_isle(Hiz(hiz_m_s=12))
     assert cevap.tur == YanitTuru.REDDEDILDI and y.guvenlik.seyir_hizi() == 5
     assert y.bekleyen_oneri() == Hiz(hiz_m_s=10)
-    assert y.metin_isle("evet").tur == YanitTuru.UYGULANDI and y.guvenlik.seyir_hizi() == 10
+    evet = y.metin_isle("evet")
+    assert evet.tur == YanitTuru.UYGULANDI and y.guvenlik.seyir_hizi() == 10
+    assert evet.mesaj == "Öneri uygulandı: seyir hızı 10 m/s."   # pilot neyi onayladığını görür
 
 
 def test_bilgi_hiz_su_anki_hizi_ve_sinirlari_soyler():

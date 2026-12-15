@@ -198,6 +198,15 @@
             <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg><b>İniş</b>
           </button>
         </div>
+        <!-- Seyir hızı (yer kontrol yazılımlarındaki "Change Speed" gibi): kutu o anki hızı gösterir; pilot
+             değeri değiştirip "Hızı değiştir"e basar. Komut yine güvenlik denetiminden (G11) geçer. -->
+        <div class="hiz-ayar" title="Seyir hızı: aracın gidişte ve eve dönüşte kullandığı hız (2–10 m/s). Değişiklik güvenlik denetiminden (G11) geçer; sohbetten de söylenebilir ('hızını 8 m/s yap').">
+          <span>Seyir hızı</span>
+          <button type="button" id="hiz-azalt" aria-label="Seyir hızını 1 m/s azalt">−</button>
+          <label><input id="hiz-deger" type="number" value="5" min="2" max="10" step="1" aria-label="Seyir hızı (m/s)"> m/s</label>
+          <button type="button" id="hiz-artir" aria-label="Seyir hızını 1 m/s artır">+</button>
+          <button type="button" id="hiz-uygula" class="hiz-uygula" disabled>Hızı değiştir</button>
+        </div>
         <p class="dugme-notu" id="dugme-notu" aria-live="polite"></p>
         </div>
 

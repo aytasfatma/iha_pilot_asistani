@@ -293,6 +293,13 @@ button.buyuk:disabled { opacity: .35; filter: grayscale(.6); box-shadow: none; }
 .kalk-ayar button { padding: 0; height: 20px; font-size: 13px; line-height: 1; border-radius: 6px; }
 .kalk-ayar label { display: flex; align-items: center; justify-content: center; gap: 2px; }
 .kalk-ayar input { width: 100%; min-width: 0; max-width: 36px; padding: 1px 2px; text-align: center; font-size: 12px; -moz-appearance: textfield; }
+.hiz-ayar { display: flex; align-items: center; gap: 4px; margin-top: 8px; font-size: 12px; color: var(--soluk); }
+.hiz-ayar > span { margin-right: 4px; }
+.hiz-ayar > button:not(.hiz-uygula) { width: 22px; height: 22px; padding: 0; font-size: 13px; line-height: 1; border-radius: 6px; }
+.hiz-ayar label { display: flex; align-items: center; gap: 2px; }
+.hiz-ayar input { width: 34px; padding: 1px 2px; text-align: center; font-size: 12px; -moz-appearance: textfield; }
+.hiz-ayar input::-webkit-inner-spin-button, .hiz-ayar input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.hiz-uygula { margin-left: auto; padding: 3px 10px; font-size: 12px; border-radius: 6px; }
 .kalk-ayar input::-webkit-inner-spin-button, .kalk-ayar input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* Hazır kriz senaryoları */

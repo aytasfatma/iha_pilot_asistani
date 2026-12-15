@@ -6,7 +6,7 @@ const MOD_ADLARI = {
   YERDE: "Yerde", KALKIS: "Kalkış", BEKLE: "Bekliyor",
   GIT: "Gidiyor", EVE_DON: "Eve dönüyor", INIS: "İniyor",
 };
-const EYLEM_ADLARI = { kalk: "Kalkış", git: "Git", eve_don: "Eve dönüş", in: "İniş", yuksel: "Yüksel", alcal: "Alçal", dur: "Dur", devam: "Devam", iptal: "İptal" };
+const EYLEM_ADLARI = { hiz: "Hız", kalk: "Kalkış", git: "Git", eve_don: "Eve dönüş", in: "İniş", yuksel: "Yüksel", alcal: "Alçal", dur: "Dur", devam: "Devam", iptal: "İptal" };
 
 const durum = {
   harita: null,       // sunucudan gelen sabit harita bilgisi
@@ -169,6 +169,7 @@ function gorevMetni(g) {
   if (g.hedef) return `${ad} (${g.hedef.x.toFixed(0)}, ${g.hedef.y.toFixed(0)})`;
   if (g.nokta_adi) return `${ad}: ${g.nokta_adi}`;
   if (g.irtifa_m) return `${ad} ${g.irtifa_m} m`;
+  if (g.hiz_m_s != null) return `${ad} ${g.hiz_m_s} m/s`;
   return ad;
 }
 
@@ -190,6 +191,9 @@ function telemetriGoster(t) {
   ucusSuresiGuncelle(t);
   $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
   $("t-seyir-hizi").textContent = t.seyir_hizi_m_s == null ? "" : `seyir ${+t.seyir_hizi_m_s.toFixed(1)} m/s`;
+  // Hız kutusu: pilot değiştirmiyorsa o anki seyir hızını gösterir (sohbetten değişen hız da görünür).
+  if (!durum.hizDuzenleniyor && t.seyir_hizi_m_s != null) $("hiz-deger").value = +t.seyir_hizi_m_s.toFixed(1);
+  hizUygulaGuncelle();
   simgeleriGuncelle(durum.yerHizi || 0, t.pil_yuzde);
   pusulaGuncelle(t);
   const pil = $("t-pil");
@@ -654,6 +658,30 @@ function kalkIrtifasi(degisim) {
 $("kalk-azalt").addEventListener("click", () => kalkIrtifasi(-5));
 $("kalk-artir").addEventListener("click", () => kalkIrtifasi(5));
 
+// Seyir hızı: − / + 1 m/s (2–10). Gerçek yer kontrol yazılımlarında olduğu gibi değer seçilir, düğmeyle
+// gönderilir (Mission Planner "Change Speed"); her zaman sormaz, varsayılan 5 m/s.
+function hizUygulaGuncelle() {
+  const t = durum.telemetri, v = Number($("hiz-deger").value);
+  const ayni = t && t.seyir_hizi_m_s != null && Math.abs(v - t.seyir_hizi_m_s) < 0.05;
+  if (ayni) durum.hizDuzenleniyor = false;
+  $("hiz-uygula").disabled = !(v > 0) || ayni || !t || t.baglanti_var === false;
+  $("hiz-uygula").textContent = ayni || !(v > 0) ? "Hızı değiştir" : `Hızı ${v} m/s yap`;
+}
+function hizKutusu(degisim) {
+  const k = $("hiz-deger");
+  k.value = Math.min(10, Math.max(2, Math.round(Number(k.value) || 5) + degisim));
+  durum.hizDuzenleniyor = true;
+  hizUygulaGuncelle();
+}
+$("hiz-azalt").addEventListener("click", () => hizKutusu(-1));
+$("hiz-artir").addEventListener("click", () => hizKutusu(1));
+$("hiz-deger").addEventListener("input", () => { durum.hizDuzenleniyor = true; hizUygulaGuncelle(); });
+$("hiz-uygula").addEventListener("click", () => {
+  const v = Number($("hiz-deger").value);
+  durum.hizDuzenleniyor = false;   // reddedilirse kutu yine o anki hızı gösterir
+  dogrudanGonder({ eylem: "hiz", hiz_m_s: v }, `[Hız ${v} m/s]`);
+});
+
 // Kontrol paneli sekmeleri: Kontrol (pilot) | Deney (kriz senaryoları)
 // Üst sıradaki üç kart: kalan uçuş süresi, eve dönüş, güvenlik sayacı (hepsi sunucudan gelir).
 const KURAL_KISA = {
@@ -702,7 +730,8 @@ function ozetKartlari(t) {
   dugme.hidden = !oneri;
   if (oneri) {
     const dolasma = oneri.rota && oneri.rota.length > 1;
-    dugme.textContent = dolasma ? "Güvenli rotayı uygula" : "Öneriyi uygula";
+    // Düğme neyi onaylattığını söyler ("Öneriyi uygula" yazınca pilot neyi onayladığını bilmeden basabiliyordu).
+    dugme.textContent = dolasma ? "Güvenli rotayı uygula" : `Uygula: ${gorevMetni(oneri.komut) || "öneri"}`;
     dugme.title = dolasma
       ? `Haritadaki yeşil rota: ${oneri.rota.map(([x, y]) => `(${x.toFixed(0)}, ${y.toFixed(0)})`).join(" → ")}. `
         + "Her ayak yine güvenlik denetiminden geçer."
