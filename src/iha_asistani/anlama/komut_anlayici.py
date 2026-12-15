@@ -357,6 +357,24 @@ def hiz_sozu_var(metin: str) -> bool:
     return any(k.startswith(_HIZ_KOKLERI) for k in sade.split()) or re.search(r"\bm ?s\b", sade) is not None
 
 
+def ikinci_hiz_istegi(metin: str, komut: Komut, veri: dict[str, Any] | None = None) -> str | None:
+    """Cümlede hareketle birlikte hız da istendiyse ("30 m doğuya git, hızı 10 m/s olsun") pilota sorulacak soru.
+
+    Sistem tek seferde tek komut uygular. Model gidişi seçip hızı atlarsa (15 Aralık, Qwen: git + hiz_m_s
+    yazdı, hız sessizce düştü) pilot hızın değiştiğini sanır. Bu yüzden ikisi birlikte uygulanmaz, sorulur.
+    """
+    if komut.eylem not in ("kalk", "yuksel", "alcal", "git"):
+        return None
+    hiz = (veri or {}).get("hiz_m_s")
+    if not isinstance(hiz, (int, float)) and not hiz_sozu_var(metin):
+        return None
+    # Örnekte modelin sayısı yalnız pilot o sayıyı söylediyse kullanılır ("parka hızlı git" -> Qwen 10 uydurdu).
+    soylendi = isinstance(hiz, (int, float)) and hiz > 0 and float(hiz) in cumledeki_sayilar(metin)
+    ornek = f"hızını {hiz:g} m/s yap" if soylendi else "hızını 8 m/s yap"
+    return (f"Hızı ve diğer komutu aynı anda uygulayamıyorum. Önce hızı söyleyin (örneğin '{ornek}'), "
+            "sonra diğer komutu hızsız söyleyin.")
+
+
 def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) -> str | None:
     """Komutta pilotun söylemediği bir şey varsa nedenini döner, yoksa None."""
     if komut.eylem in ("netlestir", "reddet"):
@@ -740,6 +758,11 @@ class KomutAnlayici:
             # Havadayken "40 metreye çık / kalk" o irtifaya yükselmek demektir (iki model de
             # geliştirme setinde bunu "kalk" sandı; kalk havadayken zaten anlamsızdır).
             komut = Yuksel(hedef_irtifa_m=komut.irtifa_m)
+
+        iki_istek = ikinci_hiz_istegi(metin, komut, veri if isinstance(veri, dict) else None)
+        if iki_istek is not None:
+            return AnlamaSonucu(Netlestir(soru=iki_istek), "Hız ile başka bir komut birlikte istendi; pilota soruluyor.",
+                                self.model, sure, ham, kanit_notu="cümlede hız ve başka bir komut var: tek komut uygulanır")
 
         duzeltme: str | None = None
         if self.kanit_denetimi:

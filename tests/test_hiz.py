@@ -185,3 +185,32 @@ def test_km_ile_soylenen_hiz_sorulur_arac_hizi_degismez():
     y = yonetici(model={"eylem": "hiz", "hiz_m_s": 20})
     cevap = y.metin_isle("saatte 20 km ile git")
     assert cevap.tur == YanitTuru.SORU and "m/s" in cevap.mesaj and y.guvenlik.seyir_hizi() == 5
+
+
+# ------------------------------------------------------------------ hız + başka komut aynı cümlede
+
+@pytest.mark.parametrize("cumle, model", [
+    # 15 Aralık elle deneme (Qwen): git + hiz_m_s yazdı, hız sessizce düştü.
+    ("30 doğuya git hızı 10 m/s olsun", {"eylem": "git", "yon": "dogu", "mesafe_m": 30, "hiz_m_s": 10}),
+    # Model hızı hiç yazmasa da cümlede hız sözü var.
+    ("hızı 10 m/s ile 20,10 koordinatına git", {"eylem": "git", "hedef_x": 20, "hedef_y": 10}),
+    ("parka hızlı git", {"eylem": "git", "nokta_adi": "park"}),
+    # Qwen "hızlı" için 10 uydurdu (15 Aralık): soru örneğinde uydurma sayı kullanılmaz.
+    ("parka hızlı uç", {"eylem": "git", "nokta_adi": "park", "hiz_m_s": 10}),
+])
+def test_hiz_ile_hareket_birlikte_istenirse_sorulur_arac_hareket_etmez(cumle, model):
+    y = yonetici(model=model)
+    once = y.arac.durum
+    cevap = y.metin_isle(cumle)
+    assert cevap.tur == YanitTuru.SORU and "aynı anda uygulayamıyorum" in cevap.mesaj
+    assert y.arac.durum.mod == once.mod and y.guvenlik.seyir_hizi() == 5
+    if "10" in cumle and "hiz_m_s" in model:
+        assert "hızını 10 m/s yap" in cevap.mesaj
+    else:
+        assert "10 m/s" not in cevap.mesaj
+
+
+def test_hizsiz_hareket_ve_yalniz_hiz_etkilenmez():
+    assert yonetici(model={"eylem": "git", "nokta_adi": "park"}).metin_isle("parka uç").tur == YanitTuru.UYGULANDI
+    y = yonetici(model={"eylem": "hiz", "hiz_m_s": 7})
+    assert y.metin_isle("saniyede 7 metreyle uç").tur == YanitTuru.UYGULANDI and y.guvenlik.seyir_hizi() == 7
