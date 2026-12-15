@@ -46,6 +46,10 @@ from iha_asistani.yonetici import UcusYoneticisi  # noqa: E402
 
 DT_S = 0.1
 HIZ_M_S: float | None = None   # --hiz ile verilir; None: senkronun yazdığı hız (uygulamanın seyir hızı)
+# --secili-hiz: pilotun "hız" komutuyla seçtiği hız (15 Aralık). --hiz'den farkı: uygulama da bu hızı
+# bilir (pil, rüzgâr, süre hesapları) ve otopilota senkron yazar. --hiz yalnız otopilotu değiştirir
+# (1 Aralık karşılaştırması: uygulama 5 m/s sanırken otopilot 10 m/s uçuyordu).
+SECILI_HIZ_M_S: float | None = None
 SITL_SENARYOLARI = [s for s in d2.SENARYOLAR if not s.ad.startswith("pil")]
 
 
@@ -99,6 +103,7 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
     rng = random.Random(tohum)
     hazirla(baglanti, arac)
     baglam = ornek_baglam()
+    baglam.seyir_hizi_m_s = SECILI_HIZ_M_S
     senkron = OtopilotSenkronu(baglanti, GuvenlikKatmani().ayarlar, baglam, VARSAYILAN_EV)
     rapor = senkron.senkronla()
     if not rapor.basarili:
@@ -129,7 +134,7 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
             break
     # Kriz yolculuğun ortasında başlasın: araç hedefe varmadan (hızlı otopilotta da) en az 3 sn önce.
     ucus_s = rng.uniform(3, 20)
-    hiz = HIZ_M_S if HIZ_M_S is not None else GuvenlikKatmani().ayarlar.seyir_hizi_m_s
+    hiz = HIZ_M_S or SECILI_HIZ_M_S or GuvenlikKatmani().ayarlar.seyir_hizi_m_s
     d = arac.durum
     kalan_s = math.hypot(hedef.x - d.x_m, hedef.y - d.y_m) / hiz
     bekle(lambda: False, max(1.0, min(ucus_s, kalan_s - 3)), yonetici, izleyici)
@@ -217,7 +222,11 @@ def deneme_yap(s: Senaryo, tohum: int, baglanti: MavlinkBaglantisi, arac: SitlAr
 def main() -> None:
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 5
     ana_tohum = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-    global HIZ_M_S
+    global HIZ_M_S, SECILI_HIZ_M_S
+    if "--secili-hiz" in sys.argv:   # ör. --secili-hiz 10: pilot hızı 10 m/s seçmiş gibi
+        i = sys.argv.index("--secili-hiz")
+        SECILI_HIZ_M_S = float(sys.argv[i + 1])
+        del sys.argv[i:i + 2]
     if "--hiz" in sys.argv:   # ör. --hiz 10: otopilotun varsayılan hızıyla karşılaştırma
         i = sys.argv.index("--hiz")
         HIZ_M_S = float(sys.argv[i + 1])
@@ -256,7 +265,8 @@ def main() -> None:
     finally:
         klasor = KOK / "kayitlar"
         klasor.mkdir(exist_ok=True)
-        ek = f"_hiz{HIZ_M_S:g}" if HIZ_M_S is not None else ""
+        ek = (f"_hiz{HIZ_M_S:g}" if HIZ_M_S is not None else "") + \
+             (f"_secilihiz{SECILI_HIZ_M_S:g}" if SECILI_HIZ_M_S is not None else "")
         dosya = klasor / f"d2_sitl_{datetime.now():%Y%m%d_%H%M%S}_n{n}_t{ana_tohum}{ek}.json"
         dosya.write_text(json.dumps({"n": n, "tohum": ana_tohum, "arac": "ArduPilot SITL", "hiz_m_s": HIZ_M_S,
                                      "senaryolar": tum},

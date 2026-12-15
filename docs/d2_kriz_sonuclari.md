@@ -172,3 +172,28 @@ simülatör her zaman eve döndüğü için orada mesaj değişmedi. Testler:
   hatası yalnız SITL'de görüldü.
 - Senaryolar tasarım kurallarına göre seçildi. Ölçüm, sistemin tasarlandığı gibi davranıp
   davranmadığını ve tepki süresini gösterir. Öngörülmemiş krizleri kapsamaz.
+
+### 15 Aralık: pilot 10 m/s seçerse (hız komutu, düzeltilmiş kod)
+
+1 Aralık'taki 10 m/s karşılaştırması S4 sıra hatası düzeltilmeden ve uygulama 5 m/s sanırken yapılmıştı.
+Hız komutu eklenince (G11) yeniden ölçüldü: `d2_sitl_olc.py 5 1 notam_rotada,notam_icinde --secili-hiz 10`.
+Bu sefer uygulama da hızı biliyor (`GuvenlikBaglami.seyir_hizi_m_s`) ve senkron `WPNAV_SPEED` = 1000 yazıyor.
+Karşılaştırma için aynı gün aynı tohumla 5 m/s de ölçüldü.
+
+| Senaryo | Hız | Güvenli son | Bölge kenarına en yakın (araç durunca) |
+|---|---|---|---|
+| Aracın üstünde NOTAM | 10 m/s | 5/5 | (çıkış) |
+| Rotanın üstünde NOTAM | 10 m/s | **4/5** | 1,9 / 7,2 / 7,6 / 8,8 m kala; bir denemede **16,4 m içinde** |
+| Rotanın üstünde NOTAM | 5 m/s | **5/5** | 0,4 / 10,7 / 19,0 / 19,1 / 19,6 m kala |
+
+- Fren komutu her denemede **0,1 sn**'de gitti (izleyicinin ilk otomatik komutu). Tablodaki "eylem 1,5 sn",
+  ölçüm aracının süreyi çit yüklemesi bittikten sonra okumasından gelir; kod gerilemesi yoktur.
+- Başarısız denemede araç 10 m/s ile giderken bölge önünde açıldı; fren komutu 0,1 sn'de gitti ama araç durana kadar
+  bölgenin 16,4 m içine girdi. İkinci katman (otopilot çiti, "Fence Breached") aracı eve döndürdü (RTL).
+- Aynı rastgele tohum aynı geometriyi vermiyor: araç kriz anına kadar 10 m/s'de daha uzağa gidiyor.
+  Bu yüzden karşılaştırma deneme deneme değil, toplu yapılmalı.
+- 5 m/s'de bir denemede pay yalnız **0,4 m** kaldı: 5 m/s'de de sınıra yakın durumlar var.
+- **Sonuç:** 10 m/s'de yeni açılan bir bölgeye uygulama katmanı her zaman zamanında durduramıyor (fren mesafesi);
+  5 m/s'de durduruyor. Varsayılan seyir hızı 5 m/s olarak kalır. 10 m/s pilotun seçebileceği üst sınır olarak
+  kalabilir; o hızda bu durumda ikinci katman (otopilot çiti) devreye giriyor.
+- Kayıtlar: `d2_sitl_20261215_203446_n5_t1_secilihiz10.json`, `d2_sitl_20261215_204115_n5_t1.json`.
