@@ -141,6 +141,14 @@ def test_bilgi_hiz_su_anki_hizi_ve_sinirlari_soyler():
     assert "şu an 7 m/s" in cevap.mesaj and "2 ile 10 m/s" in cevap.mesaj
 
 
+def test_durum_cevabinda_seyir_hizi_var():
+    # "hızın kaç" -> model durum seçti, cevapta hız yoktu (15 Aralık, Fatma'nın denemesi).
+    y = yonetici(model={"eylem": "durum"})
+    y.komut_isle(Hiz(hiz_m_s=8))
+    cevap = y.metin_isle("hızın kaç")
+    assert cevap.tur == YanitTuru.BILGI and "pil %100" in cevap.mesaj and cevap.mesaj.endswith("Seyir hızı 8 m/s.")
+
+
 def test_otopilota_secilen_hiz_yazilir():
     from iha_asistani.guvenlik.kurallar import GuvenlikAyarlari
     assert parametreler(GuvenlikAyarlari())["WPNAV_SPEED"] == 500

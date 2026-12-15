@@ -467,7 +467,9 @@ class UcusYoneticisi:
             case Reddet():
                 return YoneticiYaniti(YanitTuru.MODEL_REDDI, komut.gerekce, komut)
             case Durum():
-                return YoneticiYaniti(YanitTuru.BILGI, self.arac.durum_metni(), komut)
+                # Seyir hızı da söylenir: "hızın kaç" sorusunu model durum sorusu sayabiliyor (15 Aralık).
+                mesaj = f"{self.arac.durum_metni()} Seyir hızı {_sayi(self.guvenlik.seyir_hizi())} m/s."
+                return YoneticiYaniti(YanitTuru.BILGI, mesaj, komut)
             case Bilgi():
                 return self._bilgi(komut)
             case Devam():
