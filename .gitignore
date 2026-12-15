@@ -5,3 +5,6 @@ __pycache__/
 .env
 *.env
 kayitlar/
+
+# Yayımlanmayan kişisel not (başkasının tez planını içerir)
+docs/Mimari_Karsilastirma.pdf

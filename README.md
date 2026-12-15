@@ -292,3 +292,14 @@ print(sim.durum_metni())
 Bu sistem sıfırdan, açık kaynak araçlarla yazılmaktadır. Geliştirmede yapay zekâ
 destekli araçlardan (Claude) yararlanılmıştır; bu durum tezde okulun kuralına göre
 belirtilecektir.
+
+## Lisans
+
+Kod [MIT lisansı](LICENSE) ile açık kaynaktır.
+
+Bu bir araştırma ve tez projesidir; gerçek bir araçta uçuş için kullanılmamalıdır.
+Deneyler yalnız simülasyonda (basit simülatör ve ArduPilot SITL) yapılmıştır.
+Gerçek uçuş SHGM izni ve ilgili talimata (SHT-İHA) uyum gerektirir.
+
+API anahtarları koda yazılmaz; ortam değişkenlerinden okunur
+(`IHA_BULUT_ANAHTARI`, `IHA_GEMINI_ANAHTARI`).
