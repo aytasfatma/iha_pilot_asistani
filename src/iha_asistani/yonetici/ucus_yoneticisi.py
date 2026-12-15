@@ -34,6 +34,7 @@ from iha_asistani.komutlar import (
     Durum,
     EveDon,
     Git,
+    Hiz,
     In,
     Iptal,
     Kalk,
@@ -471,7 +472,7 @@ class UcusYoneticisi:
             case Iptal():
                 return self._iptal(komut)
 
-        if not isinstance(komut, Dur):
+        if not isinstance(komut, (Dur, Hiz)):
             self.rota_kalan = []                  # yeni görev: önerilen rotanın kalanı geçersiz
         karar = self.guvenlik.denetle(komut, self.arac.durum)
         if kurallar is not None:
@@ -485,7 +486,11 @@ class UcusYoneticisi:
         if not sonuc.basarili:
             return YoneticiYaniti(YanitTuru.REDDEDILDI, sonuc.mesaj, komut, karar)
 
-        if isinstance(komut, Dur):
+        if isinstance(komut, Hiz):
+            # Hız görev değildir: yürüyen görev yeni hızla sürer. Pil, rüzgâr ve süre hesapları
+            # (G5, S1, S2, ekran) bundan sonra bu hızla yapılır.
+            self.guvenlik.baglam.seyir_hizi_m_s = komut.hiz_m_s
+        elif isinstance(komut, Dur):
             if self.aktif_gorev is not None:
                 self.bekleyen_gorev = self.aktif_gorev
             self.aktif_gorev = None
@@ -521,8 +526,10 @@ class UcusYoneticisi:
             case "hava":
                 mesaj = self._hava_cevabi()
             case "hiz":
-                mesaj = (f"Hız ayarı yok: araç her zaman aynı seyir hızıyla ({_sayi(a.seyir_hizi_m_s)} m/s) uçar. "
-                         "Durdurmak için 'dur', devam etmek için 'devam et' diyebilirsiniz.")
+                # Sayısız hız isteği ("hızlan", "yavaşla") ya da hız sorusu: sayı uydurulmaz, sorulur.
+                mesaj = (f"Seyir hızı şu an {_sayi(self.guvenlik.seyir_hizi())} m/s. "
+                         f"{_sayi(a.asgari_hiz_m_s)} ile {_sayi(a.azami_hiz_m_s)} m/s arasında bir hız söyleyin, "
+                         "örneğin 'hızını 8 m/s yap'. Durmak için 'dur' diyebilirsiniz.")
             case "goreli_yon":
                 mesaj = ("Aracın önüne ya da sağına göre yön kullanamıyorum. Pusula yönü söyleyin, "
                          "örneğin '50 metre kuzeye git' ya da haritada bir yere tıklayın.")

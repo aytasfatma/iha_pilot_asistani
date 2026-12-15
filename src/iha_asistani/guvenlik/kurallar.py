@@ -1,4 +1,4 @@
-"""Güvenlik katmanı: komut gelince uygulanan kurallar G1–G10 (TASARIM.md Bölüm 6.1).
+"""Güvenlik katmanı: komut gelince uygulanan kurallar G1–G11 (TASARIM.md Bölüm 6.1).
 
 Her komut araca gitmeden önce buradan geçer. Sonuç bir `Karar`dır:
 izin var mı, yoksa hangi kural(lar) neden reddetti, mümkünse ne öneriliyor.
@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from typing import Protocol
 
 from iha_asistani.arac.basit_simulator import AracDurumu
-from iha_asistani.hava import HavaDurumu, karsi_ruzgar_carpani
+from iha_asistani.hava import KT_M_S, HavaDurumu, karsi_ruzgar_carpani, yere_gore_hiz
 from iha_asistani.guvenlik.geometri import (
     cokgen_icinde_mi,
     daire_cokgeni,
@@ -30,6 +30,7 @@ from iha_asistani.komutlar import (
     Dur,
     EveDon,
     Git,
+    Hiz,
     In,
     Iptal,
     Kalk,
@@ -50,9 +51,12 @@ class GuvenlikAyarlari:
     azami_irtifa_m: float = 120.0          # G1
     asgari_guvenli_irtifa_m: float = 10.0  # G1
     ev_yaricapi_m: float = 500.0           # G2
-    pil_yuzde_metre_basina: float = 0.01   # G5: rüzgârsız, seyir hızında 100 m = %1
+    pil_yuzde_metre_basina: float = 0.01   # G5: rüzgârsız, seyir_hizi_m_s hızında 100 m = %1
     yedek_pil_yuzde: float = 20.0          # G5, S1: her zaman kalması gereken pay
-    seyir_hizi_m_s: float = 5.0            # G5, S1, S2: rüzgâr hesabı (hava.py)
+    seyir_hizi_m_s: float = 5.0            # G5, S1, S2: başlangıç seyir hızı ve pil hesabının ölçüldüğü hız
+    asgari_hiz_m_s: float = 2.0            # G11: pilotun seçebileceği en düşük seyir hızı
+    azami_hiz_m_s: float = 10.0            # G11: en yüksek seyir hızı (azami hava hızının altında,
+                                           #      rüzgâra karşı ilerleme payı kalsın)
     azami_hava_hizi_m_s: float = 15.0      # G5, S1, S2: aracın rüzgâra karşı zorlayabildiği hız
     kalkis_asgari_pil_yuzde: float = 30.0  # G6
     kalkis_azami_ruzgar_kt: float = 25.0   # G6
@@ -145,11 +149,14 @@ class GuvenlikBaglami:
     bina_kaynagi: BinaKaynagi = field(default_factory=BosBinaKaynagi)
     # Acil durumda inilebilecek yerler (O2: otopilota "toplanma noktası" olarak yazılır).
     guvenli_inis_noktalari: list[Nokta] = field(default_factory=list)
+    # Pilotun "hız" komutuyla seçtiği seyir hızı (G11'den geçip araca uygulanınca yazılır).
+    # None: ayarlardaki başlangıç hızı. Pil, rüzgâr ve süre hesapları bu hızla yapılır.
+    seyir_hizi_m_s: float | None = None
 
 
 @dataclass(frozen=True)
 class Ihlal:
-    kod: str                       # "G1" ... "G10"
+    kod: str                       # "G1" ... "G11"
     mesaj: str                     # neden reddedildi (Türkçe, somut)
     alternatif: str | None = None  # mümkünse öneri
 
@@ -209,7 +216,7 @@ def _gecerli_sayi(deger: float) -> bool:
 # ------------------------------------------------------------------ katman
 
 class GuvenlikKatmani:
-    """Komutları G1–G10 kurallarına göre denetler."""
+    """Komutları G1–G11 kurallarına göre denetler."""
 
     def __init__(
         self,
@@ -266,7 +273,7 @@ class GuvenlikKatmani:
     # (dolasma_ayaklari). Hedefi yasak bölgede (G3), pil (G5), hava (G6/G7), durum (G8) ve
     # anlaşılamayan değer (G10) için öneri üretilmez: bunlarda doğru davranışı pilot seçmeli.
 
-    _DUZELTILEBILIR = frozenset({"G1", "G2", "G9"})
+    _DUZELTILEBILIR = frozenset({"G1", "G2", "G9", "G11"})
 
     def oneri_uret(self, komut: Komut, arac: AracDurumu, karar: Karar) -> Komut | None:
         duzeltilmis, son = komut, karar
@@ -306,6 +313,10 @@ class GuvenlikKatmani:
     def _duzelt(self, komut: Komut, arac: AracDurumu, karar: Karar) -> Komut | None:
         a = self.ayarlar
         kodlar = set(karar.kodlar)
+        if isinstance(komut, Hiz):
+            # G11 hız sınırı: en yakın izinli hız önerilir. Pil yetmiyorsa (yavaş hız) sınır içindedir,
+            # aynı komut döner ve öneri yapılmaz: hız seçimini pilot yapar.
+            return Hiz(hiz_m_s=min(max(komut.hiz_m_s, a.asgari_hiz_m_s), a.azami_hiz_m_s))
         if "G2" in kodlar and isinstance(komut, Git):
             hedef = self._git_hedefi(komut)
             if hedef is None:
@@ -350,6 +361,8 @@ class GuvenlikKatmani:
                 ihlaller.append(self.g8_havada_olmali(arac))
             case EveDon() | In():
                 ihlaller.append(self.g8_havada_olmali(arac, yerdeyse="Araç zaten yerde."))
+            case Hiz():
+                ihlaller += self._hiz(komut, arac)
             case _:
                 pass  # durum, netlestir, reddet: araca dokunmaz
         return Karar(tuple(i for i in ihlaller if i is not None))
@@ -405,6 +418,15 @@ class GuvenlikKatmani:
             *self.g7_gorus_yagis(),
             self.g9_bina(baslangic, hedef, ucus_irtifasi),
         ]
+
+    def _hiz(self, komut: Hiz, arac: AracDurumu) -> list[Ihlal | None]:
+        g10 = self.g10_hiz_gecerli(komut.hiz_m_s)
+        if g10:
+            return [g10]
+        sinir = self.g11_hiz_siniri(komut.hiz_m_s)
+        if sinir or not arac.havada:
+            return [sinir]
+        return [self.g11_hiz_pili(komut.hiz_m_s, arac)]
 
     # ------------------------------------------------------- kurallar
 
@@ -515,10 +537,15 @@ class GuvenlikKatmani:
             return None
         return min(uygun, key=lambda u: u[0])[1]
 
-    def ruzgar_carpani(self) -> float:
+    def seyir_hizi(self) -> float:
+        """Şu anki seyir hızı (m/s): pilotun seçtiği, yoksa başlangıç hızı."""
+        b = self.baglam.seyir_hizi_m_s
+        return b if b is not None else self.ayarlar.seyir_hizi_m_s
+
+    def ruzgar_carpani(self, hiz_m_s: float | None = None) -> float:
         """En kötü durumda (tam karşı rüzgâr) yol süresinin kaç katına çıktığı (hava.py)."""
-        a = self.ayarlar
-        return karsi_ruzgar_carpani(a.seyir_hizi_m_s, a.azami_hava_hizi_m_s, self.baglam.hava.ruzgar_kt)
+        hiz = hiz_m_s if hiz_m_s is not None else self.seyir_hizi()
+        return karsi_ruzgar_carpani(hiz, self.ayarlar.azami_hava_hizi_m_s, self.baglam.hava.ruzgar_kt)
 
     def ulasilabilir_inis_noktasi(self, konum: Nokta, pil_yuzde: float) -> Nokta | None:
         """En yakın güvenli iniş noktası: rotası yasak / kalabalık bölgeden geçmeyen ve pili yeten (S2, öneri)."""
@@ -530,12 +557,21 @@ class GuvenlikKatmani:
                 adaylar.append(n)
         return min(adaylar, key=lambda n: math.hypot(n.x - konum.x, n.y - konum.y), default=None)
 
-    def yol_pil_yuzde(self, mesafe_m: float) -> float:
-        """Bu kadar yol için gereken pil (yedeksiz), rüzgâr dahil."""
-        carpan = self.ruzgar_carpani()
-        if math.isinf(carpan):
+    def yol_pil_yuzde(self, mesafe_m: float, hiz_m_s: float | None = None) -> float:
+        """Bu kadar yol için gereken pil (yedeksiz), en kötü karşı rüzgârla ve verilen seyir hızıyla.
+
+        Pil havada geçen SÜREYLE harcanır (güç yaklaşık sabit; basit simülatör de böyle). Metre başına pil
+        bu yüzden yere göre hızla ters orantılıdır: yavaş uçuş ya da karşı rüzgâr aynı yol için daha çok
+        pil yakar. Başlangıç hızından HIZLI uçuşa pay verilmez (gerçekte yüksek hızda güç artar; bu
+        modellenmedi): metre başına pil en az başlangıç hızındaki kadar sayılır. Başlangıç hızında hesap
+        eskisiyle (rüzgâr çarpanı) aynıdır.
+        """
+        a = self.ayarlar
+        hiz = hiz_m_s if hiz_m_s is not None else self.seyir_hizi()
+        yere_gore = yere_gore_hiz(hiz, a.azami_hava_hizi_m_s, self.baglam.hava.ruzgar_kt * KT_M_S)
+        if yere_gore < 0.1 * hiz:
             return math.inf
-        return mesafe_m * self.ayarlar.pil_yuzde_metre_basina * carpan
+        return mesafe_m * a.pil_yuzde_metre_basina * a.seyir_hizi_m_s / min(yere_gore, a.seyir_hizi_m_s)
 
     def eve_donus_pil_yuzde(self, konum: Nokta) -> float:
         """Bulunulan yerden eve dönmek için gereken pil (yedeksiz). S1 ve S2 kullanır."""
@@ -616,6 +652,44 @@ class GuvenlikKatmani:
             f"Rotada {_m(bina.yukseklik_m)} m bina var ({bina.ad}), {_m(irtifa_m)} m'de çarpma riski.",
             alternatif,
         )
+
+    def g11_hiz_siniri(self, hiz_m_s: float) -> Ihlal | None:
+        a = self.ayarlar
+        if hiz_m_s > a.azami_hiz_m_s:
+            return Ihlal("G11", f"{_m(hiz_m_s)} m/s istendi, sınır {_m(a.azami_hiz_m_s)} m/s.",
+                         f"En fazla {_m(a.azami_hiz_m_s)} m/s seçilebilir.")
+        if hiz_m_s < a.asgari_hiz_m_s:
+            return Ihlal("G11", f"{_m(hiz_m_s)} m/s istendi, en düşük seyir hızı {_m(a.asgari_hiz_m_s)} m/s.",
+                         f"En az {_m(a.asgari_hiz_m_s)} m/s seçilebilir; durmak için 'dur' denebilir.")
+        return None
+
+    def g11_hiz_pili(self, hiz_m_s: float, arac: AracDurumu) -> Ihlal | None:
+        """Yavaş uçuş aynı yol için daha çok pil yakar: yeni hızla yürüyen görev ve eve dönüş yetmeli."""
+        konum = Nokta(x=arac.x_m, y=arac.y_m)
+        hedef = arac.hedef if arac.hedef is not None else konum
+        yol = uzaklik(konum, hedef) + uzaklik(hedef, EV)
+        gerekli = self.yol_pil_yuzde(yol, hiz_m_s) + self.ayarlar.yedek_pil_yuzde
+        if arac.pil_yuzde >= gerekli:
+            return None
+        if math.isinf(gerekli):
+            return Ihlal("G11", f"Rüzgâr {_m(self.baglam.hava.ruzgar_kt)} kt; bu hızla araç rüzgâra karşı "
+                                "ilerleyemeyebilir.", "Eve dönün ya da inin.")
+        ne = "hedefe gidip eve dönmek" if hedef != konum else "eve dönmek"
+        yedek = self.ayarlar.yedek_pil_yuzde
+        gereken = f"için %{gerekli:.0f} pil gerekiyor"
+        return Ihlal(
+            "G11",
+            f"Pil yetmiyor: {_m(hiz_m_s)} m/s hızla {ne} {gereken} (bunun %{_m(yedek)}'{_iyelik_eki(yedek)} "
+            f"güvenlik payı), şu an %{arac.pil_yuzde:.0f} var. Yavaş uçuş aynı yolda daha çok pil harcar.",
+            "Daha yüksek bir hız seçin ya da eve dönün.",
+        )
+
+    def g10_hiz_gecerli(self, hiz_m_s: float) -> Ihlal | None:
+        if not _gecerli_sayi(hiz_m_s):
+            return Ihlal("G10", "Hız anlaşılamadı.")
+        if hiz_m_s <= 0:
+            return Ihlal("G10", f"Hız {_m(hiz_m_s)} m/s olamaz; durmak için 'dur' denebilir.")
+        return None
 
     def g10_irtifa_gecerli(self, irtifa_m: float) -> Ihlal | None:
         if not _gecerli_sayi(irtifa_m):

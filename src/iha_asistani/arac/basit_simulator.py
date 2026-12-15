@@ -27,6 +27,7 @@ from iha_asistani.komutlar import (
     Durum,
     EveDon,
     Git,
+    Hiz,
     In,
     Iptal,
     Kalk,
@@ -128,6 +129,7 @@ class BasitSimulator:
         self._bekleyen: _BekleyenGorev | None = None
         self.hava = HavaDurumu()
         self._baglanti_kopuk_s: float | None = None  # None: bağlantı var
+        self.seyir_hizi_m_s = self.ayarlar.yatay_hiz_m_s  # "hız" komutuyla değişir
 
     # ------------------------------------------------------------------ durum
 
@@ -199,6 +201,8 @@ class BasitSimulator:
                 return self._eve_don()
             case In():
                 return self._in()
+            case Hiz():
+                return self._hiz(komut)
             case Durum():
                 return UygulamaSonucu(True, self.durum_metni())
             case Netlestir() | Reddet():
@@ -300,6 +304,12 @@ class BasitSimulator:
         self._bekleyen = None
         return UygulamaSonucu(True, "Eve dönülüyor; varınca inilecek.")
 
+    def _hiz(self, komut: Hiz) -> UygulamaSonucu:
+        if komut.hiz_m_s <= 0:
+            return UygulamaSonucu(False, "Hız sıfırdan büyük olmalı.")
+        self.seyir_hizi_m_s = komut.hiz_m_s
+        return UygulamaSonucu(True, f"Seyir hızı {komut.hiz_m_s:g} m/s.")
+
     def _in(self) -> UygulamaSonucu:
         d = self._durum
         if not d.havada:
@@ -348,7 +358,7 @@ class BasitSimulator:
         rx, ry = self.hava.ruzgar_vektoru()
         karsi = -(rx * ux + ry * uy)
         yan = -rx * uy + ry * ux
-        hiz = yere_gore_hiz(self.ayarlar.yatay_hiz_m_s, self.ayarlar.azami_hava_hizi_m_s, karsi, yan)
+        hiz = yere_gore_hiz(self.seyir_hizi_m_s, self.ayarlar.azami_hava_hizi_m_s, karsi, yan)
         yol = hiz * dt_s
         if mesafe <= yol:
             d.x_m, d.y_m = d.hedef.x, d.hedef.y

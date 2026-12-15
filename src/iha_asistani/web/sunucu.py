@@ -235,6 +235,7 @@ class Sunucu:
             "bekleyen_gorev": y.bekleyen_gorev.model_dump() if y.bekleyen_gorev else None,
             "baglanti_var": getattr(y.arac, "baglanti_var", True),
             "hava": dataclasses.asdict(y.guvenlik.baglam.hava),
+            "seyir_hizi_m_s": y.guvenlik.seyir_hizi(),
             "guvenlik": guvenlik_ozeti(y, hava_notu=self._canli_hava_eksigi()),  # yalnız okur
             "hava_kaynagi": self._hava_kaynagi_json(),
             "pil_siniri_yuzde": self._pil_siniri(),
@@ -301,7 +302,7 @@ class Sunucu:
         carpan = g.ruzgar_carpani()
         if math.isinf(carpan):
             return None
-        return {"sure_s": round(mesafe / g.ayarlar.seyir_hizi_m_s * carpan),
+        return {"sure_s": round(mesafe / g.seyir_hizi() * carpan),
                 "pil_yuzde": round(g.eve_donus_pil_yuzde(Nokta(x=d.x_m, y=d.y_m)), 1)}
 
     def _komut_noktasi(self, komut: Any) -> list[float] | None:

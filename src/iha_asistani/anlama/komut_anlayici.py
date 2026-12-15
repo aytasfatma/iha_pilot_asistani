@@ -76,6 +76,7 @@ DUZ_KALIP: dict[str, Any] = {
         "mesafe_m": {"type": "number"},
         "hedef_x": {"type": "number"},
         "hedef_y": {"type": "number"},
+        "hiz_m_s": {"type": "number"},
         "konu": {"type": "string", "enum": list(BILGI_KONULARI)},
         "soru": {"type": "string"},
         "gerekce": {"type": "string"},
@@ -89,6 +90,7 @@ _ALANLAR: dict[str, tuple[str, ...]] = {
     "yuksel": ("miktar_m", "hedef_irtifa_m"),
     "alcal": ("miktar_m", "hedef_irtifa_m"),
     "git": ("nokta_adi", "irtifa_m"),
+    "hiz": ("hiz_m_s",),
     "bilgi": ("konu",),
     "netlestir": ("soru",),
     "reddet": ("gerekce",),
@@ -104,7 +106,10 @@ ANLASILAMADI = "Komut anlaşılamadı, lütfen tekrar söyleyin."
 # Örnekler bilerek geliştirme setindeki cümlelerden FARKLI seçildi; aksi hâlde ölçüm
 # kendini kandırır. D1 test cümleleri talimat ayarlanırken kullanılmaz (TASARIM.md Bölüm 8).
 # Sürüm 4 (12 Aralık 2026): "bilgi" eylemi (C yolu). Model sorunun türünü seçer, cevabı kod kurar.
-TALIMAT_SURUMU = 4
+# Sürüm 5 (15 Aralık 2026): "hiz" eylemi (seyir hızı, m/s; sınırı G11 denetler). Sayısız hız isteği
+# eskisi gibi bilgi/hiz: kod şu anki hızı ve sınırları söyler, sayı sorar. Örnek cümle yeni yazıldı;
+# geliştirme ve kullanım setlerinde hız cümlesi yok, D1 cümlelerine bakılmadı.
+TALIMAT_SURUMU = 5
 SISTEM_ISTEMI = """\
 İHA yardımcı pilotusun. Pilotun Türkçe cümlesini TEK komuta çevir, yalnız JSON yaz.
 Uçuşa karar vermezsin, hesap yapmazsın. Söylenmeyen sayı, yer ya da yön UYDURMA;
@@ -121,8 +126,9 @@ Eylemler:
   Yönler: kuzey guney dogu bati kuzeydogu kuzeybati guneydogu guneybati.
 - dur (bekle, kal), devam, iptal (vazgeç), eve_don (geri dön, üsse dön), in (kon),
   durum (pil, irtifa, konum soruları).
+- hiz: hiz_m_s = istenen seyir hızı, saniyede metre (m/s). Birimi çevirme; sayı yoksa bilgi.
 - bilgi: konu yaz, cevabı sistem verir. hava = rüzgâr / hava / görüş / yağmur sorusu, uçuşa uygun mu;
-  hiz = yavaşla / hızlan isteği; goreli_yon = öne / geriye / sağa / sola gitme isteği;
+  hiz = sayısız yavaşla / hızlan isteği ya da hız sorusu; goreli_yon = öne / geriye / sağa / sola gitme isteği;
   engel = bina / ağaç / elektrik hattı; kalabalik = kalabalıktan ya da yasak bölgeden uzak durma isteği;
   hava_kosulu = "hava bozulursa / görüş düşerse şunu yap" gibi koşullu istek;
   inis_noktasi = güvenli ya da başka bir iniş yeri sorusu.
@@ -144,6 +150,7 @@ Eylemler:
 "30 - 40" -> {{"eylem":"netlestir","soru":"Ne yapmamı istiyorsunuz?"}}
 "kaç metredesin" -> {{"eylem":"durum"}}
 "esinti uçmaya engel mi" -> {{"eylem":"bilgi","konu":"hava"}}
+"saniyede 7 metreyle uç" -> {{"eylem":"hiz","hiz_m_s":7}}
 "biraz ağır git" -> {{"eylem":"bilgi","konu":"hiz"}}
 "sağa doğru kay" -> {{"eylem":"bilgi","konu":"goreli_yon"}}
 "ağaçlara takılma" -> {{"eylem":"bilgi","konu":"engel"}}
@@ -243,6 +250,7 @@ _SORULAR = {
     "yuksel": "Kaç metre yükseleyim?",
     "alcal": "Kaç metre alçalayım?",
     "git": "Nereye gideyim?",
+    "hiz": "Hız kaç m/s olsun?",
 }
 _BIRLER = {"bir": 1, "iki": 2, "uc": 3, "dort": 4, "bes": 5, "alti": 6, "yedi": 7, "sekiz": 8, "dokuz": 9}
 _ONLAR = {"on": 10, "yirmi": 20, "otuz": 30, "kirk": 40, "elli": 50, "altmis": 60, "yetmis": 70,
@@ -333,6 +341,17 @@ def yukseklik_sozu_var(metin: str) -> bool:
     return any(k.startswith(_YUKSEKLIK_KOKLERI) or k in _YUKSEKLIK_KELIMELERI for k in _sade(metin).split())
 
 
+# Hız komutu için cümlede bir hız sözcüğü olmalı (yükseklik kuralıyla aynı gerekçe: "10" tek başına neyin
+# değişeceğini söylemez). Birim yalnız m/s: "saatte 20 km" denince model 20 yazarsa araç 20 m/s isterdi.
+_HIZ_KOKLERI = ("hiz", "yavas", "agir", "saniye")
+_HIZ_BIRIMI_BASKA = re.compile(r"\b(km\w*|kilometre\w*|saatte|knot\w*|kt|mil\w*)\b")
+
+
+def hiz_sozu_var(metin: str) -> bool:
+    sade = _sade(metin)
+    return any(k.startswith(_HIZ_KOKLERI) for k in sade.split()) or re.search(r"\bm ?s\b", sade) is not None
+
+
 def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) -> str | None:
     """Komutta pilotun söylemediği bir şey varsa nedenini döner, yoksa None."""
     if komut.eylem in ("netlestir", "reddet"):
@@ -357,6 +376,11 @@ def kanit_denetle(metin: str, komut: Komut, veri: dict[str, Any] | None = None) 
         return f"{sayi:g} sayısı cümlede geçmiyor"
     if komut.eylem in ("yuksel", "alcal") and not yukseklik_sozu_var(metin):
         return "yükseklik sözcüğü yok (yüksel, alçal, çık, irtifa…): sayının ne olduğu belli değil"
+    if komut.eylem == "hiz":
+        if _HIZ_BIRIMI_BASKA.search(cumle):
+            return "hız m/s dışında bir birimle söylendi (km/saat, knot…)"
+        if not hiz_sozu_var(metin):
+            return "hız sözcüğü yok (hız, hızlan, yavaşla, m/s…): sayının ne olduğu belli değil"
     yer = getattr(komut, "nokta_adi", None)
     if yer:
         kok = _sade(yer)[: max(3, len(_sade(yer)) - 1)]
@@ -556,7 +580,7 @@ def kalkis_niyeti(metin: str) -> bool:
 
 def _komuttaki_sayilar(veri: dict[str, Any], komut: Komut) -> list[float]:
     """Drone'a gidecek komuttaki, pilotun söylemiş olması gereken sayılar."""
-    sayilar = [getattr(komut, a, None) for a in ("irtifa_m", "miktar_m", "hedef_irtifa_m")]
+    sayilar = [getattr(komut, a, None) for a in ("irtifa_m", "miktar_m", "hedef_irtifa_m", "hiz_m_s")]
     if komut.eylem == "git" and getattr(komut, "hedef", None) is not None:
         if veri.get("mesafe_m") is not None:          # yön + mesafe söylendi
             sayilar.append(veri["mesafe_m"])
@@ -739,6 +763,10 @@ class KomutAnlayici:
                 elif neden.startswith("yükseklik sözcüğü yok"):
                     soru = ("Yüksekliği mi değiştireyim? Öyleyse açıkça söyleyin, örneğin "
                             "'10 metre yüksel' ya da '20 metreye alçal'.")
+                elif neden.startswith("hız m/s dışında"):
+                    soru = "Hızı saniyede metre (m/s) olarak söyler misiniz? Örneğin 'hızını 8 m/s yap'."
+                elif neden.startswith("hız sözcüğü yok"):
+                    soru = "Hızı mı değiştireyim? Öyleyse açıkça söyleyin, örneğin 'hızını 8 m/s yap'."
                 return AnlamaSonucu(Netlestir(soru=soru), "Uydurma yakalandı; pilota soruluyor.",
                                     self.model, sure, ham, kanit_notu=neden)
         return AnlamaSonucu(komut, "Anlaşıldı.", self.model, sure, ham, duzeltme_notu=duzeltme)

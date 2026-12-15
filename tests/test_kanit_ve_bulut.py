@@ -358,7 +358,7 @@ def test_yukseklik_soylenmeyen_kaldir_varsayilan_yukseklikle_kalkar(cumle):
 def test_talimat_yeni_kurallari_icerir():
     from iha_asistani.anlama.komut_anlayici import TALIMAT_SURUMU
     istem = KomutAnlayici(SahteIstemci({})).istem_olustur("x", AracDurumu(), varsayilan_kalkis_m=30)[0]["content"]
-    assert TALIMAT_SURUMU == 4
+    assert TALIMAT_SURUMU == 5
     for parca in ("eksi", "İNER", "HER ZAMAN netlestir", '"drone\'u uçur" (yerde) -> {"eylem":"kalk"}'):
         assert parca in istem
     yoksa = KomutAnlayici(SahteIstemci({})).istem_olustur("x", AracDurumu())[0]["content"]

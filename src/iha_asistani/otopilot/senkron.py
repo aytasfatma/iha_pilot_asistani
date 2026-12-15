@@ -36,8 +36,12 @@ GCS_ZAMAN_ASIMI_S = 5           # FS_GCS_TIMEOUT (aralık 2–120 s)
 TOPLANMA_IRTIFASI_M = 30.0      # toplanma noktasına varış irtifası
 
 
-def parametreler(ayarlar: GuvenlikAyarlari) -> dict[str, float]:
-    """Otopilota yazılacak parametreler (O1, O3 ve seyir hızı)."""
+def parametreler(ayarlar: GuvenlikAyarlari, seyir_hizi_m_s: float | None = None) -> dict[str, float]:
+    """Otopilota yazılacak parametreler (O1, O3 ve seyir hızı).
+
+    seyir_hizi_m_s: pilotun "hız" komutuyla seçtiği hız (yeniden bağlanınca korunur); None: başlangıç hızı.
+    """
+    hiz = seyir_hizi_m_s if seyir_hizi_m_s is not None else ayarlar.seyir_hizi_m_s
     return {
         # O1: çit
         "FENCE_TYPE": FENCE_TIPI_AZAMI_IRTIFA | FENCE_TIPI_DAIRE | FENCE_TIPI_COKGEN,
@@ -53,7 +57,7 @@ def parametreler(ayarlar: GuvenlikAyarlari) -> dict[str, float]:
         # Seyir hızı: uygulamanın pil, rüzgâr ve fren hesapları seyir_hizi_m_s'ye göredir.
         # ArduCopter varsayılanı 10 m/s; D2'de (SITL) araç bu hızla frenlerken rotaya yeni açılan
         # NOTAM'ın 10–31 m içine girdi. Eve dönüş hızı da bu olur (RTL_SPEED = 0).
-        "WPNAV_SPEED": ayarlar.seyir_hizi_m_s * 100,   # cm/s
+        "WPNAV_SPEED": hiz * 100,   # cm/s
     }
 
 
@@ -117,7 +121,7 @@ class OtopilotSenkronu:
         rapor = SenkronRaporu()
         self._cit_yukle(rapor)
         self._toplanma_yukle(rapor)
-        for ad, deger in parametreler(self.ayarlar).items():
+        for ad, deger in parametreler(self.ayarlar, self.baglam.seyir_hizi_m_s).items():
             kod = "O3" if ad.startswith("FS_GCS") else "O2" if ad.startswith("RALLY") else "O1"
             rapor.ekle(kod, f"{ad} = {deger:g}", self.baglanti.parametre_ayarla(ad, deger))
         return rapor

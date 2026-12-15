@@ -15,6 +15,7 @@ Kalıplar:
   git (x,y): "X, Y [noktasına | komutuna] git"  ve  "doğu X kuzey Y [noktasına] git"
   irtifa   : (havada) "N metreye çık / yüksel", "N metre [daha] yüksel / çık", "N metre alçal",
              "N metreye alçal"
+  hız      : "[seyir] hızını N [m/s] [yap | ayarla | olsun]", "hızı N m/s'ye çıkar / düşür"
   durum    : "neredesin", "pil durumu nedir", "kaç metredesin" ...
   devam    : "devam", "devam et"
 """
@@ -24,7 +25,7 @@ from __future__ import annotations
 import re
 
 from iha_asistani.arac import AracDurumu
-from iha_asistani.komutlar import Alcal, Devam, Durum, Git, Kalk, Komut, Nokta, Yuksel
+from iha_asistani.komutlar import Alcal, Devam, Durum, Git, Hiz, Kalk, Komut, Nokta, Yuksel
 
 _TR = str.maketrans("çğıöşüâîû", "cgiosuaiu")
 # Anlamı değiştirmeyen sözler (çıkarılır)
@@ -161,6 +162,14 @@ def _irtifa(kelimeler: list[str], arac: AracDurumu) -> Komut | None:
     return None
 
 
+def _hiz(kelimeler: list[str]) -> Komut | None:
+    """Seyir hızı (m/s). Birim yazılmazsa da m/s sayılır; başka birim ("km") kalıba uymaz, modele gider."""
+    metin = " ".join(_sonu_temizle(kelimeler))
+    m = re.fullmatch(rf"(?:seyir )?hiz(?:ini|i|in)? ({_SAYI})(?: ?m s| ms| metre saniye)?(?: (?:e|a|ye|ya))?"
+                     rf"(?: (?:ayarla|olsun|ol|cikar|dusur|indir|yukselt|getir))?", metin)
+    return Hiz(hiz_m_s=float(m[1])) if m else None
+
+
 _DURUM = {"neredesin", "nerdesin", "durum", "durum nedir", "durumun ne", "durumun nedir", "pil", "pil durumu",
           "pil durumu nedir", "pil durumun ne", "pil kac", "pil ne durumda", "pil ne kadar", "pilin ne kadar",
           "kac metredesin", "irtifa kac", "irtifan kac", "yuksekligin ne", "konumun ne", "neresi"}
@@ -180,7 +189,8 @@ def hizli_komut(metin: str, arac: AracDurumu, nokta_adlari: list[str] | None = N
     kelimeler = sade.split()
     for coz in (lambda: _kalkis(kelimeler, arac, varsayilan_kalkis_m),
                 lambda: _git(kelimeler, list(nokta_adlari or [])),
-                lambda: _irtifa(kelimeler, arac)):
+                lambda: _irtifa(kelimeler, arac),
+                lambda: _hiz(kelimeler)):
         komut = coz()
         if komut is not None:
             return komut

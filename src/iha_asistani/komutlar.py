@@ -110,6 +110,14 @@ class In(_TemelKomut):
     eylem: Literal["in"] = "in"
 
 
+class Hiz(_TemelKomut):
+    """"hızını 8 m/s yap", "saniyede 3 metreyle git": seyir hızı (m/s). Görev değildir; yürüyen görev
+    yeni hızla sürer. Sınırı güvenlik katmanı denetler (G10, G11)."""
+
+    eylem: Literal["hiz"] = "hiz"
+    hiz_m_s: float
+
+
 class Durum(_TemelKomut):
     """"pil ne kadar?" """
 
@@ -121,7 +129,7 @@ class Durum(_TemelKomut):
 # cevabı ona bırakınca "rüzgârı ölçemiyorum" gibi yanlış şeyler söyledi (Gemini elle denemesi).
 BILGI_KONULARI: tuple[str, ...] = (
     "hava",          # rüzgâr / görüş / yağış nasıl, uçuşa uygun mu
-    "hiz",           # yavaşla, hızlan: hız ayarı yok
+    "hiz",           # sayısız hız isteği ("hızlan", "yavaşla") ya da hız sorusu: şu anki hız ve sınırlar
     "goreli_yon",    # öne, sağa, ileri: araca göre yön yok
     "engel",         # bina, ağaç, elektrik hattı: verisi yok
     "kalabalik",     # kalabalıktan / yasak bölgeden uzak dur: zaten yapılıyor (G3, G4)
@@ -152,14 +160,14 @@ class Reddet(_TemelKomut):
 
 
 Komut = Annotated[
-    Union[Kalk, Yuksel, Alcal, Git, Dur, Devam, Iptal, EveDon, In, Durum, Bilgi, Netlestir, Reddet],
+    Union[Kalk, Yuksel, Alcal, Git, Dur, Devam, Iptal, EveDon, In, Hiz, Durum, Bilgi, Netlestir, Reddet],
     Field(discriminator="eylem"),
 ]
 """Herhangi bir komut. 'eylem' alanına bakılarak doğru kalıp seçilir."""
 
 EYLEMLER: tuple[str, ...] = (
     "kalk", "yuksel", "alcal", "git", "dur", "devam",
-    "iptal", "eve_don", "in", "durum", "bilgi", "netlestir", "reddet",
+    "iptal", "eve_don", "in", "hiz", "durum", "bilgi", "netlestir", "reddet",
 )
 
 _komut_cozucu: TypeAdapter[Komut] = TypeAdapter(Komut)

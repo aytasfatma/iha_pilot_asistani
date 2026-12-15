@@ -12,6 +12,8 @@ Komutların ArduPilot karşılıkları:
     iptal    -> BRAKE mod (görev silinir)
     eve_don  -> RTL mod (eve dön ve in)
     in       -> LAND mod (olduğu yere in)
+    hiz      -> WPNAV_SPEED parametresi (sonraki git ve RTL de bu hızla) + havadaysa
+                MAV_CMD_DO_CHANGE_SPEED (yürüyen görev hemen yeni hızla)
 """
 
 from __future__ import annotations
@@ -31,6 +33,7 @@ from iha_asistani.komutlar import (
     Durum,
     EveDon,
     Git,
+    Hiz,
     In,
     Iptal,
     Kalk,
@@ -203,6 +206,8 @@ class SitlAraci:
                 return self._mod_komutu("RTL", Mod.EVE_DON, "Eve dönülüyor; varınca inilecek.")
             case In():
                 return self._mod_komutu("LAND", Mod.INIS, "Olduğu yere iniliyor.")
+            case Hiz():
+                return self._hiz(komut)
             case Durum():
                 return UygulamaSonucu(True, self.durum_metni())
             case Netlestir() | Reddet():
@@ -234,6 +239,20 @@ class SitlAraci:
 
     def _guided_ol(self) -> bool:
         return self.baglanti.mod_adi() == "GUIDED" or self.baglanti.mod_ayarla("GUIDED")
+
+    def _hiz(self, komut: Hiz) -> UygulamaSonucu:
+        """Seyir hızı. WPNAV_SPEED kalıcıdır: GUIDED'da yeni hedefler ve RTL (RTL_SPEED=0) bu hızı kullanır.
+        DO_CHANGE_SPEED yürüyen hareketi hemen yeni hıza geçirir (yalnız havada anlamlı)."""
+        if komut.hiz_m_s <= 0:
+            return UygulamaSonucu(False, "Hız sıfırdan büyük olmalı.")
+        if not self.baglanti.parametre_ayarla("WPNAV_SPEED", round(komut.hiz_m_s * 100)):
+            return self._otopilot_reddi("hız ayarını (WPNAV_SPEED)")
+        if self._havada_mi():
+            # param1 = 1: yere göre hız; param2: m/s; param3 = -1: gaz değişmesin.
+            sonuc = self.baglanti.komut_gonder(M.MAV_CMD_DO_CHANGE_SPEED, 1, komut.hiz_m_s, -1)
+            if sonuc != M.MAV_RESULT_ACCEPTED:
+                return self._otopilot_reddi("hız değişimini")
+        return UygulamaSonucu(True, f"Seyir hızı {komut.hiz_m_s:g} m/s.")
 
     def _kalk(self, komut: Kalk) -> UygulamaSonucu:
         if self._havada_mi():

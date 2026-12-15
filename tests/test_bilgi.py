@@ -49,7 +49,7 @@ def test_hava_siniri_asilinca_uygun_degil(hava, beklenen):
 
 
 @pytest.mark.parametrize("konu, parca", [
-    ("hiz", "Hız ayarı yok"), ("goreli_yon", "Pusula yönü"), ("engel", "elektrik hattı"),
+    ("hiz", "Seyir hızı şu an 5 m/s"), ("goreli_yon", "Pusula yönü"), ("engel", "elektrik hattı"),
     ("kalabalik", "zaten her zaman"), ("hava_kosulu", "zaten kendiliğinden"),
 ])
 def test_yapamadigi_ve_zaten_yaptigi_istekler(konu, parca):

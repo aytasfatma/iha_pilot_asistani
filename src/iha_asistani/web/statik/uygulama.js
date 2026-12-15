@@ -189,6 +189,7 @@ function telemetriGoster(t) {
   gecmisEkle(t);
   ucusSuresiGuncelle(t);
   $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
+  $("t-seyir-hizi").textContent = t.seyir_hizi_m_s == null ? "" : `seyir ${+t.seyir_hizi_m_s.toFixed(1)} m/s`;
   simgeleriGuncelle(durum.yerHizi || 0, t.pil_yuzde);
   pusulaGuncelle(t);
   const pil = $("t-pil");
