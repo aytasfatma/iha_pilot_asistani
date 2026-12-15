@@ -190,6 +190,7 @@ function telemetriGoster(t) {
   gecmisEkle(t);
   ucusSuresiGuncelle(t);
   $("t-hiz").textContent = durum.yerHizi == null ? "—" : `${durum.yerHizi.toFixed(1)} m/s`;
+  onizlemeGuncelle();   // araç hareket ettikçe seçili noktaya mesafe / süre / pil (saniyede en çok bir kez)
   $("t-seyir-hizi").textContent = t.seyir_hizi_m_s == null ? "" : `seyir ${+t.seyir_hizi_m_s.toFixed(1)} m/s`;
   // Hız kutusu: pilot değiştirmiyorsa o anki seyir hızını gösterir (sohbetten değişen hız da görünür).
   if (!durum.hizDuzenleniyor && t.seyir_hizi_m_s != null) $("hiz-deger").value = +t.seyir_hizi_m_s.toFixed(1);
@@ -1326,6 +1327,8 @@ function noktaSec(x, y, enlemBoylam) {
   $("fare-konum").textContent = `Seçili nokta: doğu ${x} m, kuzey ${y} m${ekKonum}`;
   $("secili-git").disabled = false;
   $("d-notam").disabled = false;
+  durum.onizlemeZamani = 0;
+  onizlemeGuncelle();
   window.gercekHarita.seciliGoster(x, y);
   ciz();
 }
@@ -1359,6 +1362,42 @@ function haritaTuruAyarla(gercek) {
 }
 
 $("harita-turu").addEventListener("click", () => haritaTuruAyarla($("gercek-harita").hidden));
+
+// Seçili nokta önizlemesi: düğme basmadan önce nereye, ne kadar sürede, ne kadar pille gidileceğini ve
+// güvenlik katmanının ne diyeceğini yazar (QGroundControl'deki "Go to location" onayının amacı; ayrı pencere yok).
+function sureMetni(s) {
+  return s < 60 ? `${s} sn` : `${Math.floor(s / 60)} dk${s % 60 ? ` ${s % 60} sn` : ""}`;
+}
+async function onizlemeGuncelle() {
+  if (!durum.secili) return;
+  const simdi = Date.now();
+  if (durum.onizlemeIstekte || simdi - (durum.onizlemeZamani || 0) < 1000) return;
+  durum.onizlemeIstekte = true;
+  durum.onizlemeZamani = simdi;
+  const [x, y] = durum.secili;
+  try {
+    const cevap = await fetch(`/api/onizleme?x=${x}&y=${y}`);
+    if (!cevap.ok) throw new Error(cevap.status);
+    const o = await cevap.json();
+    if (!durum.secili || durum.secili[0] !== x || durum.secili[1] !== y) return;   // bu arada başka nokta seçildi
+    const nereye = o.yon ? `${o.mesafe_m} m ${o.yon}` : `${o.mesafe_m} m`;
+    const d = $("secili-git");
+    if (o.izin) {
+      const ek = [o.sure_s != null ? `≈${sureMetni(o.sure_s)}` : null, o.pil_yuzde != null ? `%${Math.max(1, Math.round(o.pil_yuzde))} pil` : null];
+      d.textContent = [`Git: ${nereye}`, ...ek.filter(Boolean)].join(" · ");
+      d.title = "Seçili noktaya git. Süre ve pil, o anki seyir hızı ve en kötü karşı rüzgârla hesaplandı (eve dönüş kartıyla aynı).";
+      d.classList.remove("uyari");
+    } else {
+      d.textContent = `Git: ${nereye} · ⚠ ${o.kurallar.join(" ")}`;
+      d.title = `Güvenlik katmanı bu hedefi reddeder: ${o.mesaj} Basarsanız nedeni ve varsa öneri sohbette yazar.`;
+      d.classList.add("uyari");
+    }
+  } catch (e) {
+    $("secili-git").textContent = "Seçili noktaya git";
+  } finally {
+    durum.onizlemeIstekte = false;
+  }
+}
 
 $("secili-git").addEventListener("click", () => {
   if (!durum.secili) return;

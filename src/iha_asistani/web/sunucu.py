@@ -43,7 +43,7 @@ from iha_asistani.kayit import UcusKaydi, git_surumu, kayit_oku
 from iha_asistani.kayit.indirme import tarihe_gore_kayitlar, zip_olustur
 from iha_asistani.kayit.rapor import kayit_listesi, rapor_olustur
 from iha_asistani.kayit.ucus_kaydi import VARSAYILAN_KLASOR
-from iha_asistani.komutlar import Nokta, komutu_coz
+from iha_asistani.komutlar import Git, Nokta, komutu_coz
 from iha_asistani.yonetici import UcusYoneticisi, YoneticiYaniti
 from iha_asistani.web.model_secimi import ModelKurucu, servis_adi
 from iha_asistani.anlama.bulut_istemcisi import BulutAyarHatasi
@@ -289,6 +289,30 @@ class Sunucu:
         if hiz is None:
             return None
         return round(max(0.0, self.yonetici.arac.durum.pil_yuzde) / hiz / 60, 1)
+
+    _PUSULA = ("doğu", "kuzeydoğu", "kuzey", "kuzeybatı", "batı", "güneybatı", "güney", "güneydoğu")
+
+    def onizleme(self, x: float, y: float) -> dict[str, Any]:
+        """Haritada seçilen noktaya gidilirse ne olur? (Düğmeye basmadan önce pilot görsün.)
+
+        Kilit ALTINDA çağrılır. Hiçbir şey değiştirmez: güvenlik katmanı yalnız denetler, komut uygulanmaz.
+        Süre ve pil, eve dönüş kartı ve G5 ile aynı hesaptır (o anki seyir hızı, en kötü karşı rüzgâr).
+        """
+        y_ = self.yonetici
+        d, g = y_.arac.durum, y_.guvenlik
+        mesafe = math.hypot(x - d.x_m, y - d.y_m)
+        aci = math.degrees(math.atan2(y - d.y_m, x - d.x_m)) % 360
+        carpan = g.ruzgar_carpani()
+        karar = g.denetle(Git(hedef=Nokta(x=x, y=y)), d)
+        return {
+            "mesafe_m": round(mesafe),
+            "yon": self._PUSULA[int((aci + 22.5) // 45) % 8] if mesafe >= 1 else None,
+            "sure_s": None if math.isinf(carpan) else round(mesafe / g.seyir_hizi() * carpan),
+            "pil_yuzde": None if math.isinf(carpan) else round(g.yol_pil_yuzde(mesafe), 1),
+            "izin": karar.izin,
+            "kurallar": list(karar.kodlar),
+            "mesaj": None if karar.izin else karar.mesaj,
+        }
 
     def _eve_donus(self) -> dict[str, float] | None:
         """Şimdi eve dönülse: süre (sn) ve pil (%), güvenlik katmanının G5 hesabıyla (rüzgâr dahil,
@@ -848,6 +872,12 @@ def uygulama_olustur(sunucu: Sunucu) -> FastAPI:
     def durum() -> dict[str, Any]:
         with sunucu.kilit:
             return sunucu.telemetri()
+
+    @app.get("/api/onizleme")
+    def onizleme(x: float, y: float) -> dict[str, Any]:
+        """Haritada seçilen nokta: mesafe, yön, süre, pil ve güvenlik katmanı ne der (komut uygulanmaz)."""
+        with sunucu.kilit:
+            return sunucu.onizleme(x, y)
 
     @app.post("/api/komut")
     def metin_komutu(istek: MetinIstegi) -> dict[str, Any]:

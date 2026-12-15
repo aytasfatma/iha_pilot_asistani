@@ -235,6 +235,7 @@ button:disabled { opacity: .45; cursor: default; }
 .l-inis { border: 2px solid var(--yesil); }
 .harita-alt-sag { position: absolute; z-index: 600; right: 66px; bottom: 26px; display: flex; gap: 6px; }
 .harita-alt-sag button { background: var(--panel-koyu); font-size: 12.5px; padding: 5px 10px; }
+#secili-git.uyari { border-color: var(--sari); color: var(--sari); }
 .harita-bilgi-kutusu {
   position: absolute; z-index: 700; left: 52px; top: 169px; max-width: min(420px, 70%);
   padding: 10px 12px; font-size: 12px; color: var(--soluk); background: rgba(5, 13, 24, .96);

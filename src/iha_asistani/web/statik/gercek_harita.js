@@ -9,6 +9,8 @@
   const DUNYA_YARICAPI_M = 6378137.0;
   const rad = (d) => (d * Math.PI) / 180, der = (r) => (r * 180) / Math.PI;
   let ev = null, harita = null, katman = null, arac = null, iz = null, hedefCizgisi = null, secili = null;
+  // Seçili noktaya önizleme: araçtan seçilen noktaya sarı kesik çizgi (düğmeye basmadan nereye gideceği).
+  let seciliCizgi = null, seciliXY = null, sonArac = null;
   // G4: reddedilen düz rota (kırmızı, ✕) ve önerilen / izlenen dolaşan rota (yeşil).
   let sonOneri = null, sonRota = null;  // yeni öneri gelince haritayı rotaya yakınlaştırmak için
   let reddedilenCizgi = null, reddedilenIsaret = null, oneriCizgisi = null, oneriEtiketi = null, rotaCizgisi = null;
@@ -73,6 +75,7 @@
     katman = L.layerGroup().addTo(harita);
     iz = L.polyline([], { color: "#38bdf8", weight: 3, opacity: 0.9 }).addTo(harita);
     hedefCizgisi = L.polyline([], { color: "#38bdf8", weight: 1.5, dashArray: "5 5" }).addTo(harita);
+    seciliCizgi = L.polyline([], { color: "#fbbf24", weight: 2, dashArray: "4 6", opacity: 0.9, interactive: false }).addTo(harita);
     reddedilenCizgi = L.polyline([], { color: "#f87171", weight: 3, dashArray: "8 7", opacity: 0.95, interactive: false })
       .addTo(harita);
     reddedilenIsaret = L.marker(kuresele(0, 0), {
@@ -168,6 +171,8 @@
     arac.setTooltipContent(`${t.irtifa_m.toFixed(0)} m`);
     iz.setLatLngs(izNoktalari.map(([x, y]) => kuresele(x, y)));
     hedefCizgisi.setLatLngs(t.hedef ? [kuresele(t.x_m, t.y_m), kuresele(t.hedef[0], t.hedef[1])] : []);
+    sonArac = [t.x_m, t.y_m];
+    seciliCiz();
     rotalariCiz(t);
   }
 
@@ -217,8 +222,15 @@
     });
   }
 
+  function seciliCiz() {
+    if (!seciliCizgi) return;
+    seciliCizgi.setLatLngs(seciliXY && sonArac ? [kuresele(sonArac[0], sonArac[1]), kuresele(seciliXY[0], seciliXY[1])] : []);
+  }
+
   function seciliGoster(x, y) {
     if (!harita) return;
+    seciliXY = [x, y];
+    seciliCiz();
     if (secili) katman.removeLayer(secili);
     secili = L.circleMarker(kuresele(x, y), { radius: 9, color: "#fbbf24", weight: 3, fillColor: "#fbbf24", fillOpacity: 0.25, interactive: false });
     secili.addTo(katman);

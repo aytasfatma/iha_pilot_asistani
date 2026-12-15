@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from iha_asistani.anlama import DilModeliHatasi, KomutAnlayici
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.guvenlik import GuvenlikKatmani
+from iha_asistani.komutlar import Kalk
 from iha_asistani.web.sunucu import Sunucu, ornek_baglam, uygulama_olustur
 from iha_asistani.yonetici import UcusYoneticisi
 
@@ -539,3 +540,22 @@ def test_uyari_gecmisi_ve_izleyicinin_yaptigi():
             sunucu._dongu_adimi(i)
         s5 = [u for u in istemci.get("/api/uyarilar").json() if u["kod"] == "S5"]
         assert s5 and s5[0]["yapilan"] is None       # bağlantı kopunca inişi otopilot kendisi yapar
+
+
+def test_secili_nokta_onizlemesi_komut_uygulamaz(istemci_ve_sunucu):
+    """Haritada seçilen nokta (15 Aralık): düğmeye basmadan önce mesafe, yön, süre, pil ve güvenlik kararı."""
+    istemci, sunucu = istemci_ve_sunucu
+    sunucu.yonetici.arac.uygula(Kalk(irtifa_m=30))
+    sunucu.yonetici.calistir(sure_s=20)
+    o = istemci.get("/api/onizleme", params={"x": 0, "y": -200}).json()
+    assert o["mesafe_m"] == 200 and o["yon"] == "güney" and o["izin"] is True
+    assert o["sure_s"] == 40 and o["pil_yuzde"] == 2.0          # 5 m/s, rüzgârsız: 200 m = 40 sn, %2
+    yasak = istemci.get("/api/onizleme", params={"x": 190, "y": -72}).json()   # çarşı (kalabalık alan)
+    assert yasak["izin"] is False and "G3" in yasak["kurallar"] and "kalabalık" in yasak["mesaj"]
+    assert sunucu.yonetici.arac.durum.hedef is None                  # hiçbir komut uygulanmadı
+
+
+def test_onizleme_yerdeyken_g8_der(istemci_ve_sunucu):
+    istemci, _ = istemci_ve_sunucu
+    o = istemci.get("/api/onizleme", params={"x": 100, "y": 0}).json()
+    assert o["izin"] is False and o["kurallar"] == ["G8"]
