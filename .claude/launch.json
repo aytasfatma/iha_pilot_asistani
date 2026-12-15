@@ -53,6 +53,20 @@
       ],
       "port": 8010,
       "autoPort": false
+    },
+    {
+      "name": "pilot-ekrani-gorsel",
+      "runtimeExecutable": ".venv/Scripts/python.exe",
+      "runtimeArgs": [
+        "araclar/pilot_ekrani.py",
+        "--model",
+        "gemini",
+        "--port",
+        "8010",
+        "--kayit-yok"
+      ],
+      "port": 8010,
+      "autoPort": false
     }
   ]
 }

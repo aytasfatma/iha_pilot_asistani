@@ -4,6 +4,27 @@ Uçuş sırasında pilotla Türkçe konuşan, her komutu denetleyen bir yardımc
 Bitirme tezi projesi — Fatma Aytaş, Manisa Celal Bayar Üniversitesi.
 Tasarımın tamamı: [TASARIM.md](TASARIM.md).
 
+![Pilot ekranı: "çarşıya git" komutu güvenlik katmanında reddedildi](docs/gorseller/pilot_ekrani_guvenlik_reddi.jpg)
+
+*Pilot "çarşıya git" diyor. Güvenlik katmanı reddediyor: hedef kalabalık alanın içinde (G3) ve rota yasak bölgeden geçiyor (G4).*
+
+<table>
+<tr>
+<td width="50%"><img src="docs/gorseller/pilot_ekrani_hava_sorusu.jpg" alt="Hava sorusuna canlı veriyle cevap"></td>
+<td width="50%"><img src="docs/gorseller/pilot_ekrani_acik_tema.jpg" alt="Açık tema"></td>
+</tr>
+<tr>
+<td><i>"Hava nasıl?" sorusu: model sorunun türünü seçer, cevabı kod Open-Meteo'nun canlı verisinden kurar.</i></td>
+<td><i>Açık tema. Harita, güvenlik durumu (G1–G10, S1–S5), telemetri ve hava paneli.</i></td>
+</tr>
+</table>
+
+### Mimari ve komut akışı
+
+![Mimari](docs/tez/sekil1_mimari.png)
+
+![Bir komutun akışı](docs/tez/sekil2_komut_akisi.png)
+
 Tamamlanan aşamalar: **A1** (iskelet, komut şeması, basit simülatör) **A2** (güvenlik katmanı G1–G10), **A3** (Ollama ile komut anlama + uçuş yöneticisi) **A4** (web arayüzü: 2D harita, konsol, telemetri) **A5** (ArduPilot SITL bağlantısı + otopilot güvenlik senkronu O1–O3) **A6** (sürekli izleyici S1–S5, rüzgâr ve pil modeli, deney paneli) ve **A7** (sesli komut).
 
 ## Klasörler
