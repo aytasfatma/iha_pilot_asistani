@@ -381,6 +381,7 @@ button.buyuk:disabled { opacity: .35; filter: grayscale(.6); box-shadow: none; }
 .hava-ust { display: flex; align-items: center; gap: 10px; flex: 1; min-height: 0; }
 .hava-simge { flex: none; }
 .buyuk-deger { display: block; font-size: 26px; font-weight: 650; }
+.buyuk-deger .ruzgar-yon { display: block; font-size: 13px; font-weight: 500; color: var(--soluk); margin-top: 1px; }
 #hava-karar { font-size: 12px; color: var(--yesil); }
 #hava-kaynak a { color: var(--neon); text-decoration: none; }
 #hava-kaynak a:hover { text-decoration: underline; }

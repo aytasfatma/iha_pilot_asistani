@@ -44,7 +44,7 @@ ekranında ve uçuş raporunda kalabalık alanlar turuncu çizilir.
 | Talimat | Ne diyor | Sistemde | Durum |
 |---|---|---|---|
 | Madde 15/2-a (P0) | VLOS, gündüz, en fazla **120 m** yükseklik ve **3.000 m** uzaklık | G1: azami irtifa 120 m. G2: evden en fazla 500 m. O1 bunları otopilota da yazar (FENCE_ALT_MAX, FENCE_RADIUS). | Uyumlu |
-| Madde 15/2-c | Kalabalık ve insan üstü uçuş P2 kapsamındadır | Kalabalık alan türü. G3/G4 reddeder, O1 çite yazar. | Uyumlu (P0 varsayımıyla) |
+| Madde 15/2-c | Kalabalık ve insan üstü uçuş P2 kapsamındadır | Kalabalık alan türü. G3/G4 reddeder, G12 üstüne inişi reddeder, O1 çite yazar. Uçuşta oluşan kalabalık deney panelinden açılabilir; S4 NOTAM gibi tepki verir. Kalabalık gerçek zamanlı algılanmaz. | Uyumlu (P0 varsayımıyla) |
 | Madde 12/1-3 | Hava sahası yeşil/kırmızı/turuncu bölgelerden oluşur; yeşil dışı her yer kısıtlıdır | Yasak bölgeler G3/G4 ile denetlenir. İHATTYS'ten otomatik veri alınmaz, bölgeler elle girilir. | Kısmen |
 | Madde 12/5 | Kullanıcı güncel kısıtlı bölge verisini aracın coğrafi farkındalık işlevine yüklemekle sorumludur | O1: yasak bölgeler bağlanınca ArduPilot'a girilmez çokgen olarak yüklenir. Uçuşta yeni NOTAM açılınca yeniden yüklenir. | Uyumlu |
 | Madde 6 | Pilot lisansının tanımladığı azami uçuş zarfı geofence ile fiilen uygulanır | O1: irtifa, daire ve çokgen çitler (FENCE_TYPE=7, FENCE_ACTION=RTL) | Uyumlu |

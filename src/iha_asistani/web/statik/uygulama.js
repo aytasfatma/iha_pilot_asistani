@@ -28,6 +28,7 @@ const durum = {
 
 const YON_ADLARI = ["kuzeyden", "kuzeydoğudan", "doğudan", "güneydoğudan", "güneyden", "güneybatıdan", "batıdan", "kuzeybatıdan"];
 const yonAdi = (derece) => YON_ADLARI[Math.round(((derece % 360) + 360) % 360 / 45) % 8];
+const yonden = (derece) => { const y = yonAdi(derece); return y.charAt(0).toLocaleUpperCase("tr") + y.slice(1); };
 
 const $ = (id) => document.getElementById(id);
 const tuval = $("harita");
@@ -217,7 +218,16 @@ function telemetriGoster(t) {
     const yon = yonAdi(h.ruzgar_yonu_derece);
     const harf = ["K", "KD", "D", "GD", "G", "GB", "B", "KB"][Math.round(h.ruzgar_yonu_derece / 45) % 8];
     const gorus = `${(h.gorus_m / 1000).toFixed(1)} km`;
-    $("s-ruzgar").textContent = `${h.ruzgar_kt.toFixed(0)} kt${h.ruzgar_kt > 0 ? " " + harf : ""}`;
+    // Rüzgârın GELDİĞİ yön ("K" yerine "Kuzeyden": pilot harfi gidiş yönü sanmasın, 16 Aralık).
+    const ruzgar = $("s-ruzgar");
+    ruzgar.textContent = `${h.ruzgar_kt.toFixed(0)} kt`;
+    if (h.ruzgar_kt > 0) {
+      const yonYazi = document.createElement("span");
+      yonYazi.className = "ruzgar-yon";
+      yonYazi.textContent = `${yonden(h.ruzgar_yonu_derece)} esiyor`;
+      ruzgar.append(yonYazi);
+    }
+    $("s-ruzgar").title = h.ruzgar_kt > 0 ? `Rüzgâr ${h.ruzgar_kt.toFixed(0)} knot (≈${(h.ruzgar_kt * 0.514).toFixed(1)} m/s), ${yon} esiyor (${harf}).` : "Rüzgâr yok";
     $("s-gorus").textContent = gorus;
     $("s-yagis").textContent = `${h.yagis_mm_saat} mm/sa`;
     havaPaneli(h);
@@ -1232,6 +1242,12 @@ $("d-notam").addEventListener("click", async () => {
   const v = await senaryo("/api/senaryo/notam", { x, y, boyut_m: 150 });
   if (v.ad) konsolaYaz("bilgi", "Deney:", `${v.ad} açıldı (${x}, ${y}), 150 m × 150 m.`);
 });
+$("d-kalabalik").addEventListener("click", async () => {
+  if (!durum.secili) return;
+  const [x, y] = durum.secili;
+  const v = await senaryo("/api/senaryo/notam", { x, y, boyut_m: 80, tur: "kalabalik" });
+  if (v.ad) konsolaYaz("bilgi", "Deney:", `${v.ad} oluştu (${x}, ${y}), 80 m çaplı kalabalık alan.`);
+});
 $("d-notam-kapat").addEventListener("click", async () => {
   const v = await senaryo("/api/senaryo/notam", null, "DELETE");
   if (v.ad) konsolaYaz("bilgi", "Deney:", `${v.ad} kapatıldı.`);
@@ -1327,6 +1343,7 @@ function noktaSec(x, y, enlemBoylam) {
   $("fare-konum").textContent = `Seçili nokta: doğu ${x} m, kuzey ${y} m${ekKonum}`;
   $("secili-git").disabled = false;
   $("d-notam").disabled = false;
+  $("d-kalabalik").disabled = false;
   durum.onizlemeZamani = 0;
   onizlemeGuncelle();
   window.gercekHarita.seciliGoster(x, y);

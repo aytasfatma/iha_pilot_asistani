@@ -28,12 +28,17 @@ from dataclasses import dataclass, field
 
 from iha_asistani.arac.basit_simulator import AracDurumu, Mod
 from iha_asistani.guvenlik.geometri import cokgen_icinde_mi, rota_cokgenden_gecer_mi, uzaklik
-from iha_asistani.guvenlik.kurallar import EV, YasakBolge
+from iha_asistani.guvenlik.kurallar import EV, KALABALIK, YasakBolge
 from iha_asistani.komutlar import Dur, EveDon, Git, In, Nokta
 from iha_asistani.yonetici.ucus_yoneticisi import UcusYoneticisi
 
 _VARIS_PAYI_M = 2.0
 _CIKIS_PAYI_M = 20.0
+
+
+def _yeni(b) -> str:
+    """Uyarı başı: "Yeni yasak bölge" ya da (kalabalık senaryosu) "Yeni kalabalık alan"."""
+    return "Yeni kalabalık alan" if b.tur == KALABALIK else "Yeni yasak bölge"
 
 
 @dataclass(frozen=True)
@@ -276,7 +281,7 @@ class SurekliIzleyici:
         konum = Nokta(x=d.x_m, y=d.y_m)
         icinde = d.havada and any(cokgen_icinde_mi(konum, b.kose_noktalari) for b in yeni_bolgeler)
         cit_uyarilari = self._kancalari_cagir(d) if icinde else []
-        uyarilar = [self._uyari("S4", "bilgi", f"{b.ad} yasak bölgesi kaldırıldı.", d) for b in kalkan]
+        uyarilar = [self._uyari("S4", "bilgi", f"{b.tanim()} kaldırıldı.", d) for b in kalkan]
         for b in yeni_bolgeler:
             uyarilar.append(self._yeni_bolge(b, d))
             d = self.yonetici.arac.durum
@@ -305,7 +310,7 @@ class SurekliIzleyici:
         konum = Nokta(x=d.x_m, y=d.y_m)
         if cokgen_icinde_mi(konum, b.kose_noktalari):
             if not d.havada:
-                return self._uyari("S4", "uyari", f"Yeni yasak bölge açıldı: {b.ad}. Araç bölgenin içinde, "
+                return self._uyari("S4", "uyari", f"{_yeni(b)} açıldı: {b.ad}. Araç bölgenin içinde, "
                                                   "kalkış yapılamaz.", d)
             cikis = self._guvenli_cikis(konum, b)
             if cikis is None or not self._otomatik(
@@ -326,9 +331,9 @@ class SurekliIzleyici:
             self._otomatik(Dur(), f"S4: {b.ad} rota üstünde", kurallar=("G8",))
             oneri = self._guvenlik.g4_rota_yasak_bolgeden(konum, hedef, d.pil_yuzde)
             ek = f" {oneri.alternatif}" if oneri and oneri.alternatif else ""
-            return self._uyari("S4", "uyari", f"Yeni yasak bölge {b.ad} rotanın üstünde; araç durduruldu. "
+            return self._uyari("S4", "uyari", f"{_yeni(b)} {b.ad} rotanın üstünde; araç durduruldu. "
                                               f"Yeni hedef verin ya da 'iptal' deyin.{ek}", d, "dur")
-        return self._uyari("S4", "bilgi", f"Yeni yasak bölge açıldı: {b.ad}. Araç ve rotası etkilenmiyor.", d)
+        return self._uyari("S4", "bilgi", f"{_yeni(b)} açıldı: {b.ad}. Araç ve rotası etkilenmiyor.", d)
 
     def _otomatik_donus_kesildi(self, b: YasakBolge, konum: Nokta, d: AracDurumu) -> Uyari | None:
         """Yeni bölge izleyicinin KENDİ başlattığı acil dönüşün yolunu kesti mi?
@@ -346,16 +351,16 @@ class SurekliIzleyici:
             if (yeni is not None and uzaklik(konum, yeni) > _VARIS_PAYI_M
                     and self._otomatik(Git(hedef=yeni), f"S2: {b.ad} yolu kapattı, başka güvenli iniş noktasına")):
                 self._b.s2_hedef = yeni
-                return self._uyari("S4", "kritik", f"Yeni yasak bölge {b.ad} güvenli iniş noktasının yolunu "
+                return self._uyari("S4", "kritik", f"{_yeni(b)} {b.ad} güvenli iniş noktasının yolunu "
                                                    f"kapattı; pil kritik, başka bir güvenli iniş noktasına "
                                                    f"({yeni.x:.0f}, {yeni.y:.0f}) gidilip inilecek.", d, "git")
             self._otomatik(In(), f"S2: {b.ad} yolu kapattı, olduğu yere iniş", kurallar=("G8",))
-            return self._uyari("S4", "kritik", f"Yeni yasak bölge {b.ad} güvenli iniş noktasının yolunu kapattı; "
+            return self._uyari("S4", "kritik", f"{_yeni(b)} {b.ad} güvenli iniş noktasının yolunu kapattı; "
                                                "pil kritik ve ulaşılabilir başka nokta yok, olduğu yere iniliyor.",
                                d, "in")
         if self._b.s3_seviye == "eve_don" and d.mod == Mod.EVE_DON:
             self._otomatik(In(), f"S3: {b.ad} eve dönüş yolunu kapattı, olduğu yere iniş", kurallar=("G8",))
-            return self._uyari("S4", "kritik", f"Yeni yasak bölge {b.ad} eve dönüş yolunu kapattı; hava sınırı "
+            return self._uyari("S4", "kritik", f"{_yeni(b)} {b.ad} eve dönüş yolunu kapattı; hava sınırı "
                                                "aşıldığı için beklenmiyor, olduğu yere iniliyor.", d, "in")
         return None
 

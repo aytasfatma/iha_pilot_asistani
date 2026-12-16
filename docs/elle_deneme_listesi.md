@@ -53,6 +53,8 @@
 | 18 | Uzaktayken pil %21 | Uyarı (S1), eve döner | |
 | 19 | Uzaktayken pil %6 | KRİTİK (S2), güvenli iniş noktasına gidip iner | |
 | 20 | Rotanın üstüne NOTAM aç | Uyarı (S4), durur ve sorar | |
+| 20b | Rotanın üstünde "Seçili noktada kalabalık" (80 m) | Uyarı (S4): "Yeni kalabalık alan … rotanın üstünde", durur, dolaşan rota önerir | |
+| 20c | Aracın altında NOTAM açıkken "in" | Reddeder (G12), en yakın güvenli iniş noktasına gidip inmeyi önerir | |
 | 21 | Uzaktayken bağlantıyı kes, 6 sn bekle, geri getir | KRİTİK (S5); araç eve dönmez, olduğu yere iner (Madde 18) | |
 
 ## 4. İnternet kesilince

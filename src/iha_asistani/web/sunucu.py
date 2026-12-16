@@ -150,6 +150,9 @@ class NotamIstegi(BaseModel):
     x: float
     y: float
     boyut_m: float = Field(150, gt=0, le=1000)
+    # "kalabalik": Deney paneli "Kalabalık oluştu" (16 Aralık). Seçilen yerde yuvarlak kalabalık alan açılır
+    # (Madde 15: P0 pilot kalabalık üstünden uçamaz). Sürekli izleyici NOTAM gibi tepki verir (S4).
+    tur: Literal["yasak", "kalabalik"] = "yasak"
 
 
 class BaglantiIstegi(BaseModel):
@@ -680,15 +683,22 @@ class Sunucu:
     def notam_ac(self, istek: NotamIstegi) -> dict[str, Any]:
         y = self.yonetici
         with self.kilit:
-            ad = f"NOTAM-{len(self._senaryo_notamlari) + 1}"
+            sira = len(self._senaryo_notamlari) + 1
             yarim = istek.boyut_m / 2
-            bolge = YasakBolge(ad, (
-                Nokta(x=istek.x - yarim, y=istek.y - yarim), Nokta(x=istek.x + yarim, y=istek.y - yarim),
-                Nokta(x=istek.x + yarim, y=istek.y + yarim), Nokta(x=istek.x - yarim, y=istek.y + yarim),
-            ))
+            if istek.tur == KALABALIK:
+                ad = f"Kalabalık-{sira}"
+                bolge = YasakBolge.daire(ad, Nokta(x=istek.x, y=istek.y), yarim, tur=KALABALIK,
+                                         kaynak="deney (kalabalık oluştu)")
+            else:
+                ad = f"NOTAM-{sira}"
+                bolge = YasakBolge(ad, (
+                    Nokta(x=istek.x - yarim, y=istek.y - yarim), Nokta(x=istek.x + yarim, y=istek.y - yarim),
+                    Nokta(x=istek.x + yarim, y=istek.y + yarim), Nokta(x=istek.x - yarim, y=istek.y + yarim),
+                ))
             y.guvenlik.baglam.yasak_bolgeler.append(bolge)
             self._senaryo_notamlari.append(bolge)
-            self._kayit("senaryo", olay="notam_ac", ad=ad, merkez=[istek.x, istek.y], boyut_m=istek.boyut_m)
+            self._kayit("senaryo", olay="notam_ac", ad=ad, merkez=[istek.x, istek.y], boyut_m=istek.boyut_m,
+                        bolge_turu=istek.tur)
             self._izle()  # S4 hemen çalışsın
             self._bekleyen_yayinlar.append({"tur": "harita"})
         return {"ad": ad}

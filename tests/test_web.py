@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from iha_asistani.anlama import DilModeliHatasi, KomutAnlayici
 from iha_asistani.arac import BasitSimulator
 from iha_asistani.guvenlik import GuvenlikKatmani
-from iha_asistani.komutlar import Kalk
+from iha_asistani.komutlar import Git, Kalk, Nokta
 from iha_asistani.web.sunucu import Sunucu, ornek_baglam, uygulama_olustur
 from iha_asistani.yonetici import UcusYoneticisi
 
@@ -559,3 +559,21 @@ def test_onizleme_yerdeyken_g8_der(istemci_ve_sunucu):
     istemci, _ = istemci_ve_sunucu
     o = istemci.get("/api/onizleme", params={"x": 100, "y": 0}).json()
     assert o["izin"] is False and o["kurallar"] == ["G8"]
+
+
+def test_kalabalik_senaryosu_rotadaki_araci_durdurur_ve_inisi_engeller(istemci_ve_sunucu):
+    """Deney paneli "Seçili noktada kalabalık" (16 Aralık): yuvarlak kalabalık alan, S4 NOTAM gibi tepki verir."""
+    istemci, sunucu = istemci_ve_sunucu
+    y = sunucu.yonetici
+    y.komut_isle(Kalk(irtifa_m=30))
+    y.calistir(sure_s=20)
+    y.komut_isle(Git(hedef=Nokta(x=0, y=-300)))
+    y.calistir(sure_s=4)
+    v = istemci.post("/api/senaryo/notam", json={"x": 0, "y": -150, "boyut_m": 80, "tur": "kalabalik"}).json()
+    assert v["ad"] == "Kalabalık-1"
+    bolge = y.guvenlik.baglam.yasak_bolgeler[-1]
+    assert bolge.tur == "kalabalik" and bolge.ad == "Kalabalık-1"
+    uyarilar = [u["mesaj"] for u in istemci.get("/api/uyarilar").json()]
+    assert any(m.startswith("Yeni kalabalık alan Kalabalık-1 rotanın üstünde") for m in uyarilar), uyarilar
+    assert y.arac.durum.hedef is None                                   # araç durduruldu
+    assert istemci.delete("/api/senaryo/notam").json()["ad"] == "Kalabalık-1"
