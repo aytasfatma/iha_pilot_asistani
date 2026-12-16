@@ -11,7 +11,7 @@
 Bu çalışmada uçuş sırasında Türkçe yazılı ve sesli komutlarla yönetilebilen bir İHA yardımcı
 pilotu tasarlanmış ve ArduPilot SITL ile projede yazılan basit bir simülatörde denenmiştir. Sistemde
 dil modeli yalnızca pilotun cümlesini kalıplı bir komuta çevirmekle görevlidir. Uçuşa izin vermek
-ya da vermemek dil modelinin değil, kodla yazılmış güvenlik kurallarının işidir (G1–G11). Uçuş
+ya da vermemek dil modelinin değil, kodla yazılmış güvenlik kurallarının işidir (G1–G12). Uçuş
 boyunca koşullar ayrıca sürekli izlenmekte (S1–S5) ve güvenlik kurallarının bir kısmı otopilotun
 içine de yazılmaktadır (O1–O3).
 
@@ -75,7 +75,10 @@ Bulgular bölümündeki sınırlılıklara ek olarak:
 - İnternet modeli kullanıldığında pilotun cümleleri servise gönderilmektedir.
 - Pilot ekranındaki yer hızı ve gidiş yönü, simülatör bu değerleri göndermediği için konumdan
   hesaplanmaktadır. "Eve dönüşe kalan süre" son 90 saniyedeki pil tüketimine dayanan bir tahmindir.
-- Kalabalık alan haritada sabit tanımlıdır; sistem gerçek insanları algılamamaktadır.
+- Kalabalık alan haritada sabit tanımlıdır; sistem gerçek insanları algılamamaktadır. İniş yeri
+  denetimi (G12) de yalnız haritadaki yasak ve kalabalık alanlara bakar; aracın altındaki gerçek zemin
+  (su, eğim, engel, insan) görülmez. Başka yere gitmeye pil yetmediğinde ve acil otomatik inişlerde
+  araç olduğu yere iner.
 - Gerçek donanımla uçuş yapılmamıştır.
 - Seyir hızı pilotça 2–10 m/s arasında seçilebilir (G11). Pil hesabında yavaş uçuşun daha uzun sürmesi
   hesaba katılır, hızlı uçuşa ise pay verilmez: yüksek hızda artan güç tüketimi modellenmemiştir.

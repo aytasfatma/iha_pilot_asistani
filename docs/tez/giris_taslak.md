@@ -87,7 +87,7 @@ Bu çalışmanın katkıları şunlardır:
 1. Uçuş sırasında verilen Türkçe yazılı ve sesli komutları anlayan, dil modelini yalnızca kalıplı
    komut seçen ve uydurma denetimiyle sınırlanan bir parça olarak kullanan bir yardımcı pilot
    tasarımı ve açık kaynak araçlarla gerçekleştirimi.
-2. Güvenlik kurallarının hem uygulamada (G1–G11, S1–S5) hem otopilotun içinde (çit, toplanma
+2. Güvenlik kurallarının hem uygulamada (G1–G12, S1–S5) hem otopilotun içinde (çit, toplanma
    noktaları, bağlantı kopması davranışı) tutulduğu ve uçuş sırasında açılan yeni yasak bölgelerin
    otopilota da yazıldığı çift katmanlı bir güvenlik yapısı.
 3. Bu yapının gerçek otopilot yazılımında ölçülmesi: kriz senaryolarında doğru tepki oranı ve

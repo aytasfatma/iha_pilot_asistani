@@ -689,7 +689,7 @@ const KURAL_KISA = {
   G1: "İrtifa sınırı dışında", G2: "Uçuş alanı dışına çıkıyor", G3: "Yasak bölgenin içinde",
   G4: "Rota yasak bölgeden geçiyor", G5: "Pil gidip dönmeye yetmez", G6: "Kalkışa uygun değil",
   G7: "Görüş ya da yağış uygun değil", G8: "Araç durumu uygun değil", G9: "Rotada yüksek bina var",
-  G10: "Komut eksik ya da geçersiz",
+  G10: "Komut eksik ya da geçersiz", G11: "Hız uygun değil", G12: "İniş yeri uygun değil",
 };
 
 function ozetKartlari(t) {

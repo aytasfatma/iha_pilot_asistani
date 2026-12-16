@@ -123,6 +123,7 @@ Her kural numaralı, her biri için birim testi yazılacak. Mesajlar Türkçe ve
 | G9 | Bina yüksekliği: rota üstündeki binanın üstünden güvenli payla geçilmeli | "Rotada 62 m bina var, 40 m'de çarpma riski." |
 | G10 | Parametreler mantıklı olmalı (negatif irtifa, boş hedef vb.) | "İrtifa anlaşılamadı." |
 | G11 | Seyir hızı 2–10 m/s olmalı; havadayken yeni hızla görev + eve dönüş pili yetmeli (15 Aralık) | "12 m/s istendi, sınır 10 m/s." |
+| G12 | Pilotun "in" komutunda aracın altı yasak bölge ya da kalabalık alan olmamalı; öneri: en yakın güvenli iniş noktasına gidip in (yoksa eve dön). Başka yere gidecek pil/rüzgâr yoksa "in" engellenmez; acil otomatik inişler (S2, S3, S5) bu kuralı uygulamaz (16 Aralık) | "Araç NOTAM-1 yasak bölgesinin üstünde; buraya inilmez." |
 
 ### 6.2 Uçuş sırasında (sürekli izleyici)
 | Kod | Durum | Otomatik eylem |
@@ -167,7 +168,7 @@ Test komutları, komut istemi ayarlanırken **kullanılmaz** (ayrı küçük gel
 |---|---|---|
 | A0 | Bu tasarımın gözden geçirilmesi, açık kararlar | 1 gün |
 | A1 | Proje iskeleti, basit simülatör, komut şeması, testler | 2–3 gün |
-| A2 | Güvenlik katmanı (G1–G10; G11 hız kuralı 15 Aralık) + birim testleri | 2–3 gün |
+| A2 | Güvenlik katmanı (G1–G10; G11 hız kuralı 15 Aralık, G12 iniş yeri 16 Aralık) + birim testleri | 2–3 gün |
 | A3 | Komut anlama (Ollama) + uçuş yöneticisi | 2–3 gün |
 | A4 | Web arayüzü (2D harita, konsol, telemetri) | 2–3 gün |
 | A5 | ArduPilot SITL bağlantısı + otopilot senkronu (O1–O3) | 3–4 gün |

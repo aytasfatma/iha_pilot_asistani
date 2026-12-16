@@ -70,7 +70,7 @@ gözler, gerekirse kontrolü güvenli bir kurtarma işlevine verir. NASA'nın **
 (Young vd., 2017; Dill vd., 2018), otopilottan bağımsız çalışan, uçuştan önce tanımlanan
 girilmez/çıkılmaz bölgeleri ve irtifa sınırlarını uygulayan bir geofence sistemidir.
 
-Bu tezde dil modeli "karmaşık, doğrulanamayan parça" konumundadır. Güvenlik katmanı (G1–G11),
+Bu tezde dil modeli "karmaşık, doğrulanamayan parça" konumundadır. Güvenlik katmanı (G1–G12),
 sürekli izleyici (S1–S5) ve otopilotun çiti ise güvenli tarafı oluşturur. D3 deneyi, bu iki
 güvenlik katmanının birbirini nasıl tamamladığını ölçmektedir.
 
@@ -90,7 +90,7 @@ Scale; Brooke, 1996) kullanılmaktadır.
 | Sezgin ve Boyacı (2025) | drone (IoD) | İngilizce | API çağrısı üretir | **[DOĞRULA]** | **[DOĞRULA]** | **[DOĞRULA]** | — | — |
 | RoboGuard (2025) | yer robotu | İngilizce | plan üretir | var (kural + düzeltme) | — | — | — | — |
 | PEACE (2026) | İHA (PX4) | İngilizce | görev planlar | var (irtifa, geofence) | **[DOĞRULA]** | **[DOĞRULA]** | — | — |
-| **Bu çalışma** | İHA (ArduPilot) | **Türkçe** | tek, kalıplı komut seçer | var (G1–G11) | var (çit, failsafe; uçuşta güncellenir) | var (S1–S5) | SHT-İHA 2026 | yazı + ses |
+| **Bu çalışma** | İHA (ArduPilot) | **Türkçe** | tek, kalıplı komut seçer | var (G1–G12) | var (çit, failsafe; uçuşta güncellenir) | var (S1–S5) | SHT-İHA 2026 | yazı + ses |
 
 **Bu çalışmanın farkı (taslak):** Yakın çalışmalar çoğunlukla İngilizce ve uçuştan önceki görev
 planlamasına odaklanmaktadır. Bu çalışma ise (1) uçuş **sırasında** verilen anlık Türkçe komutları,

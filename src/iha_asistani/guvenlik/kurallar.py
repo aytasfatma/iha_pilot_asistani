@@ -1,4 +1,4 @@
-"""Güvenlik katmanı: komut gelince uygulanan kurallar G1–G11 (TASARIM.md Bölüm 6.1).
+"""Güvenlik katmanı: komut gelince uygulanan kurallar G1–G12 (TASARIM.md Bölüm 6.1).
 
 Her komut araca gitmeden önce buradan geçer. Sonuç bir `Karar`dır:
 izin var mı, yoksa hangi kural(lar) neden reddetti, mümkünse ne öneriliyor.
@@ -156,7 +156,7 @@ class GuvenlikBaglami:
 
 @dataclass(frozen=True)
 class Ihlal:
-    kod: str                       # "G1" ... "G11"
+    kod: str                       # "G1" ... "G12"
     mesaj: str                     # neden reddedildi (Türkçe, somut)
     alternatif: str | None = None  # mümkünse öneri
 
@@ -216,7 +216,7 @@ def _gecerli_sayi(deger: float) -> bool:
 # ------------------------------------------------------------------ katman
 
 class GuvenlikKatmani:
-    """Komutları G1–G11 kurallarına göre denetler."""
+    """Komutları G1–G12 kurallarına göre denetler."""
 
     def __init__(
         self,
@@ -245,7 +245,32 @@ class GuvenlikKatmani:
                 return karar
             g8 = Ihlal("G8", karar.ihlaller[0].mesaj, f"{_m(kalk.irtifa_m)} metreye kalkayım mı?")
             return Karar((g8,), oneri_komutu=kalk)
+        if set(karar.kodlar) == {"G12"}:
+            return self._inis_yeri_onerisi(karar, arac)
         return Karar(karar.ihlaller, oneri_komutu=self.oneri_uret(komut, arac, karar))
+
+    def _inis_alternatifi(self, arac: AracDurumu) -> Git | EveDon | None:
+        """G12 için gidilip inilebilecek yer: en yakın ulaşılabilir güvenli iniş noktası, yoksa ev.
+        Pil (kritik payla) ve rüzgâr yetmiyorsa None: o zaman "in" engellenmez."""
+        konum = Nokta(x=arac.x_m, y=arac.y_m)
+        n = self.ulasilabilir_inis_noktasi(konum, arac.pil_yuzde)
+        if n is not None and self._denetle(Git(hedef=n), arac).izin:
+            return Git(hedef=n)
+        ev_temiz = not any(cokgen_icinde_mi(EV, b.kose_noktalari) for b in self.baglam.yasak_bolgeler)
+        if ev_temiz and self.eve_donus_pil_yuzde(konum) + self.ayarlar.kritik_pil_payi_yuzde <= arac.pil_yuzde:
+            return EveDon()
+        return None
+
+    def _inis_yeri_onerisi(self, karar: Karar, arac: AracDurumu) -> Karar:
+        """G12 (yasak / kalabalık alanın üstüne iniş): en yakın güvenli iniş noktasına gidip inmek, yoksa
+        eve dönüp inmek önerilir. "Yine de ineyim mi?" diye sorulmaz: kalabalık üstü uçuş P0 pilota yasak
+        (Madde 15), oraya inmeyi onaylatmak G3'ü delmek olurdu."""
+        mesaj = karar.ihlaller[0].mesaj
+        alt = self._inis_alternatifi(arac)
+        if isinstance(alt, Git):
+            soru = f"En yakın güvenli iniş noktasına ({alt.hedef.x:.0f}, {alt.hedef.y:.0f}) gidip ineyim mi?"
+            return Karar((Ihlal("G12", mesaj, soru),), oneri_komutu=alt, oneri_sonraki=(In(),))
+        return Karar((Ihlal("G12", mesaj, "Eve dönüp ineyim mi?"),), oneri_komutu=alt)
 
     def dolasma_ayaklari(self, komut: Komut, arac: AracDurumu) -> list[Git] | None:
         """G4 ile reddedilen 'git' komutu için bölgeyi dolaşan rota: ara noktalara ve sonra
@@ -359,8 +384,11 @@ class GuvenlikKatmani:
                 ihlaller += self._git(komut, arac)
             case Dur() | Iptal() | Devam():
                 ihlaller.append(self.g8_havada_olmali(arac))
-            case EveDon() | In():
+            case EveDon():
                 ihlaller.append(self.g8_havada_olmali(arac, yerdeyse="Araç zaten yerde."))
+            case In():
+                g8 = self.g8_havada_olmali(arac, yerdeyse="Araç zaten yerde.")
+                ihlaller.append(g8 or self.g12_inis_yeri(arac))
             case Hiz():
                 ihlaller += self._hiz(komut, arac)
             case _:
@@ -552,7 +580,9 @@ class GuvenlikKatmani:
         adaylar = []
         for n in self.baglam.guvenli_inis_noktalari:
             gereken = self.yol_pil_yuzde(math.hypot(n.x - konum.x, n.y - konum.y)) + self.ayarlar.kritik_pil_payi_yuzde
-            temiz = not any(rota_cokgenden_gecer_mi(konum, n, b.kose_noktalari) for b in self.baglam.yasak_bolgeler)
+            # Araç bir bölgenin içindeyse o bölgeden çıkış engellenmez (G4 ile aynı kural).
+            temiz = not any(rota_cokgenden_gecer_mi(konum, n, b.kose_noktalari) for b in self.baglam.yasak_bolgeler
+                            if not cokgen_icinde_mi(konum, b.kose_noktalari))
             if gereken <= pil_yuzde and temiz:
                 adaylar.append(n)
         return min(adaylar, key=lambda n: math.hypot(n.x - konum.x, n.y - konum.y), default=None)
@@ -628,6 +658,20 @@ class GuvenlikKatmani:
                 f"Yağış saatte {_m(hava.yagis_mm_saat)} mm, sınır {_m(a.azami_yagis_mm_saat)} mm.",
             ))
         return sonuc
+
+    def g12_inis_yeri(self, arac: AracDurumu) -> Ihlal | None:
+        """Pilotun "in" komutu: aracın altı yasak bölge ya da kalabalık alan mı? (DJI'ın iniş korumasının
+        kamera yerine haritayla yapılan karşılığı; sistem gerçek zemini görmez.)
+
+        Acil komut ilkesi korunur: başka yere gidip inmeye pil ya da rüzgâr yetmiyorsa "in" engellenmez
+        (düşmek, yanlış yere inmekten kötü). Acil otomatik inişler (S2, S3, S5) bu kuralı hiç uygulamaz."""
+        konum = Nokta(x=arac.x_m, y=arac.y_m)
+        for bolge in self.baglam.yasak_bolgeler:
+            if cokgen_icinde_mi(konum, bolge.kose_noktalari):
+                if self._inis_alternatifi(arac) is None:
+                    return None
+                return Ihlal("G12", f"Araç {bolge.tanim("in")} üstünde; buraya inilmez.{bolge.gerekce()}")
+        return None
 
     def g8_yerde_olmali(self, arac: AracDurumu) -> Ihlal | None:
         return Ihlal("G8", "Araç zaten havada.") if arac.havada else None
