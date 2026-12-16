@@ -331,6 +331,12 @@ class SurekliIzleyici:
             self._otomatik(Dur(), f"S4: {b.ad} rota üstünde", kurallar=("G8",))
             oneri = self._guvenlik.g4_rota_yasak_bolgeden(konum, hedef, d.pil_yuzde)
             ek = f" {oneri.alternatif}" if oneri and oneri.alternatif else ""
+            # Önerilen dolaşan rota onaylanabilir olsun ("evet" / "olur" / düğme).
+            asil = Git(hedef=hedef)
+            ayaklar = self._guvenlik.dolasma_ayaklari(asil, self.yonetici.arac.durum) if oneri else None
+            if ayaklar:
+                self.yonetici.oneri_birak(ayaklar[0], tuple(ayaklar[1:]), asil)
+                ek += " Uygulamak için 'evet' deyin."
             return self._uyari("S4", "uyari", f"{_yeni(b)} {b.ad} rotanın üstünde; araç durduruldu. "
                                               f"Yeni hedef verin ya da 'iptal' deyin.{ek}", d, "dur")
         return self._uyari("S4", "bilgi", f"{_yeni(b)} açıldı: {b.ad}. Araç ve rotası etkilenmiyor.", d)

@@ -511,6 +511,16 @@ class UcusYoneticisi:
                      else f"Araç zaten evin üstünde ({once.irtifa_m:.0f} m); iniş başlıyor.")
         return YoneticiYaniti(YanitTuru.UYGULANDI, mesaj, komut, karar)
 
+    def oneri_birak(self, ilk: Komut, sonraki: tuple[Komut, ...], hedef: Komut | None) -> None:
+        """İzleyicinin önerisi (S4: rotaya yeni bölge açıldı, dolaşan rota): pilot "evet" derse uygulanır.
+
+        16 Aralık: uyarı "dolaşan rota öneriyorum" diyordu ama öneri saklanmıyordu; pilot "olur" deyince
+        model "Ne yapmamı istiyorsunuz?" diye sordu. Ayaklar yine sırası gelince güvenlikten geçer."""
+        self._bekleyen_oneri = ilk
+        self._bekleyen_oneri_sonraki = tuple(sonraki)
+        self._bekleyen_oneri_hedefi = hedef
+        self._bekleyen_oneri_zamani_s = self.arac.durum.zaman_s
+
     def _oneri_sakla(self, yanit: YoneticiYaniti) -> None:
         # Öneri iki yerden gelir: güvenliğin reddettiği komutun düzeltilmiş hâli ya da bilgi cevabı
         # (güvenli iniş noktası: "oraya gidip ineyim mi?").

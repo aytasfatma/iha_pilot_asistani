@@ -576,4 +576,11 @@ def test_kalabalik_senaryosu_rotadaki_araci_durdurur_ve_inisi_engeller(istemci_v
     uyarilar = [u["mesaj"] for u in istemci.get("/api/uyarilar").json()]
     assert any(m.startswith("Yeni kalabalık alan Kalabalık-1 rotanın üstünde") for m in uyarilar), uyarilar
     assert y.arac.durum.hedef is None                                   # araç durduruldu
+    # Önerilen dolaşan rota "olur" ile uygulanır (16 Aralık: öneri saklanmıyordu, model "Ne yapmamı?" dedi).
+    o = istemci.get("/api/durum").json()["bekleyen_oneri"]
+    assert o and len(o["rota"]) > 1 and o["reddedilen_hedef"] == [0, -300]
+    cevap = istemci.post("/api/komut", json={"metin": "olur"}).json()
+    assert cevap["tur"] == "uygulandi" and "dolaşan rota" in cevap["mesaj"]
+    assert y.arac.durum.hedef is not None and y.rota_kalan                # ilk ayakta, asıl hedef sırada
+    assert y.rota_kalan[-1] == Git(hedef=Nokta(x=0, y=-300))
     assert istemci.delete("/api/senaryo/notam").json()["ad"] == "Kalabalık-1"

@@ -737,7 +737,9 @@ function ozetKartlari(t) {
   const ozet = `Bu oturumda pilottan ${k.komut} komut geldi; güvenlik katmanı ${k.engellenen} tanesini engelledi`
     + (kurallar ? ` (${kurallar})` : "") + `. İzleyici kendiliğinden ${k.otomatik} kez müdahale etti.`;
   const karar = $("t-son-karar"), baslik = $("t-son-komut"), s = k.son, dugme = $("oneri-uygula");
-  const oneri = t.bekleyen_oneri && s && s.tur === "reddedildi" ? t.bekleyen_oneri : null;
+  // Öneri ya reddedilen son komuttan ya da izleyiciden (S4 dolaşan rota) gelir.
+  const oneri = t.bekleyen_oneri && s && (s.tur === "reddedildi" || t.bekleyen_oneri.rota.length > 1)
+    ? t.bekleyen_oneri : null;
   dugme.hidden = !oneri;
   if (oneri) {
     const dolasma = oneri.rota && oneri.rota.length > 1;
