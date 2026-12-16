@@ -92,6 +92,17 @@ def oneriye_gonderme(metin: str) -> bool:
                for k in _sade_kelimeler(metin))
 
 
+def _sonraki_eki(sonraki: tuple[Komut, ...]) -> str:
+    """Uygulanan önerinin devamı için cevap eki: "; ardından 1 ayak daha (dolaşan rota), varınca inilecek."."""
+    ayak = sum(not isinstance(k, In) for k in sonraki)
+    inis = bool(sonraki) and isinstance(sonraki[-1], In)
+    if ayak and inis:
+        return f"; ardından {ayak} ayak daha (dolaşan rota), varınca inilecek."
+    if ayak:
+        return f"; ardından {ayak} ayak daha (dolaşan rota)."
+    return "; varınca inilecek." if inis else "."
+
+
 def onay_cevabi(metin: str) -> bool | None:
     """'evet' -> True, 'hayır' -> False, başka bir şey -> None.
 
@@ -261,9 +272,14 @@ class UcusYoneticisi:
                 yanit = dataclasses.replace(yanit, mesaj="Öneri uygulandı: " + yanit.mesaj[:1].lower() + yanit.mesaj[1:])
             if yanit.tur == YanitTuru.UYGULANDI and sonraki:
                 self.rota_kalan = list(sonraki)
-                ek = ("; varınca inilecek." if sonraki == (In(),)
-                      else f"; ardından {len(sonraki)} ayak daha (dolaşan rota).")
-                yanit = dataclasses.replace(yanit, mesaj=yanit.mesaj.rstrip(".") + ek)
+                yanit = dataclasses.replace(yanit, mesaj=yanit.mesaj.rstrip(".") + _sonraki_eki(sonraki))
+            elif yanit.tur == YanitTuru.REDDEDILDI:
+                # Durum değişmiş olabilir (16 Aralık: G12 önerisi verilirken araç kalabalığın içindeydi, "evet"
+                # gelene kadar izleyici dışarı çıkardı; parka düz yol artık bölgeden geçiyordu). Yeni öneri
+                # saklanır ve eski önerinin devamı (ör. "varınca in") kaybolmaz.
+                self._oneri_sakla(yanit)
+                if self._bekleyen_oneri is not None and sonraki:
+                    self._bekleyen_oneri_sonraki = (*self._bekleyen_oneri_sonraki, *sonraki)
         else:
             yanit = YoneticiYaniti(YanitTuru.BILGI, "Tamam, öneri uygulanmadı.")
         self._kaydet(yanit, metin=metin, giris=giris or {"tur": "yazi"},
@@ -416,8 +432,11 @@ class UcusYoneticisi:
             elif onceki == Mod.GIT and simdi == Mod.BEKLE and not self.arac.bekleyen_gorev_var:
                 yer = f": {gorev.nokta_adi}" if isinstance(gorev, Git) and gorev.nokta_adi else ""
                 if self.rota_kalan and self.aktif_gorev is not None:
+                    # Sırada yalnız iniş kaldıysa "dolaşan rotaya devam" yanıltır (16 Aralık).
+                    devam = ("iniliyor" if all(isinstance(k, In) for k in self.rota_kalan)
+                             else "dolaşan rotaya devam ediliyor")
                     self._gorev_olayi("ara_noktaya_varildi",
-                                      f"Ara noktaya varıldı ({d.x_m:.0f}, {d.y_m:.0f}); dolaşan rotaya devam ediliyor.")
+                                      f"Ara noktaya varıldı ({d.x_m:.0f}, {d.y_m:.0f}); {devam}.")
                 else:
                     self._gorev_olayi("hedefe_varildi",
                                       f"Hedefe varıldı{yer} ({d.x_m:.0f}, {d.y_m:.0f}). Bekliyor.")
