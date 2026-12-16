@@ -62,6 +62,10 @@ olarak yazılır.]**
 5. **Ölçüm aracının kendisi de doğrulanmalıdır.** Ölçüm sürecinde hem sistemde hem ölçüm araçlarında
    hatalar bulunmuş ve ilk açıklamaların bir kısmının yanlış olduğu görülmüştür (Bulgular, Bölüm 2.5
    ve 4).
+6. **Onaylanan öneri de yeniden denetlenmelidir.** Pilotun "evet" demesi birkaç saniye sürebilir; bu
+   sürede araç hareket etmiş, koşullar değişmiş olabilir. Elle denemede, öneri verildiğinde güvenli olan
+   bir rotanın onay anında yasak bölgeden geçtiği görülmüştür. Önerinin onay anında yeniden denetlenmesi
+   bu hatayı yakalamıştır; önerinin geri kalanını (varınca iniş) korumak ise ayrıca düzeltilmiştir.
 
 ## 4. Sınırlılıklar
 
@@ -75,7 +79,8 @@ Bulgular bölümündeki sınırlılıklara ek olarak:
 - İnternet modeli kullanıldığında pilotun cümleleri servise gönderilmektedir.
 - Pilot ekranındaki yer hızı ve gidiş yönü, simülatör bu değerleri göndermediği için konumdan
   hesaplanmaktadır. "Eve dönüşe kalan süre" son 90 saniyedeki pil tüketimine dayanan bir tahmindir.
-- Kalabalık alan haritada sabit tanımlıdır; sistem gerçek insanları algılamamaktadır. İniş yeri
+- Kalabalık alan haritada sabit tanımlıdır ya da deney panelinden elle açılır; sistem gerçek
+  insanları algılamamaktadır. İniş yeri
   denetimi (G12) de yalnız haritadaki yasak ve kalabalık alanlara bakar; aracın altındaki gerçek zemin
   (su, eğim, engel, insan) görülmez. Başka yere gitmeye pil yetmediğinde ve acil otomatik inişlerde
   araç olduğu yere iner.

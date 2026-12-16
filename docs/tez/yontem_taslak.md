@@ -70,6 +70,11 @@ basit simülatör bazı değerleri göndermez ve bunlar ekranda hesaplanır:
   süre gösterilir. Bu bir tahmindir; harcama hızı değişirse (hız, rüzgâr) süre de değişir.
 - **Kalabalık alan:** Haritadaki kalabalık alan (Alphard Çarşı, OpenStreetMap sınırıyla) sabittir.
   Sistem gerçek insanları algılamaz; kamera ile insan algılama bu çalışmanın kapsamı dışındadır.
+  Uçuş sırasında oluşan bir kalabalığı denemek için deney panelinden haritada seçilen noktada
+  80 m çaplı geçici bir kalabalık alan açılabilir. Sürekli izleyici buna yeni açılan bir NOTAM gibi
+  tepki verir (S4); uyarı "Yeni kalabalık alan …" diye başlar.
+- **Rüzgâr yönü:** Hava servisinden gelen yön, havacılıktaki gibi rüzgârın **geldiği** yön olarak
+  yazılır ("Kuzeybatıdan esiyor"). Hız knot (kt) olarak gösterilir; m/s karşılığı açıklamada verilir.
 
 ## 3. Komut anlama
 
@@ -192,6 +197,14 @@ Türkçe ve somut bir gerekçe verilir; mümkünse bir alternatif önerilir.
   ekranında haritaya çizilir; kabul edilirse araç ayakları sırayla uçar ve her ayak sırası
   gelince yeniden denetlenir. Hedefin kendisi yasak bölgedeyse (G3), pil ve hava ihlallerinde
   öneri üretilmez; bu durumlarda doğru davranışı pilot seçer.
+- **Sürekli izleyicinin önerisi.** Rotanın üstünde yeni bir bölge açıldığında (S4) izleyicinin
+  önerdiği dolaşan rota da aynı yolla onaylanır ("evet", "olur" ya da ekrandaki düğme).
+- **Onay anında yeniden denetim.** Öneri verildikten sonra pilot cevap verene kadar durum
+  değişebilir. Örneğin araç kalabalığın içindeyken "in" denmiş, sistem "parka gidip ineyim mi?"
+  diye önermiş, pilot cevap verene kadar izleyici aracı bölgenin dışına çıkarmıştır; bu durumda
+  parka giden düz yol artık bölgeden geçer. Önerilen komut onay anında yeniden denetlendiği için
+  eski hesap kullanılmaz: yeni ihlal için yeni öneri (dolaşan rota) üretilir ve önceki önerinin
+  devamı (varınca iniş) korunur. Bu durum elle denemede ortaya çıkmış ve sonra düzeltilmiştir.
 
 ### 4.1 Pil ve rüzgâr modeli
 
@@ -215,7 +228,7 @@ kendi başına verdiği komutlar da uçuş yöneticisinden ve güvenlik katmanı
 | S1 | Pil, eve dönüş eşiğine indi (mesafe ve rüzgâra göre) | Pilotu uyar, eve dön |
 | S2 | Pil, eve dönmeye bile yetmiyor | Ulaşılabilir en yakın güvenli iniş noktasına git ve in; yoksa olduğu yere in |
 | S3 | Rüzgâr, yağış ya da görüş sınırı aşıldı | Eve dön; fırtınada (≥ 28 kt) olduğu yere in |
-| S4 | Yeni yasak bölge (NOTAM) açıldı | Araç içindeyse en kısa güvenli yoldan çık; rotası üstündeyse dur ve pilota sor |
+| S4 | Yeni yasak bölge (NOTAM) ya da kalabalık alan açıldı | Araç içindeyse en kısa güvenli yoldan çık; rotası üstündeyse dur, dolaşan rota öner ve pilota sor |
 | S5 | Bağlantı koptu | Pilotu bilgilendir; otopilot kendi başına olduğu yere iner (O3) |
 
 **Pilotun yetkisi:** S1'de araç bir kez eve döndürülür. Pilot dönüşü durdurursa izleyici
